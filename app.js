@@ -201,15 +201,15 @@ function showUpdateBand() {
   const b = document.createElement('button');
   b.id = 'upd-band'; b.className = 'upd-band';
   b.innerHTML = `${svg('refresh')}<span>Yeni sürüm var</span><b>Yenile</b>`;
-  b.onclick = () => location.reload();
+  b.onclick = () => reloadQuiet();
   document.body.appendChild(b);
 }
 navigator.serviceWorker?.addEventListener('controllerchange', () => {
   if (!hadController) { hadController = true; return; }
-  if (safeToReload()) location.reload(); else { pendingReload = true; showUpdateBand(); }
+  if (safeToReload()) reloadQuiet(); else { pendingReload = true; showUpdateBand(); }
 });
 // Meşguliyet bitince (sayfa değişince) bekleyen güncellemeyi uygula
-setInterval(() => { if (pendingReload && safeToReload() && document.visibilityState === 'visible') location.reload(); }, 4000);
+setInterval(() => { if (pendingReload && safeToReload() && document.visibilityState === 'visible') reloadQuiet(); }, 4000);
 
 // Bildirime dokununca gidilecek yer (servis çalışanı kaydeder). iPhone'da mesaj bazen geç gelir;
 // uygulama uyanınca birkaç kez bakılır, yönlendirme başarılı olunca kayıt silinir.
@@ -611,13 +611,17 @@ async function refreshAll() {
 let lastView = null, lastGame = null;
 // Sayfa geçişi: sekmeler arasında yana kayma, alt sayfalara girerken sağdan, dönerken soldan
 const TAB_ORDER = ['home', 'memory', 'chat', 'game'];
-// Açılış ekranı: uygulama ilk kez çizilince yumuşakça kaybolur (en az yarım saniye görünür)
+// Açılış ekranı: sıfırdan açılışta 1,5 sn (gemi ve dolan yazı), bildirimle ya da yeni sürümle açılışta kısa
 const T0 = performance.now();
+const QUICK = document.documentElement.classList.contains('sp-quick');
+try { sessionStorage.removeItem('tayfa-yenilendi'); } catch (_) { /* */ }
 function hideSplash() {
   const sp = document.getElementById('splash'); if (!sp || sp.dataset.out) return;
   sp.dataset.out = '1';
-  setTimeout(() => { sp.style.opacity = '0'; setTimeout(() => sp.remove(), 380); }, Math.max(0, 550 - (performance.now() - T0)));
+  setTimeout(() => { sp.style.opacity = '0'; setTimeout(() => sp.remove(), 380); }, Math.max(0, (QUICK ? 250 : 1500) - (performance.now() - T0)));
 }
+// Yeni sürüm için yenilerken açılış ekranı kısa geçsin
+function reloadQuiet() { try { sessionStorage.setItem('tayfa-yenilendi', '1'); } catch (_) { /* */ } location.reload(); }
 function render() {
   const r = renderNow();
   hideSplash();
@@ -1482,7 +1486,7 @@ sb.auth.onAuthStateChange((event, session) => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (pendingReload && safeToReload()) { location.reload(); return; }
+  if (pendingReload && safeToReload()) { reloadQuiet(); return; }
   swReg?.update?.().catch(() => {});
   if (S.session) { checkPendingSoon(); refreshAll(); pingOnline(); }
 });

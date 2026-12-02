@@ -1407,3 +1407,11 @@ html { overscroll-behavior: none; }
 .wx-now .wx-big { font-size: 48px; line-height: 1; }
 .top-row .top-people { font-size: 12.5px; white-space: nowrap; }
 .wx-sun { right: -10px; top: -10px; width: 120px; height: 120px; background: radial-gradient(circle, #FFE08A 0 17%, rgba(255,214,120,.5) 19%, rgba(255,170,60,.16) 45%, transparent 70%); }
+/* açılış: "Tayfa" soldan sağa dolar (1,4 sn), gemi bir tur sallanır */
+.sp-title { position: relative; }
+.sp-t0 { color: rgba(255,255,255,.18); }
+.sp-t1 { position: absolute; left: 0; top: 0; color: #FFF; clip-path: inset(0 100% 0 0); animation: spFill 1.4s cubic-bezier(.45,.05,.35,1) .05s forwards; text-shadow: 0 0 18px rgba(255,255,255,.35); }
+@keyframes spFill { to { clip-path: inset(0 0 0 0); } }
+.sp-quick .sp-t1 { animation-duration: .25s; animation-delay: 0s; }
+.sp-ship { animation-duration: 1.5s; }
+.sp-t1 { text-shadow: none; }
