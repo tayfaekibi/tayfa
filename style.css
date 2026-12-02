@@ -1344,3 +1344,7 @@ a.btn { text-decoration: none; }
 .k-ct b { text-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .k-ct, .k-ct.koz, .k-ct.ceza, .k-ct.batak, .k-ct.wait, :root[data-theme="dark"] .k-ct, :root[data-theme="dark"] .k-ct.koz { color: #FFF; }
 .k-ct .grow b { color: #FFF; }
+/* masada dinlenen radyo */
+.rd-tag { display: inline-flex; align-items: center; gap: 3px; max-width: 110px; margin-top: 3px; border: none; border-radius: 10px; padding: 2px 7px; background: #6B3FA0; color: #FFF; font: inherit; font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.rd-tag span { font-size: 10px; } .rd-tag.same { background: #1F9D55; }
+.g-score .nm .rd-tag { display: flex; margin-top: 2px; }

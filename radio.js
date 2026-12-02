@@ -1,6 +1,6 @@
 // Radyo: Türkiye'deki ücretsiz internet radyoları (liste Radio Browser'dan, herkese açık ücretsiz rehber).
 // Uygulama açıkken sayfalar arasında geçince çalmaya devam eder. Kilit ekranında istasyon adı görünür.
-import { esc, svg, toast, openSheet, closeSheet, sheetHead } from './app.js';
+import { sb, me, nameOf, esc, svg, toast, openSheet, closeSheet, sheetHead } from './app.js';
 
 const R = { audio: null, station: null, playing: false, loading: false, list: null, subs: new Set() };
 const LAST = 'tayfa-radyo';
@@ -13,7 +13,7 @@ const PIN = ['trt fm', 'trt türkü', 'trt nağme', 'trt radyo 1', 'trt radyo 3'
 
 export const state = () => ({ station: R.station, playing: R.playing, loading: R.loading });
 export function onChange(fn) { R.subs.add(fn); return () => R.subs.delete(fn); }
-const emit = () => { R.subs.forEach((f) => { try { f(); } catch (_) { /* */ } }); paintAll(); };
+const emit = () => { R.subs.forEach((f) => { try { f(); } catch (_) { /* */ } }); paintAll(); shareTrack(); };
 
 try { R.station = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch (_) { R.station = null; }
 
@@ -153,4 +153,52 @@ export function bindAll() {
     const a = b.dataset.rdAct;
     if (a === 'toggle') toggle(); else if (a === 'pick') openPicker(); else stop();
   });
+}
+
+// ------------------------------------------------------------------ masada kim hangi radyoyu dinliyor (sadece o masadakiler görür, kaydedilmez)
+const SH = { ch: null, game: null, map: new Map(), sent: null };
+export function shareJoin(gameId) {
+  if (SH.game === gameId && SH.ch) return;
+  shareLeave();
+  SH.game = gameId; SH.sent = null;
+  SH.ch = sb.channel('radyo-' + gameId, { config: { presence: { key: me() } } })
+    .on('presence', { event: 'sync' }, () => {
+      const st = SH.ch?.presenceState?.() || {};
+      SH.map = new Map(Object.entries(st).map(([uid, metas]) => [uid, metas?.[metas.length - 1]?.st || null]));
+      paintTags();
+    })
+    .subscribe((status) => { if (status === 'SUBSCRIBED') { SH.sent = null; shareTrack(); } });
+}
+export function shareLeave() {
+  if (SH.ch) { try { SH.ch.untrack?.(); } catch (_) { /* */ } sb.removeChannel(SH.ch); }
+  SH.ch = null; SH.game = null; SH.map = new Map(); SH.sent = null;
+  document.querySelectorAll('.rd-tag').forEach((e) => e.remove());
+}
+function shareTrack() {
+  if (!SH.ch) return;
+  const on = (R.playing || R.loading) && R.station;
+  const key = on ? R.station.id : '';
+  if (SH.sent === key) return;
+  SH.sent = key;
+  SH.ch.track({ st: on ? { id: R.station.id, name: R.station.name, url: R.station.url } : null })?.catch?.(() => {});
+}
+// Koltuklara "📻 Power FM" etiketi; dokununca aynı kanal açılır
+export function paintTags() {
+  document.querySelectorAll('.rd-tag').forEach((e) => e.remove());
+  for (const [uid, st] of SH.map) {
+    if (!st || uid === me()) continue;
+    const seat = document.querySelector(`[data-vu="${uid}"]`);
+    if (!seat) continue;
+    const b = document.createElement('button');
+    b.className = 'rd-tag' + (R.station?.id === st.id && R.playing ? ' same' : '');
+    b.innerHTML = `<span>📻</span>${esc(st.name)}`;
+    b.setAttribute('aria-label', `${nameOf(uid).split(' ')[0]} ${st.name} dinliyor, sen de dinle`);
+    b.onclick = (e) => {
+      e.stopPropagation();
+      if (R.station?.id === st.id && (R.playing || R.loading)) { toast(`Zaten ${st.name} çalıyor`); return; }
+      R.closed = false; play(st);
+      toast(`${st.name} açılıyor 📻`);
+    };
+    seat.appendChild(b);
+  }
 }

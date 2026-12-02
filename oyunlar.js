@@ -365,6 +365,7 @@ export async function renderGame() {
   drawChatCount();
   G.rollSeen = undefined; G.view0 = null; G.anim = null; G.animating = false;
   startPresence(S.gameId);
+  Radio.shareJoin(S.gameId);
   await reloadGame();
   startPoll();
   if (G.game) Sohbet.gameChatLoad(G.game, () => drawChatBar()).then(drawChatBar).catch((e) => console.warn(e));
@@ -415,6 +416,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 export function closeGame() {
   closeWinOv(); document.querySelector('.taunt-bubble')?.remove();
+  Radio.shareLeave();
   G.entered = null;
   stopPoll();
   KU.stopVoice();
@@ -605,6 +607,7 @@ function drawGame() {
     if (tt) tt.innerHTML = `<h1>${GNAME[g.kind]}</h1><p class="small">${st.hand}. el${st.variant === '101' ? ` / ${st.hands}` : ` · ${st.start} puanla`}</p>`;
     OKU.draw(g, box, call);
     drawChatBar();
+    Radio.paintTags();
     const fk = g.id + '|fin';
     if (g.status === 'finished' && !shownFx.has(fk)) { shownFx.add(fk); if (Date.now() - new Date(g.finished_at || 0).getTime() < 30000 && g.winner === me()) setTimeout(confettiScreen, 200); }
     return;
@@ -615,6 +618,7 @@ function drawGame() {
       : `<h1>King</h1><p class="small">${g.state.hand}. el / 20${g.state.contract ? '' : g.status === 'active' ? ' · seçim bekleniyor' : ''}</p>`;
     KU.draw(g, box, call);
     drawChatBar();
+    Radio.paintTags();
     if (G.entered !== g.id) { G.entered = g.id; box.querySelectorAll('.k-hand .kc').forEach((c, i) => { c.style.animationDelay = `${i * 45}ms`; c.classList.add('deal'); }); }
     const fk = g.id + '|fin';
     if (g.status === 'finished' && !shownFx.has(fk)) { shownFx.add(fk); if (Date.now() - new Date(g.finished_at || 0).getTime() < 30000 && g.winner === me()) setTimeout(confettiScreen, 200); }
@@ -729,7 +733,7 @@ function drawGame() {
   const turnAv = (idx) => g.status === 'active' && st.turn === idx ? 'turn' : '';
   box.innerHTML = `
     <div class="g-score">
-      ${avatar(nameOf(opp), opp).replace('class="av ', `class="av ${turnAv(oppIdx)} `)}<span class="nm">${esc(nameOf(opp))}</span>
+      ${avatar(nameOf(opp), opp).replace('class="av ', `class="av ${turnAv(oppIdx)} `)}<span class="nm" data-vu="${opp}">${esc(nameOf(opp))}</span>
       <b>${st.score[oppIdx]} <i>–</i> ${st.score[meIdx]}</b>
       <span class="nm r">${p === -1 ? esc(nameOf(g.players[0])) : 'Sen'}</span>${avatar(nameOf(g.players[meIdx]), g.players[meIdx]).replace('class="av ', `class="av ${turnAv(meIdx)} `)}
     </div>
@@ -749,6 +753,7 @@ function drawGame() {
     ${myTurn && rolled && legal.maxLen === 0 ? '<p class="small" style="text-align:center">Oynanacak hamle yok.</p>' : ''}
     ${p >= 0 ? '<div id="g-chatbar"></div>' : ''}`;
   drawChatBar();
+  Radio.paintTags();
   if (animRoll) rollDice(box);
   enterFx(box, g);
   handFx(g, p);
