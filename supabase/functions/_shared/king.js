@@ -2,7 +2,7 @@
 // Kart: renk harfi + değer, örn. "S14" = maça as. Renkler: S maça, H kupa, D karo, C sinek. 11 J, 12 Q, 13 K, 14 A.
 
 export const SUITS = ['S', 'H', 'D', 'C'];
-export const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
+export const SUIT_SYM = { S: '♠\uFE0E', H: '♥\uFE0E', D: '♦\uFE0E', C: '♣\uFE0E' }; // FE0E: iPhone emoji yerine yazı olarak çizsin
 export const SUIT_NAME = { S: 'Maça', H: 'Kupa', D: 'Karo', C: 'Sinek' };
 export const RANK_TXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 export const HANDS = 20;

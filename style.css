@@ -1338,3 +1338,9 @@ a.btn { text-decoration: none; }
 .rd-item.on { background: linear-gradient(120deg, #3B1F5C, #6B3FA0); color: #FFF; border-color: transparent; } .rd-item.on small { color: #E2D6F0; } .rd-item.on .rd-ic { background: rgba(255,255,255,.2); }
 .rd-now { font-size: 11px; font-weight: 800; background: rgba(255,255,255,.2); border-radius: 8px; padding: 2px 7px; }
 .ok-me b { color: var(--ink); font-size: 15px; }
+/* koz rengi bantta her zaman okunsun: beyaz kutu içinde kendi renginde */
+.k-ct.koz .ic, .k-ct.batak:not(.wait) .ic { background: #FFF; color: #16222E; font-size: 26px; font-family: 'Segoe UI Symbol', 'Apple Symbols', serif; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.k-ct.koz.red .ic, .k-ct.batak.red .ic { color: #D3302A; }
+.k-ct b { text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.k-ct, .k-ct.koz, .k-ct.ceza, .k-ct.batak, .k-ct.wait, :root[data-theme="dark"] .k-ct, :root[data-theme="dark"] .k-ct.koz { color: #FFF; }
+.k-ct .grow b { color: #FFF; }
