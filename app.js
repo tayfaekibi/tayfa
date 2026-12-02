@@ -9,6 +9,7 @@ import { ek } from './supabase/functions/_shared/ek.js';
 import { ART } from './cizim.js';
 import * as Ozet from './ozet.js';
 import * as Radio from './radio.js';
+import * as Hava from './hava.js';
 import { ensureDevice } from './e2e.js';
 
 // İstekler asılı kalmasın: iPhone ağ değiştirince (Wi-Fi ↔ mobil) bazen cevap hiç gelmiyor, uygulama donuyordu.
@@ -436,6 +437,16 @@ async function loadData() {
   loadOnThisDay().catch(() => {});
   Quiz.loadQuiz().catch(() => {});
   loadSocial().catch(() => {});
+  Hava.load().then(() => paintWeather()).catch(() => {});
+}
+// Hava verisi gelince ana sayfadaki efekti ve kutuyu tazele
+function paintWeather() {
+  if (!(S.view === 'main' && S.tab === 'home')) return;
+  const top = document.querySelector('.home-top'); if (!top) return;
+  const chip = document.getElementById('wx-chip');
+  if (chip) { chip.outerHTML = Hava.chipHtml(); document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast()); }
+  const old = top.querySelector('.wx-fx'); const html = seasonOn() ? Hava.fxHtml() : '';
+  if (old) old.outerHTML = html || ''; else if (html) top.insertAdjacentHTML('afterbegin', html);
 }
 
 // ------------------------------------------------------------------ çevrimiçi ve açık oyun davetleri
@@ -468,7 +479,7 @@ function topPeople() {
   if (!others.length) return '<div id="top-people"></div>';
   const n = others.filter((m) => isOnline(m.user_id)).length;
   return `<div class="top-people" id="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')).join('')}</span>
-      <span>${act.length} kişi${n ? ` · <b class="on-n">${n} çevrimiçi</b>` : ''}</span></div>`;
+      <span>${n ? `<b class="on-n">${n} çevrimiçi</b>` : `${act.length} kişi`}</span></div>`;
 }
 function callCards() {
   return (S.calls || []).map((c) => c.created_by === me()
@@ -600,8 +611,16 @@ async function refreshAll() {
 let lastView = null, lastGame = null;
 // Sayfa geçişi: sekmeler arasında yana kayma, alt sayfalara girerken sağdan, dönerken soldan
 const TAB_ORDER = ['home', 'memory', 'chat', 'game'];
+// Açılış ekranı: uygulama ilk kez çizilince yumuşakça kaybolur (en az yarım saniye görünür)
+const T0 = performance.now();
+function hideSplash() {
+  const sp = document.getElementById('splash'); if (!sp || sp.dataset.out) return;
+  sp.dataset.out = '1';
+  setTimeout(() => { sp.style.opacity = '0'; setTimeout(() => sp.remove(), 380); }, Math.max(0, 550 - (performance.now() - T0)));
+}
 function render() {
   const r = renderNow();
+  hideSplash();
   try {
     const key = S.view === 'main' ? 'main:' + S.tab : S.view === 'game' ? 'game:' + S.gameId : S.view === 'album' ? 'album:' + S.albumId : S.view;
     const prev = render.lastKey; render.lastKey = key;
@@ -953,7 +972,7 @@ function topBlock() {
   const today = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   return `<section class="home-top">
-    ${snowHtml()}
+    ${seasonOn() ? Hava.fxHtml() : ''}
     <header class="top-bar">${SAIL}<b>Tayfa${newYear() ? ' <span class="ny">✨</span>' : ''}</b>
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
@@ -962,7 +981,7 @@ function topBlock() {
     </header>
     <div><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}</p>
       <h1 class="top-hi">${greeting()}, ${esc(first)}</h1></div>
-    ${topPeople()}
+    <div class="top-row">${topPeople()}<div class="top-chips">${Hava.chipHtml()}${Quiz.chipHtml()}</div></div>
   </section>`;
 }
 // Mevsim süsü: Aralık ve Ocak başında hafif kar, yılbaşında küçük ışıltı (Profil'den kapatılır)
@@ -1040,7 +1059,6 @@ function homeView() {
   o += turnStrip();
   o += `<div id="calls">${callCards()}</div>`;
   o += Ozet.summaryCard();
-  o += Quiz.quizCard();
   o += otdCard();
   h += `<div class="over">${o}</div>`;
   if (myPending.length) {
@@ -1116,6 +1134,7 @@ function bindHome() {
   $app.querySelectorAll('[data-otd]').forEach((b) => b.onclick = () => route(b.dataset.loose === '1' ? '#anilar' : '#album/' + b.dataset.otd));
   Quiz.bindQuizCard($app);
   Ozet.bindSummaryCard($app);
+  document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast());
   Radio.bindAll();
   bindCalls();
   $app.querySelectorAll('[data-evst]').forEach((b) => b.onclick = async () => {
@@ -1381,7 +1400,7 @@ function showProfileSheet() {
     <button class="btn block" id="p-notify">${svg('bell')}Bildirim ayarı</button>
     <label class="sw-row" for="p-dark"><span class="grow"><b>Koyu tema</b><span>Gece gözü yormayan koyu renkler</span></span>
       <span class="switch"><input type="checkbox" id="p-dark" ${getTheme() === 'koyu' ? 'checked' : ''}><i></i></span></label>
-    <label class="sw-row" for="p-season"><span class="grow"><b>Mevsim süsü</b><span>Aralıkta ana sayfada hafif kar, yılbaşında ışıltı</span></span>
+    <label class="sw-row" for="p-season"><span class="grow"><b>Hava efekti</b><span>Ana sayfanın üstünde Samsun'un havası: güneş, bulut, yağmur, kar</span></span>
       <span class="switch"><input type="checkbox" id="p-season" ${seasonOn() ? 'checked' : ''}><i></i></span></label>
     ${isAdmin() ? '<button class="btn block" id="p-yr">✨ Yıl özetini önizle</button>' : ''}
     <button class="btn block danger" id="p-out">Çıkış yap</button>
@@ -1473,6 +1492,23 @@ const ZOOM_OK = '.viewer-stage, .maplibregl-map, .map';
 document.addEventListener('gesturestart', (e) => { if (!e.target.closest?.(ZOOM_OK)) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturechange', (e) => { if (!e.target.closest?.(ZOOM_OK)) e.preventDefault(); }, { passive: false });
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !e.target.closest?.(ZOOM_OK)) e.preventDefault(); }, { passive: false });
+// Ana sayfa aşağı çekilince esnemesin (iPhone): en üstteyken aşağı sürükleme engellenir
+let pullY = null;
+document.addEventListener('touchstart', (e) => { pullY = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (pullY == null || S.view !== 'main' || document.getElementById('sb') || document.getElementById('quiz')) return;
+  const dy = e.touches[0].clientY - pullY;
+  if (dy <= 0 || (document.scrollingElement?.scrollTop || window.scrollY) > 0) return;
+  // içi kayan bir kutudaysa (sohbet listesi, harita) dokunma
+  let el = e.target;
+  while (el && el !== document.body) {
+    if (el.scrollHeight > el.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollTop > 0) return;
+    if (el.closest?.('.maplibregl-map, .map')) return;
+    el = el.parentElement;
+  }
+  e.preventDefault();
+}, { passive: false });
+
 // Basılı tutunca iPhone menüsü çıkmasın (yazı kutuları hariç)
 document.addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 navigator.serviceWorker?.addEventListener('message', (e) => {

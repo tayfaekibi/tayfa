@@ -24,7 +24,17 @@ export function quizCard() {
     <span class="go">${done ? 'Gör' : 'Başla'}</span></button>`;
 }
 
+// Ana sayfanın üstündeki küçük düğme: cevaplanmadıysa nokta, cevaplandıysa ✓
+export function chipHtml() {
+  const d = Q.data;
+  if (!d) return '';
+  const done = d.answered;
+  return `<button class="qz-chip ${done ? (d.correct ? 'ok' : 'bad') : 'new'}" id="quiz-chip" aria-label="Günün sorusu${done ? ', cevaplandı' : ', cevap bekliyor'}">
+    <span>🧠</span><b>Soru</b>${done ? `<i class="qz-mark">${d.correct ? '✓' : '✗'}</i>` : '<i class="qz-dot"></i>'}</button>`;
+}
+
 export function bindQuizCard(root) {
+  root.querySelector('#quiz-chip')?.addEventListener('click', () => openQuiz());
   root.querySelector('#quiz-open')?.addEventListener('click', () => openQuiz());
 }
 
