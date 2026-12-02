@@ -3,6 +3,7 @@ import {
   sb, S, esc, svg, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead, field, val,
   isAdmin, me, nameOf, render, header, bindHeader, goMain, whoPop, whoList,
 } from './app.js';
+import { ART } from './cizim.js';
 
 const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
@@ -150,7 +151,7 @@ async function drawList() {
 }
 
 function emptyState() {
-  return `<div class="card"><div class="empty">${svg('map')}<b style="color:var(--ink)">Henüz anı yok</b>
+  return `<div class="card"><div class="empty">${ART.photo}<b style="color:var(--ink)">Henüz anı yok</b>
     <span>${isAdmin() ? 'İlk albümü "Yükle" ile oluştur. Fotoğraflar çekildikleri yerde haritada görünür.' : 'Yönetici fotoğraf yükleyince burada ve haritada görünecek.'}</span></div></div>`;
 }
 function bindEmpty() {}
@@ -353,10 +354,10 @@ async function drawAlbum() {
     ${A.photos.length ? `<div class="photo-grid">${A.photos.map((p, i) => `
       <button class="photo-tile nosave ${A.selected.has(p.id) ? 'picked' : ''} ${A.selecting ? 'picking' : ''}" data-ph="${i}" style="background-image:url('${url(p.thumb_path)}')" aria-label="Fotoğraf ${i + 1}">
         ${likesOf(p.id).length ? `<span class="tile-like">${svg('heart')}${likesOf(p.id).length}</span>` : ''}</button>`).join('')}</div>`
-      : `<div class="card"><div class="empty">${svg('img')}<span>Bu albümde henüz fotoğraf yok.</span></div></div>`}
+      : `<div class="card"><div class="empty">${ART.photo}<span>Bu albümde henüz fotoğraf yok.</span></div></div>`}
 `;
   box.querySelectorAll('[data-ph]').forEach((b) => b.onclick = () => {
-    if (!A.selecting) return openViewer(+b.dataset.ph);
+    if (!A.selecting) return openViewer(+b.dataset.ph, null, (k) => document.querySelector(`.photo-grid [data-ph="${k}"]`));
     const id = A.photos[+b.dataset.ph].id;
     if (A.selected.has(id)) A.selected.delete(id); else A.selected.add(id);
     drawAlbum();
@@ -433,8 +434,23 @@ export async function openNew({ album, count, ts, ids, start = 0 }) {
   } catch (e) { toast(errText(e)); }
 }
 
-function openViewer(start, onClose) {
+// Fotoğraf dokunulan küçük resimden büyüyerek açılır, kapanırken yerine küçülür
+function flip(img, tile, open) {
+  if (!img || !tile || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const r = tile.getBoundingClientRect(), st = img.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > window.innerHeight) return Promise.resolve();
+  const k = Math.max(r.width / st.width, r.height / st.height);
+  const dx = r.left + r.width / 2 - (st.left + st.width / 2), dy = r.top + r.height / 2 - (st.top + st.height / 2);
+  const small = { transform: `translate(${dx}px, ${dy}px) scale(${k})`, opacity: 0.6 }, big = { transform: 'none', opacity: 1 };
+  const v = document.getElementById('viewer');
+  const dark = { backgroundColor: 'rgba(14,12,11,1)' }, clear = { backgroundColor: 'rgba(14,12,11,0)' };
+  v?.animate(open ? [clear, dark] : [dark, clear], { duration: 300, fill: 'forwards' });
+  return img.animate(open ? [small, big] : [big, small], { duration: open ? 320 : 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+}
+
+function openViewer(start, onClose, tileOf) {
   let i = start;
+  let firstDraw = true;
   const root = document.getElementById('sheet-root');
   const draw = async () => {
     const p = A.photos[i];
@@ -452,7 +468,16 @@ function openViewer(start, onClose) {
         <span class="like-wrap"><button class="like-btn ${liked ? 'on' : ''}" id="v-like" aria-label="Beğen">${svg('heart')}</button>${n ? `<button class="like-n" id="v-likers">${n}</button>` : ''}</span>
         <span class="small" style="color:#CFC6BF">${p.taken_at ? esc(dateYear(new Date(p.taken_at))) : ''}</span>
       </div></div>`;
-    const close = () => { root.innerHTML = ''; if (onClose) onClose(); else drawAlbum(); };
+    const close = async () => {
+      const t = tileOf?.(i);
+      if (t) { document.querySelector('.viewer')?.classList.add('grow'); document.querySelector('.viewer-top')?.style.setProperty('opacity', '0'); document.querySelector('.viewer-bottom')?.style.setProperty('opacity', '0'); await flip(document.querySelector('.viewer-img'), t, false); }
+      root.innerHTML = ''; if (onClose) onClose(); else drawAlbum();
+    };
+    if (firstDraw) {
+      firstDraw = false;
+      const t = tileOf?.(i);
+      if (t) { document.getElementById('viewer').classList.add('grow'); flip(document.querySelector('.viewer-img'), t, true); }
+    }
     document.getElementById('v-close').onclick = close;
     document.getElementById('v-more')?.addEventListener('click', () => photoMenu(p, close, () => draw()));
     document.getElementById('v-likers')?.addEventListener('click', (e) => whoPop(e.currentTarget, whoList([['❤️', likesOf(p.id).map((l) => l.user_id)]])));
@@ -638,15 +663,64 @@ function pickAndUpload(album) {
   inp.click();
 }
 
+// Fotoğrafta çekim tarihi yoksa kullanıcıya sor: hepsine bir tarih, tek tek, ya da bilmiyorum (yükleme tarihi)
+function askDates(files, missing, def) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
+    const urls = missing.map((i) => URL.createObjectURL(files[i]));
+    const free = () => urls.forEach((u) => URL.revokeObjectURL(u));
+    const noon = (d) => d ? new Date(`${d}T12:00:00+03:00`).toISOString() : null;
+    const one = () => {
+      openSheet(`${sheetHead('Tarih seç')}
+        <p class="sub">Tarihi bilmediğin fotoğrafı boş bırak, yükleme tarihi kullanılır.</p>
+        <div class="dt-list">${missing.map((i, k) => `<div class="dt-row"><span class="dt-th" style="background-image:url('${urls[k]}')"></span>
+          <input class="input" type="date" data-dt="${i}" value="${def}" max="${new Date().toISOString().slice(0, 10)}"></div>`).join('')}</div>
+        <button class="btn primary block" id="dt-save">Kaydet ve yükle</button>`, () => {
+        document.getElementById('sb').onclick = null;
+        document.getElementById('dt-save').onclick = () => {
+          const m = {}; document.querySelectorAll('[data-dt]').forEach((el) => { m[el.dataset.dt] = noon(el.value); });
+          free(); finish(m);
+        };
+        document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => { free(); finish({}); });
+      });
+    };
+    openSheet(`${sheetHead('Çekim tarihi yok')}
+      <p class="sub" style="line-height:1.5">${missing.length === files.length ? (files.length === 1 ? 'Bu fotoğrafın' : `${files.length} fotoğrafın`) : `${files.length} fotoğraftan ${missing.length} tanesinin`} çekim tarihi bulunamadı. Ne zaman çekildi?</p>
+      <div class="dt-strip">${urls.slice(0, 6).map((u) => `<span class="dt-th" style="background-image:url('${u}')"></span>`).join('')}${missing.length > 6 ? `<b>+${missing.length - 6}</b>` : ''}</div>
+      <div class="field"><label for="dt-all">Tarih</label><input class="input" id="dt-all" type="date" value="${def}" max="${new Date().toISOString().slice(0, 10)}"></div>
+      <button class="btn primary block" id="dt-ok">${missing.length > 1 ? 'Hepsine bu tarihi ver' : 'Bu tarihi ver'}</button>
+      ${missing.length > 1 ? '<button class="btn block" id="dt-one">Tek tek seç</button>' : ''}
+      <button class="btn block" id="dt-no">Bilmiyorum · yükleme tarihi olsun</button>`, () => {
+      document.getElementById('sb').onclick = null;
+      document.getElementById('dt-ok').onclick = () => {
+        const d = noon(document.getElementById('dt-all').value); const m = {}; missing.forEach((i) => { m[i] = d; });
+        free(); finish(m);
+      };
+      document.getElementById('dt-one')?.addEventListener('click', one);
+      document.getElementById('dt-no').onclick = () => { free(); finish({}); };
+      document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => { free(); finish({}); });
+    });
+  });
+}
+
 async function uploadFiles(album, files) {
   let done = 0, ok = 0, gotLoc = album.lat != null, missingLoc = 0;
+  const metas = await Promise.all(files.map((f) => readExif(f).catch(() => ({}))));
+  const missing = metas.map((m, i) => (m.date ? -1 : i)).filter((i) => i >= 0);
+  let chosen = {};
+  if (missing.length) {
+    const def = album.taken_on || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+    chosen = await askDates(files, missing, def);
+  }
   openSheet(`${sheetHead('Yükleniyor')}<p class="sub" id="up-txt">0 / ${files.length}</p>
     <div class="progress"><i id="up-bar" style="width:0%"></i></div>
     <p class="small">Fotoğraflar telefonunda küçültülüyor ve içlerindeki cihaz bilgisi temizleniyor. Bu ekranı kapatma.</p>`);
   const bd = document.getElementById('sb'); if (bd) bd.onclick = null;
-  for (const f of files) {
+  for (const [fi, f] of files.entries()) {
     try {
-      const meta = await readExif(f).catch(() => ({}));
+      const meta = { ...metas[fi] };
+      if (!meta.date && chosen[fi]) meta.date = chosen[fi];
       const big = await resize(f, 2560, 0.82);
       const small = await resize(f, 480, 0.75);
       const pid = crypto.randomUUID();

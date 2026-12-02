@@ -5,6 +5,7 @@ import {
 } from './app.js';
 import * as Anilar from './anilar.js';
 import * as E from './e2e.js';
+import { ART } from './cizim.js';
 
 const C = {
   list: [],            // mesaj satırları (eskiden yeniye)
@@ -17,6 +18,8 @@ const C = {
   channel: null,
   typing: new Map(),
   mounted: false,
+  editing: null,       // düzenlenen mesajın id'si
+  outbox: [],          // internet yokken yazılan mesajlar (bu cihazda bekler)
 };
 let dev = null;
 
@@ -97,6 +100,7 @@ export async function mount() {
   if (!chatPresT) startChatPresence();
   bindComposer();
   fitViewport();
+  loadOutbox(); C.editing = null;
   try {
     dev = await E.ensureDevice(me(), rpc);
     await loadMessages();
@@ -104,6 +108,7 @@ export async function mount() {
     drawList(true);
     markRead();
     loadPin();
+    flushOutbox();
   } catch (e) {
     const l = document.getElementById('chat-list');
     if (l) l.innerHTML = `<p class="sub" style="text-align:center;padding:40px 16px">${esc(errText(e))}</p>`;
@@ -220,9 +225,12 @@ function subscribe() {
       if (document.visibilityState === 'visible') markRead();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'snap_views' }, async () => { await loadSnapViews(); drawList(false); })
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `group_id=eq.${S.ctx.group_id}` }, ({ new: m }) => {
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `group_id=eq.${S.ctx.group_id}` }, async ({ new: m }) => {
       const i = C.list.findIndex((x) => x.id === m.id); if (i < 0) return;
-      C.list[i] = { ...C.list[i], ...m }; drawList(false);
+      const changed = m.ciphertext && m.ciphertext !== C.list[i].ciphertext;
+      C.list[i] = { ...C.list[i], ...m };
+      if (changed) { C.plain.delete(m.id); await decrypt(C.list[i]); }
+      drawList(false);
     })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, ({ old }) => {
       C.list = C.list.filter((x) => x.id !== old.id); drawList(false);
@@ -262,7 +270,7 @@ function drawList(scroll) {
   const l = document.getElementById('chat-list');
   if (!l) return;
   if (!C.list.length) {
-    l.innerHTML = `<div class="empty" style="padding:60px 20px">${svg('lock')}<b style="color:var(--ink)">Sohbet şifreli</b>
+    l.innerHTML = `<div class="empty" style="padding:60px 20px">${ART.chat}<b style="color:var(--ink)">Sohbet şifreli</b>
       <span>Mesajlar telefonlarınızda şifrelenir; sunucuda kimse okuyamaz. İlk mesajı sen yaz.</span></div>`;
     return;
   }
@@ -278,8 +286,15 @@ function drawList(scroll) {
     if (dk !== lastDay) { html += `<div class="day-sep"><span>${esc(dk)}</span></div>`; lastDay = dk; }
     html += m.kind === 'system' ? systemCard(m) : bubble(m, m === myLast, { first: !same(C.list[i - 1], m), last: !same(m, C.list[i + 1]) });
   });
+  html += C.outbox.map((o) => `<div class="msg mine g-first g-last pending" data-out="${o.id}"><div class="msg-col">
+      <div class="bubble"><div class="msg-text">${linkify(esc(o.text))}</div></div>
+      <span class="msg-time">${svg('clock', 'style="width:12px;height:12px;vertical-align:-2px"')} Bekliyor · internet gelince gidecek</span></div></div>`).join('');
   l.innerHTML = html;
   bindList(l);
+  l.querySelectorAll('[data-out]').forEach((el) => el.onclick = () => {
+    if (!confirm('Bu mesaj gönderilmesin mi?')) return;
+    C.outbox = C.outbox.filter((o) => o.id !== el.dataset.out); saveOutbox(); drawList(false);
+  });
   if (scroll) l.scrollTop = l.scrollHeight;
 }
 
@@ -317,7 +332,7 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
   else if (p.err) body = `<span class="locked">${svg('lock')}Mesaj çözülemedi.</span>`;
   else if (m.kind === 'snap') body = snapBody(m);
   else if (m.kind === 'voice') body = `<div class="voice" data-voice="${m.id}"><button class="voice-play" aria-label="Oynat">${svg('play')}</button>
-      <div class="voice-bar"><i></i></div><span class="voice-t">${fmtDur(m.duration_ms)}</span><button class="voice-speed" aria-label="Hız">1x</button></div>`;
+      <div class="voice-bar"><i></i></div><span class="voice-t">${fmtDur(m.duration_ms)}</span><button class="voice-speed" aria-label="Hız">${voiceSpeed()}</button></div>`;
   else body = `<div class="msg-text">${linkify(esc(p.t || ''))}</div>`;
   let quote = '';
   if (m.reply_to) {
@@ -335,15 +350,17 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
     const n = C.reads.filter((r) => r.user_id !== me() && new Date(r.last_read_at) >= new Date(m.created_at)).length;
     seen = ` · ${n ? n + ' kişi gördü' : 'gönderildi'}`;
   }
-  const showTime = grp.last || seen || rx;
+  const showTime = grp.last || seen || rx || m.edited_at;
+  const edited = m.edited_at ? ' · düzenlendi' : '';
   return `<div class="msg ${mine ? 'mine' : ''} ${grp.first ? 'g-first' : 'g-cont'} ${grp.last ? 'g-last' : 'g-more'}" data-msg="${m.id}">
     ${mine ? '' : grp.last ? avatar(nameOf(m.sender), m.sender) : '<span class="av-sp"></span>'}
     <div class="msg-col">
       ${mine || !grp.first ? '' : `<span class="msg-name">${esc(nameOf(m.sender).split(' ')[0])}</span>`}
       <div class="bubble">${quote}${body}</div>${rx}
-      ${showTime ? `<span class="msg-time">${time}${seen}</span>` : ''}
+      ${showTime ? `<span class="msg-time">${time}${edited}${seen}</span>` : ''}
     </div></div>`;
 }
+const voiceSpeed = () => { try { return localStorage.getItem('tayfa-ses-hizi') || '1x'; } catch (_) { return '1x'; } };
 const fmtDur = (ms) => { const s = Math.round((ms || 0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const linkify = (h) => h.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
   .replace(/@([\wçğıöşüÇĞİÖŞÜ]+)/g, '<b class="mention">@$1</b>');
@@ -479,6 +496,7 @@ function msgMenu(id) {
     <button class="btn block" id="mm-reply">${svg('reply')}Yanıtla</button>
     <button class="btn block" id="mm-pin">${svg('pinIt')}${C.pin?.m?.id === id ? 'Sabitlemeyi kaldır' : 'Sabitle'}</button>
     ${p.t ? `<button class="btn block" id="mm-copy">${svg('copy')}Kopyala</button>` : ''}
+    ${canEdit(m) ? `<button class="btn block" id="mm-edit">${svg('edit')}Düzenle <small style="font-weight:500;color:var(--sub)">· ${editLeft(m)} dk içinde, bir kez</small></button>` : ''}
     ${m.sender === me() || isAdmin() ? `<button class="btn block danger" id="mm-del">${svg('trash')}Herkesten sil</button>` : ''}`, () => {
     document.querySelectorAll('[data-emo]').forEach((b) => b.onclick = async () => {
       closeSheet();
@@ -486,6 +504,7 @@ function msgMenu(id) {
     });
     document.getElementById('mm-reply').onclick = () => { closeSheet(); startReply(id); };
     document.getElementById('mm-pin').onclick = () => { closeSheet(); setPin(C.pin?.m?.id === id ? null : id); };
+    document.getElementById('mm-edit')?.addEventListener('click', () => { closeSheet(); startEdit(id); });
     document.getElementById('mm-copy')?.addEventListener('click', async () => { closeSheet(); try { await navigator.clipboard.writeText(p.t); toast('Kopyalandı'); } catch (_) { /* */ } });
     document.getElementById('mm-del')?.addEventListener('click', async () => {
       closeSheet();
@@ -498,8 +517,45 @@ function msgMenu(id) {
   });
 }
 
+// Düzenleme: kendi yazı mesajın, 5 dk içinde, bir kez
+const EDIT_MS = 5 * 60 * 1000;
+function canEdit(m) {
+  return m && m.sender === me() && m.kind === 'text' && !m.game_id && !m.edited_at && C.plain.get(m.id)?.t
+    && Date.now() - new Date(m.created_at).getTime() < EDIT_MS;
+}
+const editLeft = (m) => Math.max(1, Math.ceil((EDIT_MS - (Date.now() - new Date(m.created_at).getTime())) / 60000));
+function startEdit(id) {
+  const m = C.list.find((x) => x.id === id); if (!canEdit(m)) { toast('Bu mesaj artık düzenlenemez'); return; }
+  C.editing = id; C.replyTo = null;
+  const inp = document.getElementById('msg-in'); if (!inp) return;
+  inp.value = C.plain.get(id).t; inp.dispatchEvent(new Event('input'));
+  drawReply(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+}
+async function saveEdit(text) {
+  const id = C.editing; const m = C.list.find((x) => x.id === id);
+  C.editing = null; drawReply();
+  if (!m) return;
+  if (text === C.plain.get(id)?.t) return; // değişmedi
+  if (!canEdit(m)) { toast('Düzenleme süresi doldu'); return; }
+  const devs = await groupDevices();
+  const s = await E.seal(E.enc({ t: text }), devs);
+  await rpc('edit_message', { p_message: id, p_iv: s.iv, p_ciphertext: s.ciphertext, p_epk: s.epk, p_keys: s.keys, p_mentions: mentionsIn(text) });
+  C.plain.set(id, { t: text }); C.keys.set(id, s.msgKey);
+  Object.assign(m, { iv: s.iv, ciphertext: s.ciphertext, epk: s.epk, keys: s.keys, edited_at: new Date().toISOString() });
+  drawList(false);
+}
+
 function drawReply() {
   const el = document.getElementById('reply-bar'); if (!el) return;
+  if (C.editing) {
+    el.innerHTML = `<div class="reply-bar edit">${svg('edit', 'style="width:16px;height:16px;color:var(--accent);flex-shrink:0"')}<div style="flex:1;min-width:0"><b>Mesajı düzenliyorsun</b><span>Bir kez düzenlenebilir, herkes "düzenlendi" görür</span></div>
+      <button class="icon-btn" style="width:34px;height:34px;border:none" id="reply-x" aria-label="Düzenlemeyi iptal et">${svg('x')}</button></div>`;
+    document.getElementById('reply-x').onclick = () => {
+      C.editing = null; drawReply();
+      const inp = document.getElementById('msg-in'); if (inp) { inp.value = ''; inp.dispatchEvent(new Event('input')); }
+    };
+    return;
+  }
   if (!C.replyTo) { el.innerHTML = ''; return; }
   const q = C.list.find((x) => x.id === C.replyTo); const qp = q && C.plain.get(q.id);
   el.innerHTML = `<div class="reply-bar">${svg('reply', 'style="width:16px;height:16px;color:var(--accent);flex-shrink:0"')}<div style="flex:1;min-width:0"><b>Yanıtlanıyor: ${esc(q?.sender === me() ? 'kendi mesajın' : nameOf(q?.sender))}</b>
@@ -560,6 +616,11 @@ async function sendText() {
   const inp = document.getElementById('msg-in');
   const text = inp.value.trim(); if (!text) return;
   inp.value = ''; inp.dispatchEvent(new Event('input'));
+  if (C.editing) {
+    try { await saveEdit(text); } catch (e) { toast('Düzenlenemedi: ' + errText(e)); }
+    return;
+  }
+  if (!navigator.onLine) { queueOut(text); return; }
   try {
     const devs = await groupDevices();
     const s = await E.seal(E.enc({ t: text }), devs);
@@ -570,8 +631,45 @@ async function sendText() {
     C.plain.set(data.id, { t: text }); C.keys.set(data.id, s.msgKey);
     if (!C.list.some((x) => x.id === data.id)) C.list.push(data);
     C.replyTo = null; drawReply(); drawList(true);
-  } catch (e) { inp.value = text; inp.dispatchEvent(new Event('input')); toast('Gönderilemedi: ' + errText(e)); }
+  } catch (e) {
+    if (isNetErr(e)) { queueOut(text); return; }
+    inp.value = text; inp.dispatchEvent(new Event('input')); toast('Gönderilemedi: ' + errText(e));
+  }
 }
+
+// ------------------------------------------------------------------ internet yokken yazılanlar: bağlantı gelince sırayla gider
+const isNetErr = (e) => !navigator.onLine || /fetch|network|abort|load failed|timeout|geç cevap/i.test(String(e?.message || e));
+const outKey = () => 'tayfa-giden-' + me();
+function saveOutbox() { try { localStorage.setItem(outKey(), JSON.stringify(C.outbox)); } catch (_) { /* */ } }
+function loadOutbox() { try { C.outbox = JSON.parse(localStorage.getItem(outKey()) || '[]'); } catch (_) { C.outbox = []; } }
+function queueOut(text) {
+  C.outbox.push({ id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, replyTo: C.replyTo, mentions: mentionsIn(text) });
+  saveOutbox(); C.replyTo = null; drawReply(); drawList(true);
+  toast('İnternet yok, mesaj bağlantı gelince gönderilecek');
+}
+let flushing = false;
+async function flushOutbox() {
+  if (flushing || !C.outbox.length || !navigator.onLine || !dev) return;
+  flushing = true;
+  try {
+    while (C.outbox.length) {
+      const o = C.outbox[0];
+      const devs = await groupDevices();
+      const s = await E.seal(E.enc({ t: o.text }), devs);
+      const row = { group_id: S.ctx.group_id, sender: me(), kind: 'text', iv: s.iv, ciphertext: s.ciphertext, epk: s.epk, keys: s.keys,
+        reply_to: o.replyTo || null, mentions: o.mentions || [] };
+      const { data, error } = await sb.from('messages').insert(row).select().single();
+      if (error) throw error;
+      C.plain.set(data.id, { t: o.text }); C.keys.set(data.id, s.msgKey);
+      C.outbox.shift(); saveOutbox();
+      if (!C.list.some((x) => x.id === data.id)) C.list.push(data);
+      drawList(true);
+    }
+  } catch (e) { console.warn('bekleyen mesaj gönderilemedi', e); }
+  flushing = false;
+}
+window.addEventListener('online', () => setTimeout(flushOutbox, 800));
+setInterval(() => { if (C.mounted && C.outbox.length) flushOutbox(); }, 20000);
 
 // ------------------------------------------------------------------ sesli mesaj
 let recEndedAt = 0;
@@ -685,6 +783,7 @@ function bindVoice(el) {
     e.stopPropagation();
     const next = { '1x': '1.5x', '1.5x': '2x', '2x': '1x' }[speedBtn.textContent];
     speedBtn.textContent = next;
+    try { localStorage.setItem('tayfa-ses-hizi', next); } catch (_) { /* */ }
     if (playing?.id === id) playing.audio.playbackRate = parseFloat(next);
   };
   playBtn.onclick = async (e) => {
@@ -832,7 +931,7 @@ function drawGC(scroll) {
     const mine = m.sender === me(); const p = C.plain.get(m.id) || {};
     const body = p.err ? `<span class="locked">${svg('lock')}Bu cihazda açılamıyor</span>`
       : m.kind === 'voice' ? `<div class="voice" data-voice="${m.id}"><button class="voice-play" aria-label="Oynat">${svg('play')}</button>
-          <div class="voice-bar"><i></i></div><span class="voice-t">${fmtDur(m.duration_ms)}</span><button class="voice-speed" aria-label="Hız">1x</button></div>`
+          <div class="voice-bar"><i></i></div><span class="voice-t">${fmtDur(m.duration_ms)}</span><button class="voice-speed" aria-label="Hız">${voiceSpeed()}</button></div>`
       : `<div class="msg-text">${linkify(esc(p.t || ''))}</div>`;
     return `<div class="msg ${mine ? 'mine' : ''}" data-gmsg="${m.id}">${mine ? '' : avatar(nameOf(m.sender), m.sender)}
       <div class="msg-col"><div class="bubble">${body}</div>${gcRx(m.id)}</div></div>`;

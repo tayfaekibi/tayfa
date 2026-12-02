@@ -2,6 +2,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as T from "../_shared/tavla.js";
 import * as AI from "../_shared/botai.js";
+import { ek } from "../_shared/ek.js";
+import { HAND_TAUNTS, MATCH_TAUNTS, TAUNT_SECONDS } from "../_shared/taunts.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -50,17 +52,20 @@ async function step(db: any, g: any, uid: string, action: string, body: any): Pr
     st.score[w] += points;
     st.resignOffer = null; st.resignRejected = null; st.dice = [];
     const sc = `${st.score[0]}–${st.score[1]}`;
-    if (st.score[w] >= g.match_to) {
+    const match = st.score[w] >= g.match_to;
+    // El sonu ekranı ve laf: kazanan 15 sn içinde laf seçebilir (bot hemen seçer)
+    st.lastHand = { winner: w, points, how, hand: st.hand ?? 1, at: new Date().toISOString(), match };
+    if (AI.isBot(wu)) st.lastHand.taunt = Math.floor(Math.random() * (match ? MATCH_TAUNTS : HAND_TAUNTS).length);
+    if (match) {
       g.status = "finished";
       g.winner = wu;
-      system = `${nameOf(wu)} tavlada ${nameOf(lu)}'yi ${st.score[w]}–${st.score[1 - w]} yendi`;
+      system = `${nameOf(wu)} tavlada ${ek(nameOf(lu), "i")} ${st.score[w]}–${st.score[1 - w]} yendi`;
       notes.push({ to: [lu === uid ? wu : lu].filter((x) => x !== uid), title: "Tavla bitti", body: `${nameOf(wu)} maçı ${st.score[w]}–${st.score[1 - w]} kazandı` });
     } else {
       const fresh = T.newBoard();
       st.board = fresh.board; st.bar = fresh.bar; st.off = fresh.off;
       st.hand = (st.hand ?? 1) + 1;
       st.turn = 1 - w; // eli kaybeden başlar
-      st.lastHand = { winner: w, points, how };
       const other = g.players.find((x: string) => x !== uid)!;
       notes.push({ to: [other], title: "Tavla · yeni el", body: how === "pes"
         ? `${nameOf(lu)} eli bıraktı, ${nameOf(wu)} ${points === 2 ? "mars (2 puan)" : "1 puan"} aldı. Skor ${sc}`
@@ -207,6 +212,31 @@ async function step(db: any, g: any, uid: string, action: string, body: any): Pr
   return { ok: true, extra: null };
 }
 
+// Eli ya da maçı kazanan bir laf seçer; iki ekranda da tahtanın ortasında görünür
+async function taunt(db: any, g: any, uid: string, body: any): Promise<any> {
+  for (let k = 0; k < 3; k++) {
+    const st = g.state as any;
+    const lh = st.lastHand;
+    const p = g.players.indexOf(uid);
+    if (!lh || lh.winner !== p) return R.fail("Laf atma sırası sende değil");
+    if (lh.taunt != null) return R.fail("Lafını zaten attın");
+    if (Date.now() - new Date(lh.at).getTime() > (TAUNT_SECONDS + 10) * 1000) return R.fail("Süre doldu");
+    const list = lh.match ? MATCH_TAUNTS : HAND_TAUNTS;
+    const i = Number(body.i);
+    if (!Number.isInteger(i) || i < 0 || i >= list.length) return R.fail("Geçersiz laf");
+    lh.taunt = i;
+    const now = new Date().toISOString();
+    const { data: upd, error } = await db.from("games").update({ state: st, updated_at: now })
+      .eq("id", g.id).eq("updated_at", g.updated_at).select("id");
+    if (error) return R.fail(error.message, 500);
+    if (upd?.length) return { ok: true };
+    const { data: fresh } = await db.from("games").select("*").eq("id", g.id).single();
+    if (!fresh) return R.fail("Oyun bulunamadı", 404);
+    g = fresh;
+  }
+  return R.fail("Oyun bu arada değişti, yeniden dene", 409);
+}
+
 // Sıra bottaysa bot oynar (arka planda, düşünüyormuş gibi bekleyerek). Her adım ayrı kaydedilir, ekranlar canlı görür.
 async function botLoop(db: any, gameId: string) {
   for (let i = 0; i < 60; i++) {
@@ -243,6 +273,10 @@ Deno.serve(async (req) => {
     const { data: me } = await db.from("members").select("user_id").eq("group_id", g.group_id).eq("user_id", uid).eq("status", "active").maybeSingle();
     if (!me || !g.players.includes(uid)) return fail("Bu oyunda değilsin", 403);
 
+    if (action === "taunt") {
+      const t = await taunt(db, g, uid, body);
+      return t.ok ? json({ ok: true }) : fail(t.hata, t.status);
+    }
     let r: any = { ok: true, extra: null };
     if (action !== "bot") r = await step(db, g, uid, action, body);   // "bot": sadece botu dürt
     if (!r.ok) return fail(r.hata, r.status);

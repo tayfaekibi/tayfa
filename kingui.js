@@ -1,5 +1,5 @@
 // King masası (4 kişi). Kurallar: supabase/functions/_shared/king.js — sunucu da aynısını kullanır.
-import { sb, S, esc, svg, avatar, toast, errText, openSheet, closeSheet, sheetHead, me, nameOf } from './app.js';
+import { sb, S, esc, svg, avatar, toast, errText, openSheet, closeSheet, sheetHead, me, nameOf, ek } from './app.js';
 import * as K from './supabase/functions/_shared/king.js';
 import { isBot } from './supabase/functions/_shared/botai.js';
 import * as Voice from './voice.js';
@@ -72,7 +72,14 @@ export function draw(game, box, call) {
   let center = '';
   const showLast = !st.trick.length && st.lastTrick && st.phase === 'play' && st.tricksDone > 0;
   const tr = st.trick.length ? st.trick : (showLast ? st.lastTrick.cards : []);
-  center = tr.map((t) => cardHtml(t.card, `at-${posOf(t.seat, mine)} ${showLast ? 'old' : ''}`)).join('');
+  // Yeni düşen kart oyuncunun yerinden dönerek masaya gelsin
+  if (KU.tossGame !== game.id) { KU.tossGame = game.id; KU.tossSeen = new Set(tr.map((t) => t.card)); }
+  center = tr.map((t) => {
+    const fresh = !showLast && !KU.tossSeen.has(t.card);
+    KU.tossSeen.add(t.card);
+    return cardHtml(t.card, `at-${posOf(t.seat, mine)} ${showLast ? 'old' : ''} ${fresh ? 'toss from-' + posOf(t.seat, mine) : ''}`);
+  }).join('');
+  if (KU.tossSeen.size > 60) KU.tossSeen = new Set(tr.map((t) => t.card));
   if (showLast) center += `<span class="k-took">${esc(nameOf(game.players[st.lastTrick.winner]).split(' ')[0])} aldı</span>`;
 
   let status = '';
@@ -85,11 +92,11 @@ export function draw(game, box, call) {
     status = '<div class="g-status">Masa kapatıldı</div>';
   } else if (st.phase === 'choose') {
     status = ''; // seçim paneli masanın üstünde, herkes görür
-  } else if (!playing) status = `<div class="g-status">Sıra ${esc(nameOf(game.players[st.turn]))}'de</div>`;
+  } else if (!playing) status = `<div class="g-status">Sıra ${esc(ek(nameOf(game.players[st.turn]), 'de'))}</div>`;
 
   const turnTxt = game.status !== 'active' ? '' : st.phase === 'choose' ? '' : myTurn
     ? (st.trick.length ? `Sıra sende · ${K.SUIT_NAME[K.suitOf(st.trick[0].card)].toLocaleLowerCase('tr-TR')} istendi` : 'Sıra sende · elini aç')
-    : `Sıra ${esc(nameOf(game.players[st.turn]).split(' ')[0])}'de`;
+    : `Sıra ${esc(ek(nameOf(game.players[st.turn]).split(' ')[0], 'de'))}`;
 
   const banner = st.contract ? `<div class="k-ct ${st.contract.type === 'koz' ? 'koz' : ''}"><span class="ic">${st.contract.type === 'koz' ? K.SUIT_SYM[st.contract.trump] : svg('crown')}</span>
       <span class="grow"><b>${ctName(st.contract)}</b><span>${st.contract.type === 'koz' ? 'Her el +50' : K.CONTRACTS[st.contract.type].short} · ${esc(nameOf(game.players[st.chooser]).split(' ')[0])} seçti</span></span>

@@ -4,7 +4,10 @@ import * as Anilar from './anilar.js';
 import * as Sohbet from './sohbet.js';
 import * as Oyunlar from './oyunlar.js';
 import * as Quiz from './quiz.js';
-import { BOT_NAMES } from './supabase/functions/_shared/botai.js';
+import { BOT_NAMES, isBot } from './supabase/functions/_shared/botai.js';
+import { ek } from './supabase/functions/_shared/ek.js';
+import { ART } from './cizim.js';
+import * as Ozet from './ozet.js';
 import { ensureDevice } from './e2e.js';
 
 // İstekler asılı kalmasın: iPhone ağ değiştirince (Wi-Fi ↔ mobil) bazen cevap hiç gelmiyor, uygulama donuyordu.
@@ -94,6 +97,9 @@ const ICON = {
   spade: '<path d="M12 3c3 4 7 6.5 7 10a4 4 0 0 1-6.3 3.3L14 21h-4l1.3-4.7A4 4 0 0 1 5 13c0-3.5 4-6 7-10z"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14"/>',
   tile: '<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10.5 9.5c0-1 .7-1.7 1.6-1.7s1.6.7 1.6 1.6c0 1.6-3.2 2.4-3.2 4.6h3.3"/><circle cx="12" cy="17.5" r="1" fill="currentColor"/>',
+  edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
+  cards: '<rect x="3.5" y="5" width="11" height="15" rx="2" transform="rotate(-8 9 12.5)"/><rect x="9.5" y="4" width="11" height="15" rx="2"/><path d="M15 9.2l1.6 2.3L15 13.8l-1.6-2.3z" fill="currentColor"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 4v16"/>',
 };
 const svg = (n, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICON[n]}</svg>`;
 
@@ -102,7 +108,8 @@ function avatar(name, id = '', cls = '') {
   let h = 0; for (const ch of String(id || name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const [bg, fg] = AV_COLORS[h % AV_COLORS.length];
   const ini = String(name || '?').trim().charAt(0).toLocaleUpperCase('tr-TR');
-  return `<span class="av ${cls}" style="background:${bg};color:${fg}" title="${esc(name)}">${esc(ini)}</span>`;
+  const bot = isBot(id);
+  return `<span class="av ${cls} ${bot ? 'is-bot' : ''}" style="background:${bot ? '#DCE6EF' : bg};color:${bot ? '#1D4E7A' : fg}" title="${esc(name)}">${esc(ini)}${bot ? '<i class="av-bot">🤖</i>' : ''}</span>`;
 }
 
 function toast(msg, ms = 2600) {
@@ -294,7 +301,7 @@ function renderInbox() {
     <div class="g-top"><button class="icon-btn" id="ib-back" aria-label="Geri">${svg('back')}</button>
       <div class="grow"><h1 style="font-size:22px">Bildirimler</h1></div>
       ${S.inboxUnread ? '<button class="btn small" id="ib-all" style="border:none;background:none;color:var(--accent)">Tümü okundu</button>' : ''}</div>
-    ${list.length ? body : `<div class="card"><div class="empty">${svg('bell')}<b style="color:var(--ink)">Bildirim yok</b><span>Yeni etkinlikler, oyun davetleri ve sana gelen yanıtlar burada görünür. Bildirimler 1 gün saklanır.</span></div></div>`}
+    ${list.length ? body : `<div class="card"><div class="empty">${ART.bell}<b style="color:var(--ink)">Bildirim yok</b><span>Yeni etkinlikler, oyun davetleri ve sana gelen yanıtlar burada görünür. Bildirimler 1 gün saklanır.</span></div></div>`}
     <p class="small" style="text-align:center">Son 30 günün bildirimleri burada durur</p>
   </main></div>`;
   document.getElementById('ib-back').onclick = () => goBack();
@@ -410,6 +417,11 @@ async function loadData() {
     if (r.error) throw r.error;
     S.rsvps = r.data || [];
   } else S.rsvps = [];
+  S.evStatus = [];
+  if (ids.length) {
+    const es = await sb.from('event_status').select('*').in('event_id', ids);
+    S.evStatus = es.data || [];
+  }
   if (ids.length) {
     const c = await sb.from('comments').select('target_id').eq('target_type', 'event').in('target_id', ids);
     S.commentCounts = {};
@@ -421,6 +433,63 @@ async function loadData() {
   loadInbox().catch(() => {});
   loadOnThisDay().catch(() => {});
   Quiz.loadQuiz().catch(() => {});
+  loadSocial().catch(() => {});
+}
+
+// ------------------------------------------------------------------ çevrimiçi ve açık oyun davetleri
+async function loadSocial() {
+  if (S.ctx.status !== 'active') return;
+  const since = new Date(Date.now() - 30 * 60000).toISOString();
+  const [on, calls] = await Promise.all([
+    rpc('who_online').catch(() => null),
+    sb.from('game_calls').select('*').eq('group_id', S.ctx.group_id).eq('status', 'open').gt('created_at', since).order('created_at', { ascending: false }),
+  ]);
+  const before = JSON.stringify([S.online, (S.calls || []).map((c) => c.id)]);
+  if (on) S.online = on;
+  S.calls = calls.data || S.calls || [];
+  if (before !== JSON.stringify([S.online, S.calls.map((c) => c.id)])) drawSocial();
+}
+function pingOnline() {
+  if (!S.session || S.ctx.status !== 'active' || document.visibilityState !== 'visible') return;
+  rpc('ping_online').catch(() => {});
+}
+setInterval(() => { pingOnline(); if (S.session && document.visibilityState === 'visible') loadSocial().catch(() => {}); }, 30000);
+const isOnline = (u) => u === me() || (S.online || []).includes(u);
+function drawSocial() {
+  if (!(S.view === 'main' && S.tab === 'home')) return;
+  const tp = document.getElementById('top-people'); if (tp) tp.outerHTML = topPeople();
+  const cl = document.getElementById('calls'); if (cl) { cl.innerHTML = callCards(); bindCalls(); }
+}
+function topPeople() {
+  const act = activeMembers();
+  const others = act.filter((m) => m.user_id !== me()).sort((a, b) => isOnline(b.user_id) - isOnline(a.user_id));
+  if (!others.length) return '<div id="top-people"></div>';
+  const n = others.filter((m) => isOnline(m.user_id)).length;
+  return `<div class="top-people" id="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')).join('')}</span>
+      <span>${act.length} kişi${n ? ` · <b class="on-n">${n} çevrimiçi</b>` : ''}</span></div>`;
+}
+function callCards() {
+  return (S.calls || []).map((c) => c.created_by === me()
+    ? `<div class="call mine"><span class="call-ic">🎲</span><span class="grow"><b>Tavla davetin açık</b><span>Kabul eden ilk kişiyle maç başlar</span></span><button class="btn small" data-call-x="${c.id}">İptal</button></div>`
+    : `<div class="call"><span class="call-ic">🎲</span><span class="grow"><b>${esc(nameOf(c.created_by).split(' ')[0])} tavla arıyor</b><span>İlk kabul eden oynar</span></span><button class="btn small primary" data-call-ok="${c.id}">Oyna</button></div>`).join('');
+}
+function bindCalls() {
+  $app.querySelectorAll('[data-call-ok]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { const g = await rpc('accept_call', { p_call: b.dataset.callOk }); route('#oyun/' + g); }
+    catch (e) { toast(errText(e)); loadSocial().catch(() => {}); }
+  });
+  $app.querySelectorAll('[data-call-x]').forEach((b) => b.onclick = async () => {
+    try { await rpc('cancel_call', { p_call: b.dataset.callX }); S.calls = (S.calls || []).filter((c) => c.id !== b.dataset.callX); drawSocial(); }
+    catch (e) { toast(errText(e)); }
+  });
+}
+export async function openCall() {
+  try {
+    await rpc('open_call', { p_kind: 'tavla' });
+    toast('Herkese haber gitti, ilk kabul eden seninle oynayacak 🎲', 3500);
+    await loadSocial();
+  } catch (e) { toast(errText(e)); }
 }
 try { localStorage.removeItem('tayfa-bot-tavla'); localStorage.removeItem('tayfa-bot-king'); } catch (_) { /* eski antrenman kayıtları */ }
 
@@ -491,6 +560,8 @@ function subscribeRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rsvps' }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, refresh)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'game_calls' }, () => loadSocial().catch(() => {}))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'event_status' }, refresh)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${S.ctx.group_id}` }, ({ new: m }) => {
       if (!m || m.game_id || m.kind === 'system' || m.sender === me()) return;
       if (S.view === 'main' && S.tab === 'chat' && document.visibilityState === 'visible') return; // sohbet açık: okunuyor
@@ -864,8 +935,10 @@ function heroCard(e) {
       <button class="btn ${mine === 'yes' ? 'ok-on' : 'primary'}" data-rsvp="${e.id}" data-a="yes">${mine === 'yes' ? '✓ Geliyorum' : 'Geliyorum'}</button>
       <button class="btn ${mine === 'no' ? 'no-on' : ''}" data-rsvp="${e.id}" data-a="no">${mine === 'no' ? '✓ Gelemem' : 'Gelemem'}</button>
     </div>
+    ${evDay(e, mine)}
     <div class="links">
       <button class="btn small" data-com="${e.id}">${svg('comment')}Yorumlar${S.commentCounts?.[e.id] ? ' · ' + S.commentCounts[e.id] : ''}</button>
+      ${routeBtn(e)}
       ${isAdmin() ? `<button class="btn small" data-del="${e.id}">Etkinliği sil</button>` : ''}
     </div>
   </section>`;
@@ -874,20 +947,33 @@ const SAIL = '<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect w
 function topBlock() {
   const first = (S.ctx.display_name || '').split(' ')[0];
   const today = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
-  const act = activeMembers();
-  const others = act.filter((m) => m.user_id !== me());
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   return `<section class="home-top">
-    <header class="top-bar">${SAIL}<b>Tayfa</b>
+    ${snowHtml()}
+    <header class="top-bar">${SAIL}<b>Tayfa${newYear() ? ' <span class="ny">✨</span>' : ''}</b>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
     </header>
     <div><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}</p>
       <h1 class="top-hi">${greeting()}, ${esc(first)}</h1></div>
-    ${others.length ? `<div class="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id)).join('')}</span>
-      <span>${act.length} kişi</span></div>` : ''}
+    ${topPeople()}
   </section>`;
+}
+// Mevsim süsü: Aralık ve Ocak başında hafif kar, yılbaşında küçük ışıltı (Profil'den kapatılır)
+const SEASON_KEY = 'tayfa-mevsim';
+const seasonOn = () => { try { return localStorage.getItem(SEASON_KEY) !== 'kapali'; } catch (_) { return true; } };
+function mdNow() { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()).split('-').map(Number); return { m: p[1], d: p[2] }; }
+const snowSeason = () => { const { m, d } = mdNow(); return m === 12 || (m === 1 && d <= 10); };
+const newYear = () => { const { m, d } = mdNow(); return seasonOn() && ((m === 12 && d >= 25) || (m === 1 && d <= 3)); };
+function snowHtml() {
+  if (!seasonOn() || !snowSeason() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return '';
+  let h = '';
+  for (let i = 0; i < 22; i++) {
+    const x = (i * 47) % 100, dur = 7 + ((i * 13) % 7), del = -((i * 29) % 14), sz = 3 + (i % 3) * 1.5, drift = (i % 2 ? 1 : -1) * (8 + (i % 4) * 6);
+    h += `<i style="left:${x}%;width:${sz}px;height:${sz}px;animation-duration:${dur}s;animation-delay:${del}s;--dx:${drift}px"></i>`;
+  }
+  return `<div class="snow" aria-hidden="true">${h}</div>`;
 }
 
 function turnStrip() {
@@ -927,7 +1013,7 @@ function homeView() {
   let h = topBlock();
   let o = '';
   if (!upcoming.length) {
-    o += `<div class="next"><div class="empty">${svg('cal')}<b style="color:var(--ink)">Henüz etkinlik yok</b><span>${isAdmin() ? 'İlk etkinliği sen ekle.' : 'Bir etkinlik öner, yönetici onaylayınca herkese duyurulsun.'}</span></div></div>`;
+    o += `<div class="next"><div class="empty">${ART.cal}<b style="color:var(--ink)">Henüz etkinlik yok</b><span>${isAdmin() ? 'İlk etkinliği sen ekle.' : 'Bir etkinlik öner, yönetici onaylayınca herkese duyurulsun.'}</span></div></div>`;
   } else o += heroCard(upcoming[0]);
   if (isAdmin() && waitCount) {
     const parts = [];
@@ -939,6 +1025,8 @@ function homeView() {
     o += `<button class="banner" id="go-push" style="background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)"><span class="pip" style="background:var(--accent)"></span><span class="grow">${pushState() === 'needs-install' ? 'Bildirim almak için Tayfa\'yı ana ekrana ekle' : 'Yeni etkinliklerden haberdar olmak için bildirimleri aç'}</span><span>Aç</span></button>`;
   }
   o += turnStrip();
+  o += `<div id="calls">${callCards()}</div>`;
+  o += Ozet.summaryCard();
   o += Quiz.quizCard();
   o += otdCard();
   h += `<div class="over">${o}</div>`;
@@ -954,6 +1042,24 @@ function homeView() {
     h += upcoming.slice(1).map(eventCard).join('');
   }
   return h;
+}
+// Etkinlik günü: Yoldayım / 10 dk gecikirim / Vardım
+const EV_ST = { yolda: ['🚗', 'Yoldayım', 'yolda'], gec: ['⏱', '10 dk gecikirim', '10 dk geç'], vardi: ['📍', 'Vardım', 'vardı'] };
+function evDay(e, mine) {
+  const t = new Date(e.starts_at).getTime(), now = Date.now();
+  if (now < t - 8 * 36e5 || now > t + 4 * 36e5) return '';
+  const sts = (S.evStatus || []).filter((x) => x.event_id === e.id);
+  const myS = sts.find((x) => x.user_id === me())?.status;
+  const chips = sts.filter((x) => x.user_id !== me()).map((x) => `<span class="evs-chip">${avatar(nameOf(x.user_id), x.user_id)}${EV_ST[x.status][0]} ${esc(nameOf(x.user_id).split(' ')[0])} ${EV_ST[x.status][2]}</span>`).join('');
+  return `<div class="ev-day">${chips ? `<div class="evs-chips">${chips}</div>` : ''}
+    ${mine === 'yes' ? `<div class="evs-btns">${Object.entries(EV_ST).map(([k, [ic, l]]) => `<button class="evs-b ${myS === k ? 'on' : ''}" data-evst="${k}" data-ev="${e.id}"><span>${ic}</span>${l}</button>`).join('')}</div>` : ''}</div>`;
+}
+function routeBtn(e) {
+  if (e.lat == null && !e.place) return '';
+  const dest = e.lat != null ? `${e.lat},${e.lng}` : e.place;
+  const href = isIOS ? `https://maps.apple.com/?daddr=${encodeURIComponent(dest)}${e.place ? `&q=${encodeURIComponent(e.place)}` : ''}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+  return `<a class="btn small" href="${href}" target="_blank" rel="noopener">${svg('pin')}Yol tarifi</a>`;
 }
 function dateBox(e) {
   const d = new Date(e.starts_at);
@@ -982,8 +1088,8 @@ function eventCard(e) {
       <button class="btn ${mine === 'yes' ? 'ok-on' : mine ? '' : 'primary'}" data-rsvp="${e.id}" data-a="yes">${mine === 'yes' ? '✓ Geliyorum' : 'Geliyorum'}</button>
       <button class="btn ${mine === 'no' ? 'no-on' : ''}" data-rsvp="${e.id}" data-a="no">Gelemem</button>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <button class="btn small" data-com="${e.id}">${svg('comment')}Yorumlar${S.commentCounts?.[e.id] ? ' · ' + S.commentCounts[e.id] : ''}</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="display:flex;gap:8px"><button class="btn small" data-com="${e.id}">${svg('comment')}Yorumlar${S.commentCounts?.[e.id] ? ' · ' + S.commentCounts[e.id] : ''}</button>${routeBtn(e)}</span>
       ${isAdmin() ? `<button class="btn small danger" data-del="${e.id}">Etkinliği sil</button>` : ''}
     </div>
   </section>`;
@@ -996,6 +1102,15 @@ function bindHome() {
   $app.querySelectorAll('[data-go-game]').forEach((b) => b.onclick = () => route('#oyun/' + b.dataset.goGame));
   $app.querySelectorAll('[data-otd]').forEach((b) => b.onclick = () => route(b.dataset.loose === '1' ? '#anilar' : '#album/' + b.dataset.otd));
   Quiz.bindQuizCard($app);
+  Ozet.bindSummaryCard($app);
+  bindCalls();
+  $app.querySelectorAll('[data-evst]').forEach((b) => b.onclick = async () => {
+    const cur = S.evStatus.find((x) => x.event_id === b.dataset.ev && x.user_id === me())?.status;
+    const next = cur === b.dataset.evst ? null : b.dataset.evst;
+    b.disabled = true;
+    try { await rpc('set_event_status', { p_event: b.dataset.ev, p_status: next }); await loadData(); render(); if (next) toast('Gelenlere haber verildi'); }
+    catch (e) { toast(errText(e)); b.disabled = false; }
+  });
   document.getElementById('go-admin')?.addEventListener('click', () => { S.view = 'admin'; location.hash = 'yonetim'; render(); });
   document.getElementById('go-push')?.addEventListener('click', async () => { await enablePush(); render(); });
   $app.querySelectorAll('[data-rsvp]').forEach((b) => b.onclick = async () => {
@@ -1187,7 +1302,9 @@ function showNotifySheet() {
     <p class="section-title">Sohbet bildirimleri</p>
     <div class="seg3">${[['all', 'Tümü'], ['mentions', 'Bahsedilince'], ['off', 'Kapalı']].map(([k, l]) =>
       `<button data-cn="${k}" class="${(S.members.find((m) => m.user_id === me())?.chat_notify || 'all') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <p class="small">Etkinlikler, onaylar ve oyun sırası bildirimleri bu ayardan etkilenmez.</p>`, () => {
+    <p class="small">Etkinlikler, onaylar ve oyun sırası bildirimleri bu ayardan etkilenmez.</p>
+    ${quietBlock()}`, () => {
+    bindQuiet();
     document.querySelectorAll('[data-cn]').forEach((b) => b.onclick = async () => {
       try {
         await rpc('set_chat_notify', { p_mode: b.dataset.cn });
@@ -1200,6 +1317,31 @@ function showNotifySheet() {
     document.getElementById('n-inst')?.addEventListener('click', showInstallSheet);
     document.getElementById('n-test')?.addEventListener('click', async () => { await enablePush(); closeSheet(); });
   });
+}
+
+// Sessiz saatler: bu saatlerde telefona hiç bildirim gelmez, bildirim kutusunda bekler
+function quietBlock() {
+  const m = S.members.find((x) => x.user_id === me()) || {};
+  const on = m.quiet_from != null;
+  const opt = (sel) => Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+  return `<p class="section-title">Sessiz saatler</p>
+    <label class="sw-row" for="q-on"><span class="grow"><b>Sessiz saatler</b><span>Bu saatlerde bildirim gelmez, sabah bildirim kutusunda görürsün</span></span>
+      <span class="switch"><input type="checkbox" id="q-on" ${on ? 'checked' : ''}><i></i></span></label>
+    <div class="q-hours ${on ? '' : 'off'}"><select class="input" id="q-from">${opt(on ? m.quiet_from : 23)}</select><span>–</span><select class="input" id="q-to">${opt(on ? m.quiet_to : 8)}</select></div>`;
+}
+function bindQuiet() {
+  const save = async () => {
+    const on = document.getElementById('q-on').checked;
+    const f = +document.getElementById('q-from').value, t = +document.getElementById('q-to').value;
+    document.querySelector('.q-hours')?.classList.toggle('off', !on);
+    if (on && f === t) { toast('Başlangıç ve bitiş aynı olamaz'); return; }
+    try {
+      await rpc('set_quiet_hours', { p_from: on ? f : null, p_to: on ? t : null });
+      const m = S.members.find((x) => x.user_id === me()); if (m) { m.quiet_from = on ? f : null; m.quiet_to = on ? t : null; }
+      toast(on ? `Sessiz saatler: ${String(f).padStart(2, '0')}:00 – ${String(t).padStart(2, '0')}:00` : 'Sessiz saatler kapalı');
+    } catch (e) { toast(errText(e)); }
+  };
+  ['q-on', 'q-from', 'q-to'].forEach((id) => document.getElementById(id)?.addEventListener('change', save));
 }
 
 function showInstallSheet() {
@@ -1225,6 +1367,9 @@ function showProfileSheet() {
     <button class="btn block" id="p-notify">${svg('bell')}Bildirim ayarı</button>
     <label class="sw-row" for="p-dark"><span class="grow"><b>Koyu tema</b><span>Gece gözü yormayan koyu renkler</span></span>
       <span class="switch"><input type="checkbox" id="p-dark" ${getTheme() === 'koyu' ? 'checked' : ''}><i></i></span></label>
+    <label class="sw-row" for="p-season"><span class="grow"><b>Mevsim süsü</b><span>Aralıkta ana sayfada hafif kar, yılbaşında ışıltı</span></span>
+      <span class="switch"><input type="checkbox" id="p-season" ${seasonOn() ? 'checked' : ''}><i></i></span></label>
+    ${isAdmin() ? '<button class="btn block" id="p-yr">✨ Yıl özetini önizle</button>' : ''}
     <button class="btn block danger" id="p-out">Çıkış yap</button>
     <p class="diag" id="p-diag">Son bildirim bilgisi okunuyor…</p>
     <p class="small" style="text-align:center">Tayfa · Sürüm ${APP_VERSION}</p>`, () => {
@@ -1236,6 +1381,15 @@ function showProfileSheet() {
       applyTheme(t);
     };
     document.getElementById('p-out').onclick = () => { closeSheet(); logout(); };
+    document.getElementById('p-season').onchange = (e) => {
+      try { localStorage.setItem(SEASON_KEY, e.target.checked ? 'acik' : 'kapali'); } catch (_) { /* */ }
+      if (S.view === 'main' && S.tab === 'home') render();
+    };
+    document.getElementById('p-yr')?.addEventListener('click', () => {
+      closeSheet();
+      const { m } = mdNow(); const y = +new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric' }).format(new Date());
+      Ozet.openSummary(m === 1 ? y - 1 : y);
+    });
   });
 }
 
@@ -1274,6 +1428,7 @@ async function onSession(session) {
     enablePush({ silent: true }); // izin önceden verildiyse aboneliği tazele
     if (S.ctx.status === 'active') {
       ensureDevice(me(), rpc).catch((e) => console.warn('cihaz anahtarı', e)); // şifreli sohbet için
+      pingOnline();
       Oyunlar.loadMyTurns().then(updateTabDots).catch(() => {});
       Anilar.warmUp();
     }
@@ -1296,7 +1451,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (pendingReload && safeToReload()) { location.reload(); return; }
   swReg?.update?.().catch(() => {});
-  if (S.session) { checkPendingSoon(); refreshAll(); }
+  if (S.session) { checkPendingSoon(); refreshAll(); pingOnline(); }
 });
 window.addEventListener('hashchange', () => route(location.hash));
 // Sayfa yakınlaştırılamaz (iPhone iki parmak); fotoğraf ekranı ve haritalar kendi yakınlaştırmasını yapar
@@ -1320,7 +1475,7 @@ try { navigator.serviceWorker?.startMessages?.(); } catch (_) { /* */ }
 
 export {
   S, esc, svg, ICON, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead, field, val,
-  isAdmin, me, nameOf, activeMembers, render, header, bindHeader, svgInline, copyText, loadData, goBack,
+  isAdmin, me, nameOf, activeMembers, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek,
 };
 
 registerSW();

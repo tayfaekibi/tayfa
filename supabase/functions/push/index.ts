@@ -68,7 +68,15 @@ Deno.serve(async (req) => {
     const { data: pres } = await db.from("presence").select("user_id, game_id, place").gt("seen_at", since).in("user_id", userIds);
     const viewing = new Map((pres ?? []).filter((r) => r.game_id).map((r) => [r.user_id, r.game_id]));
     const inChat = new Set((pres ?? []).filter((r) => r.place === "sohbet").map((r) => r.user_id));
-    const gameOf = (tag: string | null) => tag?.match(/^(?:tavla|king|oyun-sohbet)-(.+)$/)?.[1] ?? null;
+    const gameOf = (tag: string | null) => tag?.match(/^(?:tavla|king|batak|okey|oyun-sohbet)-(.+)$/)?.[1] ?? null;
+    // Sessiz saatler: kişinin seçtiği saatlerde telefona bildirim gitmez (bildirim kutusunda durur)
+    const { data: quiet } = await db.from("members").select("user_id, quiet_from, quiet_to").in("user_id", userIds).not("quiet_from", "is", null);
+    const hourNow = +new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Istanbul" }).format(new Date());
+    const sleeping = new Set((quiet ?? []).filter((q: any) => {
+      const a = q.quiet_from, b = q.quiet_to;
+      if (a == null || b == null) return false;
+      return a < b ? hourNow >= a && hourNow < b : hourNow >= a || hourNow < b;
+    }).map((q: any) => q.user_id));
 
     let sent = 0;
     const gone: string[] = [];
@@ -76,6 +84,7 @@ Deno.serve(async (req) => {
     for (const item of items) {
       for (const sub of subs ?? []) {
         if (!(item.user_ids as string[]).includes(sub.user_id)) continue;
+        if (sleeping.has(sub.user_id)) continue;
         // Masa sohbeti mesajları telefona bildirim olarak gelmez (oyuna girince sohbet tuşunda sayı görünür)
         if (item.tag?.startsWith("oyun-sohbet-")) continue;
         const g = gameOf(item.tag);
