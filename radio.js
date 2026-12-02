@@ -1,0 +1,156 @@
+// Radyo: Türkiye'deki ücretsiz internet radyoları (liste Radio Browser'dan, herkese açık ücretsiz rehber).
+// Uygulama açıkken sayfalar arasında geçince çalmaya devam eder. Kilit ekranında istasyon adı görünür.
+import { esc, svg, toast, openSheet, closeSheet, sheetHead } from './app.js';
+
+const R = { audio: null, station: null, playing: false, loading: false, list: null, subs: new Set() };
+const LAST = 'tayfa-radyo';
+const CACHE = 'tayfa-radyo-liste';
+const MIRRORS = ['https://de1.api.radio-browser.info', 'https://nl1.api.radio-browser.info', 'https://at1.api.radio-browser.info', 'https://de2.api.radio-browser.info'];
+// Önce bunlar (adı bu kelimelerle başlayanlar), sonra en çok dinlenenler
+const PIN = ['trt fm', 'trt türkü', 'trt nağme', 'trt radyo 1', 'trt radyo 3', 'power fm', 'power türk', 'kral fm', 'kral pop', 'süper fm', 'joy fm', 'joy türk',
+  'metro fm', 'best fm', 'radyo fenomen', 'fenomen', 'number1', 'number one', 'virgin radio', 'radyo viva', 'show radyo', 'slow türk', 'pal fm', 'pal nostalji',
+  'radyo seymen', 'alem fm', 'radyo d', 'radyo 7', 'açık radyo', 'radyo eksen'];
+
+export const state = () => ({ station: R.station, playing: R.playing, loading: R.loading });
+export function onChange(fn) { R.subs.add(fn); return () => R.subs.delete(fn); }
+const emit = () => { R.subs.forEach((f) => { try { f(); } catch (_) { /* */ } }); paintAll(); };
+
+try { R.station = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch (_) { R.station = null; }
+
+const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+const pinIdx = (name) => { const n = norm(name); const i = PIN.findIndex((p) => n.startsWith(p)); return i < 0 ? 999 : i; };
+
+async function fetchList() {
+  for (const m of MIRRORS) {
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(`${m}/json/stations/search?countrycode=TR&hidebroken=true&order=clickcount&reverse=true&limit=300`, { signal: ctl.signal });
+      clearTimeout(t);
+      if (!r.ok) continue;
+      return await r.json();
+    } catch (_) { /* sıradaki sunucu */ }
+  }
+  throw new Error('Radyo listesi alınamadı, internet bağlantını kontrol et');
+}
+export async function stations() {
+  if (R.list) return R.list;
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE) || 'null');
+    if (c && Date.now() - c.at < 24 * 3600e3 && c.list?.length) { R.list = c.list; return R.list; }
+  } catch (_) { /* */ }
+  const raw = await fetchList();
+  const seen = new Set();
+  const list = [];
+  for (const s of raw) {
+    const url = s.url_resolved || s.url;
+    if (!url || !url.startsWith('https://')) continue; // uygulama güvenli olmayan yayını çalamaz
+    const name = String(s.name || '').trim(); if (!name) continue;
+    const k = norm(name); if (seen.has(k)) continue; seen.add(k);
+    list.push({ id: s.stationuuid, name: name.slice(0, 60), url, tags: String(s.tags || '').split(',').slice(0, 2).join(', '), votes: s.clickcount || 0 });
+  }
+  list.sort((a, b) => pinIdx(a.name) - pinIdx(b.name) || b.votes - a.votes);
+  R.list = list.slice(0, 160);
+  try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), list: R.list })); } catch (_) { /* */ }
+  return R.list;
+}
+
+function ensureAudio() {
+  if (R.audio) return R.audio;
+  const a = new Audio();
+  a.preload = 'none';
+  a.addEventListener('playing', () => { R.playing = true; R.loading = false; emit(); });
+  a.addEventListener('pause', () => { R.playing = false; R.loading = false; emit(); });
+  a.addEventListener('waiting', () => { R.loading = true; emit(); });
+  a.addEventListener('error', () => {
+    if (!R.station) return;
+    R.playing = false; R.loading = false; emit();
+    toast(`${R.station.name} şu an çalmıyor, başka bir istasyon dene`, 3500);
+  });
+  R.audio = a;
+  return a;
+}
+function mediaSession() {
+  if (!('mediaSession' in navigator) || !R.station) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: R.station.name, artist: 'Tayfa Radyo', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+    navigator.mediaSession.setActionHandler('play', () => resume());
+    navigator.mediaSession.setActionHandler('pause', () => pause());
+    navigator.mediaSession.setActionHandler('stop', () => stop());
+  } catch (_) { /* */ }
+}
+export function play(st) {
+  const a = ensureAudio();
+  R.station = st;
+  try { localStorage.setItem(LAST, JSON.stringify(st)); } catch (_) { /* */ }
+  a.src = st.url;
+  R.loading = true; emit();
+  a.play().catch(() => { R.loading = false; emit(); toast('Radyo açılamadı, tekrar dene'); });
+  mediaSession();
+}
+export function resume() { if (!R.station) return openPicker(); if (!R.audio || !R.audio.src) return play(R.station); R.loading = true; emit(); R.audio.play().catch(() => play(R.station)); }
+export function pause() { R.audio?.pause(); }
+export function toggle() { if (R.playing || R.loading) pause(); else resume(); }
+export function stop() {
+  if (R.audio) { R.audio.pause(); R.audio.removeAttribute('src'); R.audio.load(); }
+  R.playing = false; R.loading = false; R.closed = true; emit();
+}
+
+// ------------------------------------------------------------------ istasyon seçimi
+export async function openPicker() {
+  openSheet(`${sheetHead('📻 Radyo')}
+    <input class="input" id="rd-q" type="search" placeholder="İstasyon ara: Power, Kral, TRT…" autocomplete="off">
+    <div class="rd-list" id="rd-list"><p class="sub" style="text-align:center;padding:20px">İstasyonlar yükleniyor…</p></div>`, async () => {
+    let list = [];
+    try { list = await stations(); } catch (e) { const l = document.getElementById('rd-list'); if (l) l.innerHTML = `<p class="sub" style="text-align:center;padding:20px">${esc(e.message)}</p>`; return; }
+    const draw = (q) => {
+      const box = document.getElementById('rd-list'); if (!box) return;
+      const n = norm(q);
+      const items = (n ? list.filter((s) => norm(s.name).includes(n) || norm(s.tags).includes(n)) : list).slice(0, 80);
+      box.innerHTML = items.length ? items.map((s) => {
+        const on = R.station?.id === s.id && (R.playing || R.loading);
+        return `<button class="rd-item ${on ? 'on' : ''}" data-rd="${esc(s.id)}"><span class="rd-ic">${on ? (R.loading ? '…' : '♪') : '📻'}</span>
+          <span class="grow"><b>${esc(s.name)}</b>${s.tags ? `<small>${esc(s.tags)}</small>` : ''}</span>${on ? '<span class="rd-now">Çalıyor</span>' : ''}</button>`;
+      }).join('') : '<p class="sub" style="text-align:center;padding:20px">Bulunamadı</p>';
+      box.querySelectorAll('[data-rd]').forEach((b) => b.onclick = () => {
+        const s = list.find((x) => x.id === b.dataset.rd); if (!s) return;
+        if (R.station?.id === s.id && (R.playing || R.loading)) { pause(); } else { R.closed = false; play(s); }
+        draw(document.getElementById('rd-q')?.value || '');
+      });
+    };
+    draw('');
+    document.getElementById('rd-q').addEventListener('input', (e) => draw(e.target.value));
+  });
+}
+
+// ------------------------------------------------------------------ küçük düğmeler
+// Oyun ekranı: canlı sesin yanındaki küçük radyo düğmesi
+export function pillHtml() {
+  const s = R.station, on = R.playing || R.loading;
+  return `<button class="rd-pill ${on ? 'on' : ''}" data-rd-pill aria-label="Radyo">${on ? `<i class="rd-eq"><b></b><b></b><b></b></i>` : '📻'}<span>${on && s ? esc(s.name) : 'Radyo'}</span></button>`;
+}
+// Ana sayfa: çalarken mini çalar (durdur, kapat, kanal değiştir)
+export function miniHtml() {
+  const s = R.station;
+  if (!s || R.closed || !(R.playing || R.loading || R.audio?.src)) return '';
+  const on = R.playing || R.loading;
+  return `<div class="rd-mini" data-rd-mini><span class="rd-mic">${on ? '<i class="rd-eq"><b></b><b></b><b></b></i>' : '📻'}</span>
+    <span class="grow"><small>RADYO</small><b>${esc(s.name)}</b></span>
+    <button class="rd-b" data-rd-act="toggle" aria-label="${on ? 'Durdur' : 'Çal'}">${svg(on ? 'pause' : 'play')}</button>
+    <button class="rd-b" data-rd-act="pick" aria-label="Kanal değiştir">${svg('grid')}</button>
+    <button class="rd-b" data-rd-act="close" aria-label="Kapat">${svg('x')}</button></div>`;
+}
+// Ekrandaki radyo parçalarını tazele ve bağla
+export function paintAll() {
+  document.querySelectorAll('[data-rd-pill]').forEach((el) => { el.outerHTML = pillHtml(); });
+  document.querySelectorAll('[data-rd-slot]').forEach((el) => { el.innerHTML = miniHtml(); });
+  document.querySelectorAll('[data-rd-ic]').forEach((el) => el.classList.toggle('on', R.playing || R.loading));
+  bindAll();
+}
+export function bindAll() {
+  document.querySelectorAll('[data-rd-pill]').forEach((b) => b.onclick = openPicker);
+  document.querySelectorAll('[data-rd-ic]').forEach((b) => b.onclick = openPicker);
+  document.querySelectorAll('[data-rd-act]').forEach((b) => b.onclick = () => {
+    const a = b.dataset.rdAct;
+    if (a === 'toggle') toggle(); else if (a === 'pick') openPicker(); else stop();
+  });
+}

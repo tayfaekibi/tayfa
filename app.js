@@ -8,6 +8,7 @@ import { BOT_NAMES, isBot } from './supabase/functions/_shared/botai.js';
 import { ek } from './supabase/functions/_shared/ek.js';
 import { ART } from './cizim.js';
 import * as Ozet from './ozet.js';
+import * as Radio from './radio.js';
 import { ensureDevice } from './e2e.js';
 
 // İstekler asılı kalmasın: iPhone ağ değiştirince (Wi-Fi ↔ mobil) bazen cevap hiç gelmiyor, uygulama donuyordu.
@@ -97,6 +98,7 @@ const ICON = {
   spade: '<path d="M12 3c3 4 7 6.5 7 10a4 4 0 0 1-6.3 3.3L14 21h-4l1.3-4.7A4 4 0 0 1 5 13c0-3.5 4-6 7-10z"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14"/>',
   tile: '<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10.5 9.5c0-1 .7-1.7 1.6-1.7s1.6.7 1.6 1.6c0 1.6-3.2 2.4-3.2 4.6h3.3"/><circle cx="12" cy="17.5" r="1" fill="currentColor"/>',
+  radio: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M7 8l10-4"/><circle cx="15.5" cy="14" r="2.5"/><path d="M6.5 12.5h4M6.5 15.5h4"/>',
   edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
   cards: '<rect x="3.5" y="5" width="11" height="15" rx="2" transform="rotate(-8 9 12.5)"/><rect x="9.5" y="4" width="11" height="15" rx="2"/><path d="M15 9.2l1.6 2.3L15 13.8l-1.6-2.3z" fill="currentColor"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 4v16"/>',
@@ -893,6 +895,7 @@ function header(title, subtitle, opts = {}) {
     : `<div style="flex:1;min-width:0"><h1>${title}</h1>${subtitle ? `<p class="sub" style="margin-top:2px">${subtitle}</p>` : ''}</div>`;
   return `<header class="topbar">${left}
     <div class="topbar-actions">${opts.extra || ''}
+      <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
@@ -902,6 +905,7 @@ function bindHeader() {
   document.getElementById('h-bell')?.addEventListener('click', () => { S.view = 'inbox'; render(); window.scrollTo(0, 0); });
   document.getElementById('h-admin')?.addEventListener('click', () => { S.view = 'admin'; location.hash = 'yonetim'; render(); window.scrollTo(0, 0); });
   document.getElementById('h-me')?.addEventListener('click', showProfileSheet);
+  Radio.bindAll();
   updateBell();
 }
 
@@ -951,6 +955,7 @@ function topBlock() {
   return `<section class="home-top">
     ${snowHtml()}
     <header class="top-bar">${SAIL}<b>Tayfa${newYear() ? ' <span class="ny">✨</span>' : ''}</b>
+      <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
@@ -1019,7 +1024,7 @@ function homeView() {
   const myPending = S.events.filter((e) => e.status === 'pending' && e.created_by === me());
   const waitCount = pendingMembers().length + pendingEvents().length;
   let h = topBlock();
-  let o = '';
+  let o = `<div data-rd-slot>${Radio.miniHtml()}</div>`;
   if (!upcoming.length) {
     o += `<div class="next"><div class="empty">${ART.cal}<b style="color:var(--ink)">Henüz etkinlik yok</b><span>${isAdmin() ? 'İlk etkinliği sen ekle.' : 'Bir etkinlik öner, yönetici onaylayınca herkese duyurulsun.'}</span></div></div>`;
   } else o += heroCard(upcoming[0]);
@@ -1111,6 +1116,7 @@ function bindHome() {
   $app.querySelectorAll('[data-otd]').forEach((b) => b.onclick = () => route(b.dataset.loose === '1' ? '#anilar' : '#album/' + b.dataset.otd));
   Quiz.bindQuizCard($app);
   Ozet.bindSummaryCard($app);
+  Radio.bindAll();
   bindCalls();
   $app.querySelectorAll('[data-evst]').forEach((b) => b.onclick = async () => {
     const cur = S.evStatus.find((x) => x.event_id === b.dataset.ev && x.user_id === me())?.status;

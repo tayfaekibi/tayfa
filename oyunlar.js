@@ -9,6 +9,7 @@ import * as Sohbet from './sohbet.js';
 import * as KU from './kingui.js';
 import * as BK from './supabase/functions/_shared/batak.js';
 import * as OKU from './okeyui.js';
+import * as Radio from './radio.js';
 import { BOT_IDS, isBot } from './supabase/functions/_shared/botai.js';
 
 const isCard = (k) => k === 'king' || k === 'batak';
@@ -352,6 +353,7 @@ export async function renderGame() {
     <div class="g-top">
       <button class="icon-btn" id="g-back" aria-label="Oyunlara dön">${svg('back')}</button>
       <div class="grow" id="g-title"><h1>Tavla</h1></div>
+      <button class="icon-btn rd-top" id="g-radio" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn chat-n-btn" id="g-gen" aria-label="Genel sohbet">${svg('chat')}</button>
       <button class="icon-btn" id="g-menu" aria-label="Oyun seçenekleri">${svg('dots')}</button>
     </div>
@@ -359,6 +361,7 @@ export async function renderGame() {
   document.getElementById('g-back').onclick = () => goMain('game');
   document.getElementById('g-gen').onclick = () => route('#sohbet');
   document.getElementById('g-menu').onclick = gameMenu;
+  Radio.paintAll();
   drawChatCount();
   G.rollSeen = undefined; G.view0 = null; G.anim = null; G.animating = false;
   startPresence(S.gameId);
@@ -595,6 +598,8 @@ setInterval(() => { if (S.view === 'game' && G.game && document.visibilityState 
 function drawGame() {
   const box = document.getElementById('g-body'); const g = G.game;
   if (!box || !g) return;
+  // Kartlı/taşlı oyunlarda radyo canlı sesin yanında; tavlada üst çubukta
+  document.getElementById('g-radio')?.classList.toggle('hidden', g.kind !== 'tavla' && g.players.includes(me()) && g.status === 'active');
   if (isTile(g.kind)) {
     const tt = document.getElementById('g-title'); const st = g.state;
     if (tt) tt.innerHTML = `<h1>${GNAME[g.kind]}</h1><p class="small">${st.hand}. el${st.variant === '101' ? ` / ${st.hands}` : ` · ${st.start} puanla`}</p>`;
@@ -697,7 +702,7 @@ function drawGame() {
   else if (p === -1) status = `<div class="g-status">Sıra ${esc(ek(nameOf(g.players[st.turn]), 'de'))}</div>`;
   else if (!myTurn && oppRolling) status = `<div class="g-status">${esc(nameOf(opp))} ${st.roll ? st.roll.join('-') + ' attı, ' : ''}oynuyor…</div>`;
   else if (!myTurn && st.autoPass?.by === p) status = `<div class="g-status warn">Kırık taşın var, girecek yer yok · sıra ${esc(ek(nameOf(opp), 'e'))} geçti</div>`;
-  else if (!myTurn) status = `<div class="g-status">Sıra ${esc(ek(nameOf(opp), 'de'))} · hamlesini yapınca haber gelecek</div>`;
+  else if (!myTurn) status = '';
   else if (!rolled && G.pickOpts) status = `<div class="pick-box"><b>🎁 İki çift geldi, birini seç</b>
       <div class="pick-row">${G.pickOpts.map((o, i) => `<button class="pick-opt" data-pick="${i}" ${G.busy ? 'disabled' : ''}>${o.map((d) => dieSvg(d, '')).join('')}</button>`).join('')}</div></div>`;
   else if (!rolled && st.autoPass && st.autoPass.by !== p) status = `<div class="g-status">${esc(ek(nameOf(opp), 'in'))} kırık taşı giremedi, sıra yine sende</div>
@@ -728,7 +733,7 @@ function drawGame() {
       <b>${st.score[oppIdx]} <i>–</i> ${st.score[meIdx]}</b>
       <span class="nm r">${p === -1 ? esc(nameOf(g.players[0])) : 'Sen'}</span>${avatar(nameOf(g.players[meIdx]), g.players[meIdx]).replace('class="av ', `class="av ${turnAv(meIdx)} `)}
     </div>
-    ${g.status === 'active' && p >= 0 ? `<span class="g-turn ${myTurn ? '' : 'wait'}">${myTurn ? (rolled ? (G.sel != null ? 'Gideceği yere dokun' : 'Taşını seç') : 'Sıra sende · zar at') : `Sıra ${esc(ek(nameOf(opp), 'de'))}`}</span>` : ''}
+    ${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? (G.sel != null ? 'Gideceği yere dokun' : 'Taşını seç') : 'Sıra sende · zar at'}</span>` : ''}
     <div class="board ${G.busy ? 'busy' : ''}">
       <div class="row">${half(TOP.slice(0, 6), true)}<div class="bar-col"><div class="bar-slot">${barStack(oppIdx)}</div></div>${half(TOP.slice(6), true)}
         <div class="off-col"><div class="off-slot">${base.off[oppIdx] ? `<span class="off-n c${oppIdx}">${base.off[oppIdx]}</span>` : ''}</div></div></div>

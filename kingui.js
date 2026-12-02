@@ -4,6 +4,7 @@ import * as K from './supabase/functions/_shared/king.js';
 import * as B from './supabase/functions/_shared/batak.js';
 import { isBot } from './supabase/functions/_shared/botai.js';
 import * as Voice from './voice.js';
+import * as Radio from './radio.js';
 
 const KU = { hand: [], gameId: null, sel: null, busy: false, pickType: null, pending: null };
 
@@ -109,13 +110,13 @@ export function draw(game, box, call) {
     status = ''; // seçim paneli masanın üstünde, herkes görür
   } else if (!playing) status = `<div class="g-status">Sıra ${esc(ek(nameOf(game.players[actor]), 'de'))}</div>`;
 
-  const turnTxt = game.status !== 'active' ? '' : deciding ? '' : myTurn
-    ? (st.trick.length ? `Sıra sende · ${K.SUIT_NAME[K.suitOf(st.trick[0].card)].toLocaleLowerCase('tr-TR')} istendi` : 'Sıra sende · elini aç')
-    : `Sıra ${esc(ek(nameOf(game.players[st.turn]).split(' ')[0], 'de'))}`;
+  const turnTxt = game.status !== 'active' || deciding || !myTurn ? ''
+    : (st.trick.length ? `Sıra sende · ${K.SUIT_NAME[K.suitOf(st.trick[0].card)].toLocaleLowerCase('tr-TR')} istendi` : 'Sıra sende · elini aç');
 
-  const banner = isB ? batakBanner(game, st) : st.contract ? `<div class="k-ct ${st.contract.type === 'koz' ? 'koz' : ''}"><span class="ic">${st.contract.type === 'koz' ? K.SUIT_SYM[st.contract.trump] : svg('crown')}</span>
+  const banner = isB ? batakBanner(game, st) : st.contract ? `<div class="k-ct ${st.contract.type === 'koz' ? `koz ${['H', 'D'].includes(st.contract.trump) ? 'red' : ''}` : 'ceza'}"><span class="ic">${st.contract.type === 'koz' ? K.SUIT_SYM[st.contract.trump] : CT_IC[st.contract.type] || '👑'}</span>
       <span class="grow"><b>${ctName(st.contract)}</b><span>${st.contract.type === 'koz' ? 'Her el +50' : K.CONTRACTS[st.contract.type].short} · ${esc(nameOf(game.players[st.chooser]).split(' ')[0])} seçti</span></span>
-      <span class="k-tr">${st.tricksDone}/13</span></div>` : '';
+      <span class="k-tr"><b>${st.tricksDone}</b>/13</span>${progBar(st.tricksDone / 13)}</div>`
+    : game.status === 'active' ? `<div class="k-ct wait"><span class="ic">👑</span><span class="grow"><b>King · ${st.hand}. el</b><span>${esc(nameOf(game.players[st.chooser]).split(' ')[0])} oyunu seçiyor</span></span><span class="k-tr"><b>${st.hand}</b>/20</span>${progBar((st.hand - 1) / 20)}</div>` : '';
 
   box.innerHTML = `
     ${playing && game.status === 'active' ? '<div id="k-voice"></div>' : ''}
@@ -131,11 +132,7 @@ export function draw(game, box, call) {
       const ok = legal.includes(c);
       return cardHtml(c, `${myTurn && st.phase === 'play' && !ok ? 'dim' : ''} ${KU.sel === c ? 'sel' : ''}`, `data-kc="${c}" role="button" tabindex="0"`);
     }).join('')}</div>` : ''}
-    ${playing && game.status === 'active' ? `<div class="k-me">${avatar(nameOf(me()), me())}<div class="grow"><b>Sen · ${st.score[mine]}</b>
-      <span class="small">${isB ? (st.phase === 'play' ? `Bu el: ${st.tricksBy?.[mine] || 0} el${st.mode === 'koz' ? ` · sözün ${st.bids[mine]}` : st.declarer === mine ? ` · ihalen ${st.highBid}` : ''}${st.esli ? ` · eşinle ${st.tricksBy[mine] + st.tricksBy[B.partnerOf(mine)]}` : ''}` : `${st.hand}. el / ${st.hands}`)
-        : st.phase === 'play' ? `Bu el: ${st.tricksBy?.[mine] || 0} el · ${st.handPts[mine] > 0 ? '+' : ''}${st.handPts[mine]}` : `${st.hand}. el / 20`}</span></div>
-      <button class="btn small" id="k-table">Puanlar</button>
-      </div>` : ''}
+    ${playing && game.status === 'active' ? meBar(game, st, mine, isB) : ''}
     ${game.status === 'active' && !playing ? '<button class="btn block" id="k-table">Puan tablosu</button>' : ''}
     ${playing ? '<div id="g-chatbar"></div>' : ''}`;
 
@@ -246,16 +243,19 @@ export function drawVoice() {
   });
   if (!el) return;
   const others = v.inVoice.filter((u) => u !== me());
+  const names = others.map((u) => esc(nameOf(u).split(' ')[0])).join(', ');
+  // Küçük canlı ses düğmesi ve yanında radyo
   if (!v.joined) {
-    el.innerHTML = `<button class="k-vjoin" id="kv-join">${svg('headset')}<span><b>Canlı sese katıl</b><small>${others.length ? `${others.map((u) => esc(nameOf(u).split(' ')[0])).join(', ')} seste` : 'Masadakilerle konuş'}</small></span></button>`;
+    el.innerHTML = `<div class="k-vrow"><button class="k-vjoin sm" id="kv-join">${svg('headset')}<span><b>Sese katıl</b>${others.length ? `<small>${names} seste</small>` : ''}</span></button>${Radio.pillHtml()}</div>`;
     document.getElementById('kv-join').onclick = () => Voice.join();
   } else {
-    el.innerHTML = `<div class="k-von ${v.speaking.has(me()) ? 'speaking' : ''}"><span class="dot"></span><span class="grow"><b>Canlı ses açık</b><small>${others.length ? `${others.map((u) => esc(nameOf(u).split(' ')[0])).join(', ')} ile` : 'Diğerleri bekleniyor…'}</small></span>
+    el.innerHTML = `<div class="k-vrow"><div class="k-von sm ${v.speaking.has(me()) ? 'speaking' : ''}"><span class="dot"></span><span class="grow"><b>Seste</b><small>${others.length ? names : 'bekleniyor…'}</small></span>
       <button class="k-vbtn ${v.muted ? 'off' : ''}" id="kv-mute" aria-label="${v.muted ? 'Mikrofonu aç' : 'Mikrofonu kapat'}">${svg(v.muted ? 'micOff' : 'mic')}</button>
-      <button class="k-vbtn leave" id="kv-leave" aria-label="Sesten ayrıl">${svg('phoneOff')}</button></div>`;
+      <button class="k-vbtn leave" id="kv-leave" aria-label="Sesten ayrıl">${svg('phoneOff')}</button></div>${Radio.pillHtml()}</div>`;
     document.getElementById('kv-mute').onclick = () => Voice.toggleMute();
     document.getElementById('kv-leave').onclick = () => Voice.leave();
   }
+  Radio.bindAll();
 }
 export function stopVoice() { Voice.stopAll(); }
 
@@ -410,10 +410,10 @@ function batakBanner(game, st) {
   if (st.phase === 'play' && st.contract) {
     const t = st.contract.trump;
     const sub = st.mode === 'ihale' ? `${f(st.declarer)} ${st.highBid} ile aldı${st.esli ? ` · ${f(B.partnerOf(st.declarer))} ile` : ''}` : `Sözler: ${st.bids.join(' · ')}`;
-    return `<div class="k-ct koz ${t === 'H' || t === 'D' ? 'red' : ''}"><span class="ic">${K.SUIT_SYM[t]}</span>
-      <span class="grow"><b>${st.mode === 'koz' ? B.title(st) : `Koz ${K.SUIT_NAME[t]} · ${B.title(st)}`}</b><span>${sub}</span></span><span class="k-tr">${st.tricksDone}/13</span></div>`;
+    return `<div class="k-ct batak ${t === 'H' || t === 'D' ? 'red' : ''}"><span class="ic">${K.SUIT_SYM[t]}</span>
+      <span class="grow"><b>${st.mode === 'koz' ? B.title(st) : `Koz ${K.SUIT_NAME[t]} · ${B.title(st)}`}</b><span>${sub}</span></span><span class="k-tr"><b>${st.tricksDone}</b>/13</span>${progBar(st.tricksDone / 13)}</div>`;
   }
-  return `<div class="k-ct"><span class="ic">♠</span><span class="grow"><b>${B.title(st)}</b><span>${st.hand}. el / ${st.hands} · dağıtan ${f(st.dealer)}</span></span></div>`;
+  return `<div class="k-ct batak wait"><span class="ic">♠</span><span class="grow"><b>${B.title(st)}</b><span>${st.phase === 'trump' ? `${f(st.declarer)} kozu seçiyor` : st.mode === 'koz' ? 'Sözler söyleniyor' : 'İhale veriliyor'} · dağıtan ${f(st.dealer)}</span></span><span class="k-tr"><b>${st.hand}</b>/${st.hands}</span>${progBar((st.hand - 1) / st.hands)}</div>`;
 }
 function batakPanel(game, st, myTurn, mine) {
   const f = (i) => esc(nameOf(game.players[i]).split(' ')[0]);
@@ -482,4 +482,32 @@ function batakFx(game) {
     win.forEach((u) => { floatAt(avatarEl(u), '👑', 'crown', 3200); confetti(avatarEl(u)); });
     floatAt(seatEl(win[0]), `${win.map(f).join(', ')} tuttu! +${top} ${esc(pick(BRAG))}`, 'brag', 3400);
   }, 450);
+}
+
+// ================================================================== oyun başlığı ve oyuncu çubuğu
+const CT_IC = { el: '✋', kupa: '♥', erkek: '🤵', kiz: '👸', rifki: '🤴', soniki: '⏳' };
+const progBar = (p) => `<i class="k-prog"><b style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%"></b></i>`;
+function meBar(game, st, mine, isB) {
+  const tb = st.tricksBy?.[mine] || 0;
+  const chip = (txt, cls = '') => `<span class="km-c ${cls}">${txt}</span>`;
+  let chips = '';
+  if (isB) {
+    if (st.phase === 'play') {
+      chips += chip(`<b>${tb}</b> el`);
+      const bid = st.mode === 'koz' ? st.bids[mine] : st.declarer === mine ? st.highBid : null;
+      if (st.esli) {
+        const team = tb + st.tricksBy[B.partnerOf(mine)];
+        const tbid = st.mode === 'koz' ? st.bids[mine] + st.bids[B.partnerOf(mine)] : B.teamOf(st.declarer) === B.teamOf(mine) ? st.highBid : null;
+        chips += chip(`eşinle <b>${team}</b>${tbid ? `/${tbid}` : ''}`, tbid && team >= tbid ? 'ok' : '');
+      } else if (bid) chips += chip(`${st.mode === 'koz' ? 'söz' : 'ihale'} <b>${bid}</b>`, tb >= bid ? 'ok' : '');
+    } else chips += chip(`${st.hand}. el / ${st.hands}`);
+  } else if (st.phase === 'play') {
+    const hp = st.handPts?.[mine] || 0;
+    chips += chip(`<b>${tb}</b> el`) + chip(`<b>${hp > 0 ? '+' : ''}${hp}</b> puan`, hp > 0 ? 'ok' : hp < 0 ? 'bad' : '');
+  } else chips += chip(`${st.hand}. el / 20`);
+  const total = st.score[mine];
+  return `<div class="k-me ${isB ? 'batak' : ''}">${avatar(nameOf(me()), me())}
+    <div class="km-main"><small>SEN · TOPLAM</small><b class="${total < 0 ? 'neg' : ''}">${total}</b></div>
+    <div class="km-chips">${chips}</div>
+    <button class="km-btn" id="k-table" aria-label="Puan tablosu">${svg('table')}<span>Puanlar</span></button></div>`;
 }

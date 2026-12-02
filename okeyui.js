@@ -139,7 +139,7 @@ export function draw(game, box, call) {
         ${!is101 ? `<button class="btn small ok-fin" id="ok-finish" ${one && canAct ? '' : 'disabled'}>Bitir</button>` : ''}
         ${is101 ? `<button class="btn small" id="ok-open" ${canAct ? '' : 'disabled'}>${st.opened?.[mine] ? 'Per koy' : 'Elimi aç'}</button>` : ''}
       </div>${is101 ? `<p class="ok-hint">${rackSum()}${st.opened?.[mine] === 'set' ? ' · işlemek için taş seç, masadaki pere dokun' : ''}</p>` : '<p class="ok-hint">Bitirmek için perlerini boşluklarla ayır, son taşı seç, "Bitir"e bas</p>'}`;
-    } else actions = `<p class="ok-hint wait">Sıra ${esc(ek(f(game.players[st.turn]), 'de'))}${st.phase === 'draw' ? ' · taş çekiyor' : ''}</p>`;
+    }
   }
 
   let status = '';
