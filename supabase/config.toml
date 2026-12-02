@@ -13,3 +13,6 @@ verify_jwt = false
 
 [functions.batak]
 verify_jwt = false
+
+[functions.okey]
+verify_jwt = false

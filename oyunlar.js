@@ -8,9 +8,12 @@ import * as T from './supabase/functions/_shared/tavla.js';
 import * as Sohbet from './sohbet.js';
 import * as KU from './kingui.js';
 import * as BK from './supabase/functions/_shared/batak.js';
+import * as OKU from './okeyui.js';
 import { BOT_IDS, isBot } from './supabase/functions/_shared/botai.js';
 
 const isCard = (k) => k === 'king' || k === 'batak';
+const isTile = (k) => k === 'okey' || k === 'okey101';
+const loadHandFor = (g) => (isTile(g.kind) ? OKU.loadRack(g) : isCard(g.kind) ? KU.loadHand(g) : Promise.resolve());
 const FN = { king: 'king', batak: 'batak', okey: 'okey', okey101: 'okey', tavla: 'tavla' };
 const GICON = { tavla: 'tavla', king: 'crown', batak: 'spade', okey: 'tile', okey101: 'tile' };
 const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101' };
@@ -157,7 +160,7 @@ function drawTab() {
       const myTurn = g.turn === me();
       const names = g.players.filter((p) => p !== me()).map((p) => esc(nameOf(p).split(' ')[0])).join(', ');
       return `<button class="game-row" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(GICON[g.kind] || 'game')}</span>
-        <div class="grow"><div class="name">${GNAME[g.kind]} · ${names}</div><div class="small">${st.hand}. el / ${g.kind === 'king' ? 20 : st.hands || g.match_to}${pi >= 0 && st.score ? ` · puanın ${st.score[pi]}` : ''}</div></div>
+        <div class="grow"><div class="name">${GNAME[g.kind]} · ${names}</div><div class="small">${g.kind === 'okey' ? `${st.hand}. el` : `${st.hand}. el / ${g.kind === 'king' ? 20 : st.hands || g.match_to}`}${pi >= 0 && st.score ? ` · puanın ${st.score[pi]}` : ''}</div></div>
         ${pi >= 0 ? `<span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : 'Bekle'}</span>` : `<span class="pill">İzle</span>`}</button>`;
     }
     const opp = g.players.find((p) => p !== me()) || g.players[1];
@@ -186,8 +189,8 @@ const SUBGAMES = [
   { k: 'tavla', n: 'Tavla', ready: true },
   { k: 'king', n: 'King', ready: true },
   { k: 'batak', n: 'Batak', ready: true },
-  { k: 'okey', n: 'Okey', ready: false },
-  { k: 'okey101', n: '101', ready: false },
+  { k: 'okey', n: 'Okey', ready: true },
+  { k: 'okey101', n: '101', ready: true },
 ];
 const CARDS = [
   { id: 'tavla', n: 'Tavla', sub: '2 kişi', kinds: ['tavla'] },
@@ -207,7 +210,7 @@ function openCard(id) {
   if (id === 'tavla') return pickOpponent();
   const subs = id === 'kart'
     ? [['king', 'King', '20 el · ceza ve koz', pickKing], ['batak', 'Batak', 'İhaleli ya da koz maça · tekli ya da eşli', pickBatak]]
-    : [['okey', 'Okey', 'Klasik · gösterge ve okey taşı', null], ['okey101', '101', '101 ile açılır · işleme · ceza puanı', null]];
+    : [['okey', 'Okey', 'Klasik · gösterge ve okey taşı', () => pickOkey('okey')], ['okey101', '101', '101 ile açılır · işleme · ceza puanı', () => pickOkey('101')]];
   openSheet(`${sheetHead(id === 'kart' ? 'King · Batak' : 'Okey · 101')}
     ${subs.map(([k, n, d, fn]) => `<button class="choice ${fn ? '' : 'later'}" data-sub="${k}" ${fn ? '' : 'disabled'}><b>${n}${fn ? '' : ' <span class="pill">Yakında</span>'}</b><span>${d}</span></button>`).join('')}`, () => {
     document.querySelectorAll('[data-sub]').forEach((b) => b.onclick = () => {
@@ -306,6 +309,37 @@ function pickBatak() {
   openSheet(draw(), bind);
 }
 
+// Okey / 101 masası: en fazla 3 arkadaş, boş koltuğa bot
+function pickOkey(variant) {
+  const list = activeMembers().filter((m) => m.user_id !== me());
+  const o = { opt: variant === '101' ? 5 : 20, picked: new Set() };
+  const opts = variant === '101' ? [[5, '5 el'], [7, '7 el']] : [[10, 'Kısa · 10 puan'], [20, 'Klasik · 20 puan']];
+  const draw = () => {
+    const bots = 3 - o.picked.size;
+    return `${sheetHead(variant === '101' ? '101 masası aç' : 'Okey masası aç')}
+    <p class="section-title" style="margin-top:0">${variant === '101' ? 'El sayısı' : 'Başlangıç puanı'}</p>
+    <div class="seg3 two">${opts.map(([v, l]) => `<button data-op="${v}" class="${o.opt === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="section-title">Kimler oynasın? <small style="font-weight:500">(en fazla 3, boşa bot oturur)</small></p>
+    ${list.map((m) => `<button class="game-row ${o.picked.has(m.user_id) ? 'picked-row' : ''}" data-op-u="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>
+      <span class="check ${o.picked.has(m.user_id) ? 'on' : ''}">${o.picked.has(m.user_id) ? svg('check') : ''}</span></button>`).join('')}
+    <button class="btn primary block" id="op-go">${bots ? `Masayı aç · ${o.picked.size ? `${o.picked.size} kişi + ` : ''}${bots} bot 🤖` : 'Masayı aç'}</button>`;
+  };
+  const bind = () => {
+    document.querySelectorAll('[data-op]').forEach((b) => b.onclick = () => { o.opt = +b.dataset.op; redraw(); });
+    document.querySelectorAll('[data-op-u]').forEach((b) => b.onclick = () => {
+      const u = b.dataset.opU; if (o.picked.has(u)) o.picked.delete(u); else if (o.picked.size < 3) o.picked.add(u); redraw();
+    });
+    document.getElementById('op-go')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try { const id = await rpc('create_okey', { p_others: [...o.picked], p_variant: variant, p_opt: o.opt }); closeSheet(); openGame(id); }
+      catch (err) { toast(errText(err)); e.target.disabled = false; }
+    });
+    document.querySelectorAll('[data-close]').forEach((b) => b.onclick = closeSheet);
+  };
+  const redraw = () => { const sh = document.querySelector('.sheet'); const y = sh?.scrollTop; sh.innerHTML = '<div class="grab"></div>' + draw(); sh.scrollTop = y; bind(); };
+  openSheet(draw(), bind);
+}
+
 function openGame(id) {
   history.replaceState(null, '', '#oyun/' + id);
   route('#oyun/' + id);
@@ -335,14 +369,14 @@ export async function renderGame() {
   G.channel = sb.channel('oyun-' + S.gameId)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `game_id=eq.${S.gameId}` }, ({ new: m }) => Sohbet.gameChatIncoming(m))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'king_hands', filter: `game_id=eq.${S.gameId}` }, async () => {
-      if (!isCard(G.game?.kind)) return;
-      await KU.loadHand(G.game); drawGame();
+      if (!isCard(G.game?.kind) && !isTile(G.game?.kind)) return;
+      await loadHandFor(G.game); drawGame();
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${S.gameId}` }, async ({ new: g }) => {
       if (g.kind !== 'tavla') {
-        const newHand = G.game?.state?.hand !== g.state?.hand;
+        const newHand = G.game?.state?.hand !== g.state?.hand || G.game?.state?.phase === 'deal';
         G.game = g;
-        if (newHand) await KU.loadHand(g);
+        if (newHand || isTile(g.kind)) await loadHandFor(g);
         drawGame(); return;
       }
       const turnChanged = G.game?.turn !== g.turn || JSON.stringify(G.game?.state?.dice) !== JSON.stringify(g.state?.dice);
@@ -369,7 +403,7 @@ async function pollGame() {
   const turnChanged = G.game.turn !== data.turn;
   G.game = data;
   if (turnChanged) { G.done = []; G.sel = null; }
-  if (isCard(data.kind)) await KU.loadHand(data); else if (newHand) { /* */ }
+  if (isCard(data.kind) || isTile(data.kind)) await loadHandFor(data); else if (newHand) { /* */ }
   drawGame();
 }
 function startPoll() { stopPoll(); pollT = setInterval(pollGame, 6000); }
@@ -421,7 +455,7 @@ async function reloadGame() {
   const { data, error } = await sb.from('games').select('*').eq('id', S.gameId).maybeSingle();
   if (error || !data) { document.getElementById('g-body').innerHTML = '<p class="sub">Oyun bulunamadı.</p>'; return; }
   G.game = data; G.done = []; G.sel = null;
-  if (isCard(data.kind)) await KU.loadHand(data);
+  if (isCard(data.kind) || isTile(data.kind)) await loadHandFor(data);
   else if (data.status === 'active' && data.turn === me() && !data.state?.dice?.length) await loadPick(); else G.pickOpts = null;
   drawGame();
 }
@@ -457,14 +491,14 @@ function gameMenu() {
   const g = G.game; if (!g) return;
   if (g.kind !== 'tavla') {
     const canClose = g.status === 'active' && (g.created_by === me() || S.ctx.role === 'admin');
-    const b = g.kind === 'batak';
+    const b = g.kind === 'batak', t = isTile(g.kind);
     openSheet(`${sheetHead(GNAME[g.kind])}
       <button class="btn block" id="k-m-score">Puan tablosu</button>
       <button class="btn block" id="k-m-rules">Kurallar</button>
       ${canClose ? '<button class="btn block danger" id="k-m-close">Masayı kapat</button>' : ''}
       <button class="btn block" data-close>Kapat</button>`, () => {
-      document.getElementById('k-m-score').onclick = () => (b ? KU.batakScore(g) : KU.scoreSheet(g));
-      document.getElementById('k-m-rules').onclick = b ? KU.batakRules : KU.rulesSheet;
+      document.getElementById('k-m-score').onclick = () => (t ? OKU.scoreSheet(g) : b ? KU.batakScore(g) : KU.scoreSheet(g));
+      document.getElementById('k-m-rules').onclick = () => (t ? OKU.rulesSheet(g.kind === 'okey101') : b ? KU.batakRules() : KU.rulesSheet());
       document.getElementById('k-m-close')?.addEventListener('click', () => {
         if (!confirm('Masa herkes için kapanacak ve oyun bitecek. Emin misin?')) return;
         closeSheet(); call('close');
@@ -550,7 +584,7 @@ function kickBot(g) {
   if (!g || g.status !== 'active' || !g.players.includes(me())) return;
   const st = g.state;
   const who = g.kind === 'tavla' ? g.players[st.turn] : g.kind === 'king' ? g.players[st.phase === 'choose' ? st.chooser : st.turn] : g.turn;
-  if (!isBot(who)) return;
+  if (!isBot(who) && !(isTile(g.kind) && st.phase === 'deal')) return;
   const idle = Date.now() - new Date(g.updated_at).getTime();
   if (idle < 4000 || Date.now() - (G.kickAt || 0) < 12000) return;
   G.kickAt = Date.now();
@@ -561,6 +595,15 @@ setInterval(() => { if (S.view === 'game' && G.game && document.visibilityState 
 function drawGame() {
   const box = document.getElementById('g-body'); const g = G.game;
   if (!box || !g) return;
+  if (isTile(g.kind)) {
+    const tt = document.getElementById('g-title'); const st = g.state;
+    if (tt) tt.innerHTML = `<h1>${GNAME[g.kind]}</h1><p class="small">${st.hand}. el${st.variant === '101' ? ` / ${st.hands}` : ` · ${st.start} puanla`}</p>`;
+    OKU.draw(g, box, call);
+    drawChatBar();
+    const fk = g.id + '|fin';
+    if (g.status === 'finished' && !shownFx.has(fk)) { shownFx.add(fk); if (Date.now() - new Date(g.finished_at || 0).getTime() < 30000 && g.winner === me()) setTimeout(confettiScreen, 200); }
+    return;
+  }
   if (isCard(g.kind)) {
     const tt = document.getElementById('g-title');
     if (tt) tt.innerHTML = g.kind === 'batak' ? `<h1>Batak</h1><p class="small">${esc(BK.title(g.state))} · ${g.state.hand}. el / ${g.state.hands}</p>`
