@@ -1,6 +1,7 @@
 // King masası (4 kişi). Kurallar: supabase/functions/_shared/king.js — sunucu da aynısını kullanır.
 import { sb, S, esc, svg, avatar, toast, errText, openSheet, closeSheet, sheetHead, me, nameOf, ek } from './app.js';
 import * as K from './supabase/functions/_shared/king.js';
+import * as B from './supabase/functions/_shared/batak.js';
 import { isBot } from './supabase/functions/_shared/botai.js';
 import * as Voice from './voice.js';
 
@@ -47,12 +48,15 @@ export function draw(game, box, call) {
   }
   if (KU.pending && (game.state.trick.some((t) => t.card === KU.pending.card) || (game.state.lastTrick?.cards || []).some((t) => t.card === KU.pending.card))) KU.pending = null;
   const st = game.state;
+  const isB = st.kind === 'batak';
   const mine = Math.max(0, game.players.indexOf(me()));
   const playing = game.players.includes(me());
+  const actor = isB ? (st.phase === 'bid' ? st.bidTurn : st.phase === 'trump' ? st.declarer : st.turn) : st.turn;
+  const deciding = isB ? (st.phase === 'bid' || st.phase === 'trump') : st.phase === 'choose';
   if (playing && game.status === 'active' && !KU.busy) {
     if (st.counts[mine] !== KU.hand.length) healHand(game, box, call); else healTries = 0;
   }
-  const myTurn = playing && game.status === 'active' && st.turn === mine;
+  const myTurn = playing && game.status === 'active' && actor === mine;
   if (KU.gameId !== game.id) KU.sel = null;
   const synced = !playing || st.counts[mine] === KU.hand.length;
   const legal = myTurn && st.phase === 'play' && synced ? K.legalCards(st, KU.hand) : [];
@@ -60,9 +64,18 @@ export function draw(game, box, call) {
 
   const seatBox = (i) => {
     const u = game.players[i];
-    const turn = game.status === 'active' && st.turn === i;
-    const isCh = st.phase === 'choose' && st.chooser === i;
+    const turn = game.status === 'active' && actor === i;
     const tb = st.tricksBy?.[i] || 0, hp = st.handPts?.[i] || 0;
+    if (isB) {
+      const bid = st.bids?.[i];
+      const mate = st.esli && playing && i === B.partnerOf(mine);
+      const decl = st.mode === 'ihale' && st.declarer === i && st.phase !== 'bid';
+      const note = st.phase === 'bid' ? (turn ? ' · düşünüyor' : bid === 'pas' ? ' · pas' : bid != null ? ` · ${bid}` : '') : '';
+      const em = st.phase === 'play' ? `<em class="k-hp ${decl ? 'pos' : ''}">${tb} el${st.mode === 'koz' ? ` / ${bid}` : decl ? ` / ihale ${st.highBid}` : ''}</em>` : '';
+      return `<div class="k-seat ${posOf(i, mine)} ${turn ? 'turn' : ''} ${mate ? 'mate' : ''}" data-vu="${u}" data-seat="${i}">${avatar(nameOf(u), u)}<i class="k-vb" aria-hidden="true">${svg('headset')}</i>${decl ? '<i class="k-mark hat">🎯</i>' : ''}
+      <b>${esc(nameOf(u).split(' ')[0])}${mate ? ' · eşin' : ''}</b><span>Toplam ${st.score[i]}${note}</span>${em}</div>`;
+    }
+    const isCh = st.phase === 'choose' && st.chooser === i;
     const marks = st.phase === 'play' ? penaltyMarks(st.contract?.type, hp) : '';
     return `<div class="k-seat ${posOf(i, mine)} ${turn ? 'turn' : ''}" data-vu="${u}" data-seat="${i}">${avatar(nameOf(u), u)}<i class="k-vb" aria-hidden="true">${svg('headset')}</i>${marks}
       <b>${esc(nameOf(u).split(' ')[0])}</b><span>Toplam ${st.score[i]}${isCh ? ' · seçiyor' : ''}</span>
@@ -85,30 +98,32 @@ export function draw(game, box, call) {
   let status = '';
   if (game.status === 'finished') {
     const order = [0, 1, 2, 3].sort((a, b) => st.score[b] - st.score[a]);
-    status = `<div class="g-end"><span class="cup">${svg('crown')}</span><h2>${game.winner === me() ? 'Kazandın!' : `${esc(nameOf(game.winner))} kazandı`}</h2>
-      <p>${order.map((i) => `${esc(nameOf(game.players[i]).split(' ')[0])} ${st.score[i]}`).join(' · ')}</p>
+    const f = (i) => esc(nameOf(game.players[i]).split(' ')[0]);
+    const teamWon = isB && st.esli && playing && st.score[mine] === Math.max(...st.score);
+    status = `<div class="g-end"><span class="cup">${svg('crown')}</span><h2>${game.winner === me() || teamWon ? 'Kazandın!' : isB && st.esli ? `${f(B.winnerSeat(st))} ve ${f(B.partnerOf(B.winnerSeat(st)))} kazandı` : `${esc(nameOf(game.winner))} kazandı`}</h2>
+      <p>${isB && st.esli ? `${f(0)}–${f(2)} ${st.score[0]} · ${f(1)}–${f(3)} ${st.score[1]}` : order.map((i) => `${f(i)} ${st.score[i]}`).join(' · ')}</p>
       <button class="btn" id="k-table">Puan tablosu</button></div>`;
   } else if (game.status === 'abandoned') {
     status = '<div class="g-status">Masa kapatıldı</div>';
-  } else if (st.phase === 'choose') {
+  } else if (deciding) {
     status = ''; // seçim paneli masanın üstünde, herkes görür
-  } else if (!playing) status = `<div class="g-status">Sıra ${esc(ek(nameOf(game.players[st.turn]), 'de'))}</div>`;
+  } else if (!playing) status = `<div class="g-status">Sıra ${esc(ek(nameOf(game.players[actor]), 'de'))}</div>`;
 
-  const turnTxt = game.status !== 'active' ? '' : st.phase === 'choose' ? '' : myTurn
+  const turnTxt = game.status !== 'active' ? '' : deciding ? '' : myTurn
     ? (st.trick.length ? `Sıra sende · ${K.SUIT_NAME[K.suitOf(st.trick[0].card)].toLocaleLowerCase('tr-TR')} istendi` : 'Sıra sende · elini aç')
     : `Sıra ${esc(ek(nameOf(game.players[st.turn]).split(' ')[0], 'de'))}`;
 
-  const banner = st.contract ? `<div class="k-ct ${st.contract.type === 'koz' ? 'koz' : ''}"><span class="ic">${st.contract.type === 'koz' ? K.SUIT_SYM[st.contract.trump] : svg('crown')}</span>
+  const banner = isB ? batakBanner(game, st) : st.contract ? `<div class="k-ct ${st.contract.type === 'koz' ? 'koz' : ''}"><span class="ic">${st.contract.type === 'koz' ? K.SUIT_SYM[st.contract.trump] : svg('crown')}</span>
       <span class="grow"><b>${ctName(st.contract)}</b><span>${st.contract.type === 'koz' ? 'Her el +50' : K.CONTRACTS[st.contract.type].short} · ${esc(nameOf(game.players[st.chooser]).split(' ')[0])} seçti</span></span>
       <span class="k-tr">${st.tricksDone}/13</span></div>` : '';
 
   box.innerHTML = `
     ${playing && game.status === 'active' ? '<div id="k-voice"></div>' : ''}
     ${banner}
-    <div class="k-table ${st.phase === 'choose' && game.status === 'active' ? 'choosing' : ''}">
+    <div class="k-table ${deciding && game.status === 'active' ? 'choosing' : ''}">
       ${[0, 1, 2, 3].filter((i) => i !== mine || !playing).map(seatBox).join('')}
       <div class="k-center">${center}</div>
-      ${st.phase === 'choose' && game.status === 'active' ? choosePanel(game, st, myTurn) : ''}
+      ${deciding && game.status === 'active' ? (isB ? batakPanel(game, st, myTurn, mine) : choosePanel(game, st, myTurn)) : ''}
       ${turnTxt ? `<span class="k-turn ${myTurn ? 'me' : ''}">${turnTxt}</span>` : ''}
     </div>
     ${status}
@@ -117,7 +132,8 @@ export function draw(game, box, call) {
       return cardHtml(c, `${myTurn && st.phase === 'play' && !ok ? 'dim' : ''} ${KU.sel === c ? 'sel' : ''}`, `data-kc="${c}" role="button" tabindex="0"`);
     }).join('')}</div>` : ''}
     ${playing && game.status === 'active' ? `<div class="k-me">${avatar(nameOf(me()), me())}<div class="grow"><b>Sen · ${st.score[mine]}</b>
-      <span class="small">${st.phase === 'play' ? `Bu el: ${st.tricksBy?.[mine] || 0} el · ${st.handPts[mine] > 0 ? '+' : ''}${st.handPts[mine]}` : `${st.hand}. el / 20`}</span></div>
+      <span class="small">${isB ? (st.phase === 'play' ? `Bu el: ${st.tricksBy?.[mine] || 0} el${st.mode === 'koz' ? ` · sözün ${st.bids[mine]}` : st.declarer === mine ? ` · ihalen ${st.highBid}` : ''}${st.esli ? ` · eşinle ${st.tricksBy[mine] + st.tricksBy[B.partnerOf(mine)]}` : ''}` : `${st.hand}. el / ${st.hands}`)
+        : st.phase === 'play' ? `Bu el: ${st.tricksBy?.[mine] || 0} el · ${st.handPts[mine] > 0 ? '+' : ''}${st.handPts[mine]}` : `${st.hand}. el / 20`}</span></div>
       <button class="btn small" id="k-table">Puanlar</button>
       </div>` : ''}
     ${game.status === 'active' && !playing ? '<button class="btn block" id="k-table">Puan tablosu</button>' : ''}
@@ -153,9 +169,18 @@ export function draw(game, box, call) {
     if (!confirm(`${st.hand}. el: Koz ${K.SUIT_NAME[s]} seçilsin mi?`)) return;
     await call('choose', { type: 'koz', trump: s });
   });
-  box.querySelectorAll('#k-table').forEach((b) => b.onclick = () => scoreSheet(game));
-  trickFx(game);
-  chosenFx(game);
+  box.querySelectorAll('[data-bid]').forEach((b) => b.onclick = async () => {
+    const v = b.dataset.bid; if (b.disabled) return;
+    box.querySelectorAll('[data-bid]').forEach((x) => { x.disabled = true; });
+    if (!await call('bid', { bid: v === 'pas' ? 'pas' : +v })) box.querySelectorAll('[data-bid]').forEach((x) => { x.disabled = false; });
+  });
+  box.querySelectorAll('[data-trump]').forEach((b) => b.onclick = async () => {
+    if (b.disabled) return;
+    if (!confirm(`Koz ${K.SUIT_NAME[b.dataset.trump]} olsun mu?`)) return;
+    await call('trump', { suit: b.dataset.trump });
+  });
+  box.querySelectorAll('#k-table').forEach((b) => b.onclick = () => (isB ? batakScore(game) : scoreSheet(game)));
+  if (isB) batakFx(game); else { trickFx(game); chosenFx(game); }
   if (playing && game.status === 'active') {
     Voice.watch(game.id, game.players, drawVoice);
     Voice.setTreatHandler((p) => showTreat(game, p));
@@ -377,4 +402,84 @@ function chosenFx(game) {
   d.innerHTML = `<b>${esc(ctName(st.contract))}</b><span>${esc(nameOf(game.players[st.chooser]).split(' ')[0])} seçti</span>`;
   tb.appendChild(d);
   setTimeout(() => d.remove(), 1800);
+}
+
+// ================================================================== Batak
+function batakBanner(game, st) {
+  const f = (i) => esc(nameOf(game.players[i]).split(' ')[0]);
+  if (st.phase === 'play' && st.contract) {
+    const t = st.contract.trump;
+    const sub = st.mode === 'ihale' ? `${f(st.declarer)} ${st.highBid} ile aldı${st.esli ? ` · ${f(B.partnerOf(st.declarer))} ile` : ''}` : `Sözler: ${st.bids.join(' · ')}`;
+    return `<div class="k-ct koz ${t === 'H' || t === 'D' ? 'red' : ''}"><span class="ic">${K.SUIT_SYM[t]}</span>
+      <span class="grow"><b>${st.mode === 'koz' ? B.title(st) : `Koz ${K.SUIT_NAME[t]} · ${B.title(st)}`}</b><span>${sub}</span></span><span class="k-tr">${st.tricksDone}/13</span></div>`;
+  }
+  return `<div class="k-ct"><span class="ic">♠</span><span class="grow"><b>${B.title(st)}</b><span>${st.hand}. el / ${st.hands} · dağıtan ${f(st.dealer)}</span></span></div>`;
+}
+function batakPanel(game, st, myTurn, mine) {
+  const f = (i) => esc(nameOf(game.players[i]).split(' ')[0]);
+  if (st.phase === 'trump') {
+    return `<div class="k-choose ${myTurn ? 'mine' : ''}"><div class="kc-h"><b>Koz seçimi</b><span>${myTurn ? `${st.highBid} ile ihale senin` : `${f(st.declarer)} kozu seçiyor…`}</span></div>
+      <div class="kc-suits">${['S', 'H', 'D', 'C'].map((s) => `<button class="kc-s ${s === 'H' || s === 'D' ? 'red' : ''}" data-trump="${s}" ${myTurn ? '' : 'disabled'} aria-label="Koz ${K.SUIT_NAME[s]}">${K.SUIT_SYM[s]}</button>`).join('')}</div>
+      <p class="kc-note">${myTurn ? 'Kozu seç, ilk kartı sen açacaksın' : `İhale: ${st.highBid}`}</p></div>`;
+  }
+  const opts = myTurn ? B.bidOptions(st, mine) : [];
+  const log = [0, 1, 2, 3].map((k) => (st.bidTurn + k) % 4).filter((i) => st.bids[i] != null)
+    .map((i) => `<span class="bd-chip ${st.bids[i] === 'pas' ? 'pas' : ''}">${f(i)} ${st.bids[i] === 'pas' ? 'pas' : st.bids[i]}</span>`).join('');
+  const head = st.mode === 'koz' ? 'Söz · kaç el alacaksın?' : `İhale${st.highBid ? ` · en yüksek ${st.highBid} (${f(st.declarer)})` : ''}`;
+  return `<div class="k-choose ${myTurn ? 'mine' : ''}"><div class="kc-h"><b>${head}</b><span>${myTurn ? 'Sıra sende' : `${f(st.bidTurn)} düşünüyor…`}</span></div>
+    ${log ? `<div class="bd-log">${log}</div>` : ''}
+    ${myTurn ? `<div class="bd-grid">${opts.map((b) => `<button class="bd-b" data-bid="${b}">${b}</button>`).join('')}
+      ${st.mode === 'ihale' && B.canPass(st, mine) ? '<button class="bd-b pas" data-bid="pas">Pas</button>' : ''}</div>
+      <p class="kc-note">${st.mode === 'koz' ? 'Koz hep maça. Sözünü tutarsan aldığın kadar artı, tutamazsan sözün kadar eksi.' : `En az ${B.minBid(st)}. İhaleyi alan kozu seçer ve ilk kartı açar.`}</p>` : ''}
+  </div>`;
+}
+export function batakScore(game) {
+  const st = game.state;
+  const f = (i) => esc(nameOf(game.players[i]).split(' ')[0]);
+  const cols = st.esli ? [[0, `${f(0)}–${f(2)}`], [1, `${f(1)}–${f(3)}`]] : [0, 1, 2, 3].map((i) => [i, f(i)]);
+  const rows = st.history.map((h) => {
+    const what = st.mode === 'ihale' ? `${f(h.declarer)} ${h.bid} ${K.SUIT_SYM[h.trump]}` : 'Koz ♠';
+    return `<tr><td>${h.hand}</td><td class="l">${what}${st.mode === 'koz' ? `<small>Söz ${h.bid.join('·')}</small>` : `<small>${h.pts[h.declarer] < 0 ? 'battı' : 'tuttu'}</small>`}</td>
+      ${cols.map(([i]) => `<td class="${h.pts[i] < 0 ? 'neg' : h.pts[i] > 0 ? 'pos' : ''}">${h.pts[i] || '·'}<small>${st.esli ? h.tricks[i] + h.tricks[B.partnerOf(i)] : h.tricks[i]} el</small></td>`).join('')}</tr>`;
+  }).join('');
+  openSheet(`${sheetHead('Puan tablosu')}
+    <p class="small" style="margin-top:-6px">${B.title(st)} · ${st.hands} el</p>
+    <div class="k-score"><table><thead><tr><th>El</th><th class="l">Oyun</th>${cols.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="6" class="l" style="padding:14px 6px;color:var(--sub)">Henüz biten el yok</td></tr>`}</tbody>
+      <tfoot><tr><td></td><td class="l">Toplam</td>${cols.map(([i]) => `<td><b>${st.score[i]}</b></td>`).join('')}</tr></tfoot></table></div>
+    <button class="btn block" id="b-rules">Kurallar</button>`, () => { document.getElementById('b-rules').onclick = batakRules; });
+}
+export function batakRules() {
+  openSheet(`${sheetHead('Batak kuralları')}
+    <div class="sub" style="line-height:1.55;display:flex;flex-direction:column;gap:8px">
+      <p><b>İhaleli:</b> Dağıtanın solundan başlayarak ihale verilir (tekli en az 5, eşli en az 7) ya da pas denir. En yüksek ihaleyi veren kozu seçer ve ilk kartı açar. Herkes pas derse son kişi en az ihaleyi almak zorundadır.</p>
+      <p><b>Koz maça:</b> Koz hep maçadır. Herkes sırayla kaç el alacağını söyler (1–13), dağıtanın solundaki ilk kartı açar.</p>
+      <p><b>Eşli:</b> Karşılıklı oturanlar takımdır, eller ve sözler birlikte sayılır.</p>
+      <p><b>Oynama:</b> İstenen rengi atmak ve mümkünse yükseltmek zorunlu. Renk yoksa koz atmak, masada koz varsa mümkünse üstüne çıkmak zorunlu. Koz, ilk kez atılana kadar açılamaz (elde sadece koz yoksa).</p>
+      <p><b>Puan:</b> Sözünü (ihalesini) tutan aldığı el kadar artı yazar, tutamayan sözü kadar eksi yazar ("battı"). İhaleli oyunda diğerleri aldıkları el kadar artı yazar. Son elde en yüksek puan kazanır.</p>
+    </div><button class="btn block" data-close>Kapat</button>`);
+}
+// El bitince: ihale battıysa ya da tuttuysa masada göster
+function batakFx(game) {
+  const st = game.state;
+  const key = `${game.id}|${st.history?.length || 0}`;
+  if (KU.bfxGame !== game.id) { KU.bfxGame = game.id; KU.bfxKey = key; return; }
+  if (KU.bfxKey === key) return;
+  KU.bfxKey = key;
+  const h = st.history?.[st.history.length - 1]; if (!h) return;
+  const f = (u) => esc(nameOf(u).split(' ')[0]);
+  setTimeout(() => {
+    const fell = [0, 1, 2, 3].filter((i) => h.pts[i] < 0 && (!st.esli || i < 2 || h.pts[i - 2] >= 0));
+    if (fell.length) {
+      fell.forEach((i) => floatAt(avatarEl(game.players[i]), '💥', 'gag', 3200));
+      floatAt(seatEl(game.players[fell[0]]), `${fell.map((i) => f(game.players[i])).join(', ')} battı! ${h.pts[fell[0]]}`, 'shame', 3400);
+      game.players.forEach((u, i) => { if (!fell.includes(i) && h.pts[i] >= 0) floatAt(avatarEl(u), pick(LAUGH), 'react', 2800); });
+      if (fell.some((i) => game.players[i] === me() || (st.esli && game.players[B.partnerOf(i)] === me()))) navigator.vibrate?.([30, 40, 30]);
+      return;
+    }
+    const top = Math.max(...h.pts);
+    const win = game.players.filter((u, i) => h.pts[i] === top);
+    win.forEach((u) => { floatAt(avatarEl(u), '👑', 'crown', 3200); confetti(avatarEl(u)); });
+    floatAt(seatEl(win[0]), `${win.map(f).join(', ')} tuttu! +${top} ${esc(pick(BRAG))}`, 'brag', 3400);
+  }, 450);
 }

@@ -1189,3 +1189,21 @@ html, body { touch-action: pan-x pan-y; }
 .dt-list { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
 .dt-row { display: flex; align-items: center; gap: 10px; } .dt-row .input { flex: 1; }
 a.btn { text-decoration: none; }
+
+/* ================================================================ 3.10.0 Batak */
+.bd-log { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-bottom: 8px; }
+.bd-chip { background: rgba(255,255,255,.14); color: #FFF; border-radius: 10px; padding: 3px 9px; font-size: 12.5px; font-weight: 700; }
+.bd-chip.pas { opacity: .6; font-weight: 500; }
+.bd-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.bd-b { height: 40px; border-radius: 12px; border: none; background: #FFF; color: #1F5C3A; font: inherit; font-size: 17px; font-weight: 800; }
+.bd-b.pas { grid-column: span 2; background: rgba(255,255,255,.18); color: #FFF; font-size: 15px; }
+.bd-b:disabled { opacity: .5; }
+.k-seat.mate b { color: #9EF0B4; }
+.k-ct.red .ic { color: #FF8A7A; }
+.mate-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mate-b { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px 0 6px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; }
+.mate-b .av { width: 28px; height: 28px; margin: 0; border: none; font-size: 12px; }
+.mate-b.on { background: var(--navy); color: #FFF; border-color: var(--navy); }
+.game-ic.okey, .game-ic.okey101 { background: #5A1A28; color: #FFE7C2; }
+.k-choose .bd-grid, .k-choose .bd-log { padding: 0 8px; } .k-choose .bd-grid { padding-bottom: 4px; }
+.seg3.two { grid-template-columns: 1fr 1fr; display: grid; }

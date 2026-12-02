@@ -7,8 +7,14 @@ import { HAND_TAUNTS, MATCH_TAUNTS, TAUNT_SECONDS, tauntText } from './supabase/
 import * as T from './supabase/functions/_shared/tavla.js';
 import * as Sohbet from './sohbet.js';
 import * as KU from './kingui.js';
+import * as BK from './supabase/functions/_shared/batak.js';
 import { BOT_IDS, isBot } from './supabase/functions/_shared/botai.js';
 
+const isCard = (k) => k === 'king' || k === 'batak';
+const FN = { king: 'king', batak: 'batak', okey: 'okey', okey101: 'okey', tavla: 'tavla' };
+const GICON = { tavla: 'tavla', king: 'crown', batak: 'spade', okey: 'tile', okey101: 'tile' };
+const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101' };
+export const gameName = (k) => GNAME[k] || 'Oyun';
 const G = { games: [], game: null, channel: null, done: [], sel: null, busy: false, view0: null, anim: null, animating: false, rollSeen: undefined };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -141,17 +147,17 @@ function drawTab() {
   };
   const chip = (g) => {
     const myTurn = g.turn === me();
-    const who = g.kind === 'king' ? `King · ${g.state?.hand || 1}. el` : `${first(g.players.find((p) => p !== me()) || g.players[1])} ile`;
-    return `<button class="m-chip ${myTurn ? 'my' : ''}" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(g.kind === 'king' ? 'crown' : 'tavla')}</span>
+    const who = g.kind === 'tavla' ? `${first(g.players.find((p) => p !== me()) || g.players[1])} ile` : `${GNAME[g.kind]} · ${g.state?.hand || 1}. el`;
+    return `<button class="m-chip ${myTurn ? 'my' : ''}" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(GICON[g.kind] || 'game')}</span>
       <span class="grow"><b>${who}</b><small>${myTurn ? 'Sıra sende' : 'Bekle'}</small></span></button>`;
   };
   const row = (g) => {
-    if (g.kind === 'king') {
+    if (g.kind !== 'tavla') {
       const st = g.state; const pi = g.players.indexOf(me());
       const myTurn = g.turn === me();
       const names = g.players.filter((p) => p !== me()).map((p) => esc(nameOf(p).split(' ')[0])).join(', ');
-      return `<button class="game-row" data-game="${g.id}"><span class="game-ic king">${svg('crown')}</span>
-        <div class="grow"><div class="name">King · ${names}</div><div class="small">${st.hand}. el / 20${pi >= 0 ? ` · puanın ${st.score[pi]}` : ''}</div></div>
+      return `<button class="game-row" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(GICON[g.kind] || 'game')}</span>
+        <div class="grow"><div class="name">${GNAME[g.kind]} · ${names}</div><div class="small">${st.hand}. el / ${g.kind === 'king' ? 20 : st.hands || g.match_to}${pi >= 0 && st.score ? ` · puanın ${st.score[pi]}` : ''}</div></div>
         ${pi >= 0 ? `<span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : 'Bekle'}</span>` : `<span class="pill">İzle</span>`}</button>`;
     }
     const opp = g.players.find((p) => p !== me()) || g.players[1];
@@ -179,7 +185,7 @@ function drawTab() {
 const SUBGAMES = [
   { k: 'tavla', n: 'Tavla', ready: true },
   { k: 'king', n: 'King', ready: true },
-  { k: 'batak', n: 'Batak', ready: false },
+  { k: 'batak', n: 'Batak', ready: true },
   { k: 'okey', n: 'Okey', ready: false },
   { k: 'okey101', n: '101', ready: false },
 ];
@@ -200,7 +206,7 @@ const CARD_ART = {
 function openCard(id) {
   if (id === 'tavla') return pickOpponent();
   const subs = id === 'kart'
-    ? [['king', 'King', '20 el · ceza ve koz', pickKing], ['batak', 'Batak', 'İhaleli ya da koz maça · tekli ya da eşli', null]]
+    ? [['king', 'King', '20 el · ceza ve koz', pickKing], ['batak', 'Batak', 'İhaleli ya da koz maça · tekli ya da eşli', pickBatak]]
     : [['okey', 'Okey', 'Klasik · gösterge ve okey taşı', null], ['okey101', '101', '101 ile açılır · işleme · ceza puanı', null]];
   openSheet(`${sheetHead(id === 'kart' ? 'King · Batak' : 'Okey · 101')}
     ${subs.map(([k, n, d, fn]) => `<button class="choice ${fn ? '' : 'later'}" data-sub="${k}" ${fn ? '' : 'disabled'}><b>${n}${fn ? '' : ' <span class="pill">Yakında</span>'}</b><span>${d}</span></button>`).join('')}`, () => {
@@ -256,6 +262,50 @@ function pickKing() {
   openSheet(draw(), bind);
 }
 
+// Batak masası: tür, tekli/eşli, el sayısı, en fazla 3 arkadaş (eşlide eşini seç), boş koltuğa bot
+function pickBatak() {
+  const list = activeMembers().filter((m) => m.user_id !== me());
+  const o = { mode: 'ihale', esli: false, hands: 12, picked: new Set(), partner: null };
+  const seg = (k, opts) => `<div class="seg3 two">${opts.map(([v, l]) => `<button data-o="${k}" data-v="${v}" class="${String(o[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const draw = () => {
+    const bots = 3 - o.picked.size;
+    const mates = [...o.picked];
+    return `${sheetHead('Batak masası aç')}
+    <p class="section-title" style="margin-top:0">Oyun</p>${seg('mode', [['ihale', 'İhaleli'], ['koz', 'Koz maça']])}
+    <p class="section-title">Oynayış</p>${seg('esli', [[false, 'Tekli'], [true, 'Eşli']])}
+    <p class="section-title">El sayısı</p>${seg('hands', [[8, '8 el'], [12, '12 el']])}
+    <p class="section-title">Kimler oynasın? <small style="font-weight:500">(en fazla 3, boşa bot oturur)</small></p>
+    ${list.map((m) => `<button class="game-row ${o.picked.has(m.user_id) ? 'picked-row' : ''}" data-bp="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>
+      <span class="check ${o.picked.has(m.user_id) ? 'on' : ''}">${o.picked.has(m.user_id) ? svg('check') : ''}</span></button>`).join('')}
+    ${o.esli ? `<p class="section-title">Eşin (karşında oturur)</p><div class="mate-row">${mates.map((u) => `<button class="mate-b ${o.partner === u ? 'on' : ''}" data-mate="${u}">${avatar(nameOf(u), u)}${esc(nameOf(u).split(' ')[0])}</button>`).join('')}
+      <button class="mate-b ${o.partner ? '' : 'on'}" data-mate="">🤖 Bot</button></div>` : ''}
+    <button class="btn primary block" id="bp-go">${bots ? `Masayı aç · ${o.picked.size ? `${o.picked.size} kişi + ` : ''}${bots} bot 🤖` : 'Masayı aç'}</button>`;
+  };
+  const bind = () => {
+    document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => {
+      const k = b.dataset.o; const v = b.dataset.v;
+      o[k] = k === 'esli' ? v === 'true' : k === 'hands' ? +v : v;
+      redraw();
+    });
+    document.querySelectorAll('[data-bp]').forEach((b) => b.onclick = () => {
+      const u = b.dataset.bp;
+      if (o.picked.has(u)) { o.picked.delete(u); if (o.partner === u) o.partner = null; } else if (o.picked.size < 3) o.picked.add(u);
+      redraw();
+    });
+    document.querySelectorAll('[data-mate]').forEach((b) => b.onclick = () => { o.partner = b.dataset.mate || null; redraw(); });
+    document.getElementById('bp-go')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try {
+        const id = await rpc('create_batak', { p_others: [...o.picked], p_partner: o.esli ? o.partner : null, p_mode: o.mode, p_esli: o.esli, p_hands: o.hands });
+        closeSheet(); openGame(id);
+      } catch (err) { toast(errText(err)); e.target.disabled = false; }
+    });
+    document.querySelectorAll('[data-close]').forEach((b) => b.onclick = closeSheet);
+  };
+  const redraw = () => { const sh = document.querySelector('.sheet'); const y = sh?.scrollTop; sh.innerHTML = '<div class="grab"></div>' + draw(); sh.scrollTop = y; bind(); };
+  openSheet(draw(), bind);
+}
+
 function openGame(id) {
   history.replaceState(null, '', '#oyun/' + id);
   route('#oyun/' + id);
@@ -285,11 +335,11 @@ export async function renderGame() {
   G.channel = sb.channel('oyun-' + S.gameId)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `game_id=eq.${S.gameId}` }, ({ new: m }) => Sohbet.gameChatIncoming(m))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'king_hands', filter: `game_id=eq.${S.gameId}` }, async () => {
-      if (G.game?.kind !== 'king') return;
+      if (!isCard(G.game?.kind)) return;
       await KU.loadHand(G.game); drawGame();
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${S.gameId}` }, async ({ new: g }) => {
-      if (g.kind === 'king') {
+      if (g.kind !== 'tavla') {
         const newHand = G.game?.state?.hand !== g.state?.hand;
         G.game = g;
         if (newHand) await KU.loadHand(g);
@@ -319,7 +369,7 @@ async function pollGame() {
   const turnChanged = G.game.turn !== data.turn;
   G.game = data;
   if (turnChanged) { G.done = []; G.sel = null; }
-  if (data.kind === 'king') await KU.loadHand(data); else if (newHand) { /* */ }
+  if (isCard(data.kind)) await KU.loadHand(data); else if (newHand) { /* */ }
   drawGame();
 }
 function startPoll() { stopPoll(); pollT = setInterval(pollGame, 6000); }
@@ -371,7 +421,7 @@ async function reloadGame() {
   const { data, error } = await sb.from('games').select('*').eq('id', S.gameId).maybeSingle();
   if (error || !data) { document.getElementById('g-body').innerHTML = '<p class="sub">Oyun bulunamadı.</p>'; return; }
   G.game = data; G.done = []; G.sel = null;
-  if (data.kind === 'king') await KU.loadHand(data);
+  if (isCard(data.kind)) await KU.loadHand(data);
   else if (data.status === 'active' && data.turn === me() && !data.state?.dice?.length) await loadPick(); else G.pickOpts = null;
   drawGame();
 }
@@ -381,7 +431,7 @@ async function call(action, extra = {}) {
   if (G.busy && Date.now() - (G.busyAt || 0) < 15000) return false;
   G.busy = true; G.busyAt = Date.now(); drawGame();
   try {
-    const req = sb.functions.invoke(G.game.kind === 'king' ? 'king' : 'tavla', { body: { action, game_id: G.game.id, ...extra } });
+    const req = sb.functions.invoke(FN[G.game.kind] || 'tavla', { body: { action, game_id: G.game.id, ...extra } });
     const late = new Promise((_, rej) => setTimeout(() => rej(new Error('Sunucu geç cevap verdi, masa yenileniyor')), 15000));
     const { data, error } = await Promise.race([req, late]);
     if (error) {
@@ -405,15 +455,16 @@ async function call(action, extra = {}) {
 
 function gameMenu() {
   const g = G.game; if (!g) return;
-  if (g.kind === 'king') {
+  if (g.kind !== 'tavla') {
     const canClose = g.status === 'active' && (g.created_by === me() || S.ctx.role === 'admin');
-    openSheet(`${sheetHead('King')}
+    const b = g.kind === 'batak';
+    openSheet(`${sheetHead(GNAME[g.kind])}
       <button class="btn block" id="k-m-score">Puan tablosu</button>
       <button class="btn block" id="k-m-rules">Kurallar</button>
       ${canClose ? '<button class="btn block danger" id="k-m-close">Masayı kapat</button>' : ''}
       <button class="btn block" data-close>Kapat</button>`, () => {
-      document.getElementById('k-m-score').onclick = () => KU.scoreSheet(g);
-      document.getElementById('k-m-rules').onclick = KU.rulesSheet;
+      document.getElementById('k-m-score').onclick = () => (b ? KU.batakScore(g) : KU.scoreSheet(g));
+      document.getElementById('k-m-rules').onclick = b ? KU.batakRules : KU.rulesSheet;
       document.getElementById('k-m-close')?.addEventListener('click', () => {
         if (!confirm('Masa herkes için kapanacak ve oyun bitecek. Emin misin?')) return;
         closeSheet(); call('close');
@@ -460,7 +511,7 @@ function drawChatBar() {
   const g = G.game;
   const wait = g.status === 'active' && g.turn && g.turn !== me() && !isBot(g.turn) && g.players.includes(me()) ? Date.now() - new Date(g.updated_at).getTime() : 0;
   const canNudge = wait > 2 * 60 * 1000;
-  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.kind === 'king' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
+  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
     ${canNudge ? `<button class="nudge-btn" id="g-nudge" aria-label="${esc(nameOf(g.turn).split(' ')[0])} adlı oyuncuyu dürt">👉 Dürt</button>` : ''}</div>`;
   document.getElementById('g-chat').onclick = () => Sohbet.openGameChat(g);
   document.getElementById('g-nudge')?.addEventListener('click', async (e) => {
@@ -498,21 +549,22 @@ function sumTargets(legal, done, sel) {
 function kickBot(g) {
   if (!g || g.status !== 'active' || !g.players.includes(me())) return;
   const st = g.state;
-  const who = g.kind === 'king' ? g.players[st.phase === 'choose' ? st.chooser : st.turn] : g.players[st.turn];
+  const who = g.kind === 'tavla' ? g.players[st.turn] : g.kind === 'king' ? g.players[st.phase === 'choose' ? st.chooser : st.turn] : g.turn;
   if (!isBot(who)) return;
   const idle = Date.now() - new Date(g.updated_at).getTime();
   if (idle < 4000 || Date.now() - (G.kickAt || 0) < 12000) return;
   G.kickAt = Date.now();
-  sb.functions.invoke(g.kind === 'king' ? 'king' : 'tavla', { body: { action: 'bot', game_id: g.id } }).catch(() => {});
+  sb.functions.invoke(FN[g.kind] || 'tavla', { body: { action: 'bot', game_id: g.id } }).catch(() => {});
 }
 setInterval(() => { if (S.view === 'game' && G.game && document.visibilityState === 'visible') kickBot(G.game); }, 5000);
 
 function drawGame() {
   const box = document.getElementById('g-body'); const g = G.game;
   if (!box || !g) return;
-  if (g.kind === 'king') {
+  if (isCard(g.kind)) {
     const tt = document.getElementById('g-title');
-    if (tt) tt.innerHTML = `<h1>King</h1><p class="small">${g.state.hand}. el / 20${g.state.contract ? '' : g.status === 'active' ? ' · seçim bekleniyor' : ''}</p>`;
+    if (tt) tt.innerHTML = g.kind === 'batak' ? `<h1>Batak</h1><p class="small">${esc(BK.title(g.state))} · ${g.state.hand}. el / ${g.state.hands}</p>`
+      : `<h1>King</h1><p class="small">${g.state.hand}. el / 20${g.state.contract ? '' : g.status === 'active' ? ' · seçim bekleniyor' : ''}</p>`;
     KU.draw(g, box, call);
     drawChatBar();
     if (G.entered !== g.id) { G.entered = g.id; box.querySelectorAll('.k-hand .kc').forEach((c, i) => { c.style.animationDelay = `${i * 45}ms`; c.classList.add('deal'); }); }

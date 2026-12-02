@@ -245,3 +245,24 @@ export function chooseContract(st, seat, hand) {
   }
   return best || { type: opts[0], trump: 'S' };
 }
+
+// Batak: kozlu oyunun bot mantığı; eşlide ortağı geçmez
+export function chooseBatakCard(g, seat) {
+  const st = g.state, hand = g.hands[seat];
+  const legal = K.legalCards(st, hand);
+  if (legal.length <= 1) return legal[0];
+  if (st.esli && st.trick.length) {
+    const trump = st.contract.trump;
+    const ws = K.trickWinner(st.trick, trump);
+    const partner = (seat + 2) % 4;
+    if (ws === partner) {
+      const wc = st.trick.find((t) => t.seat === ws).card;
+      const safe = st.trick.length === 3 || !higherOutside(g, seat, wc) || (SU(wc) === trump && SU(st.trick[0].card) !== trump);
+      if (safe) {
+        // ortak alıyor: değersiz kart at, koz harcama
+        return legal.slice().sort((a, b) => (SU(a) === trump) - (SU(b) === trump) || R(a) - R(b))[0];
+      }
+    }
+  }
+  return chooseCard(g, seat);
+}

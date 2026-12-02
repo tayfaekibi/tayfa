@@ -10,3 +10,6 @@ verify_jwt = false
 
 [functions.king]
 verify_jwt = false
+
+[functions.batak]
+verify_jwt = false

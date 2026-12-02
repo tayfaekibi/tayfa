@@ -985,6 +985,14 @@ function turnStrip() {
     <span class="grow"><b>Sıra sende${list.length > 1 ? ` · ${list.length} oyun` : ''}</b><span>King · ${g.state.phase === 'choose' ? `${g.state.hand}. eli sen seçeceksin` : `${g.state.hand}. el`}</span></span>
     <span class="go">Oyna</span></button>`;
   }
+  if (g.state?.kind && g.state.kind !== 'tavla') {
+    const k = g.state.kind, st = g.state;
+    const nm = { batak: 'Batak', okey: 'Okey', okey101: '101' }[k] || 'Oyun';
+    const what = k === 'batak' ? (st.phase === 'bid' ? (st.mode === 'koz' ? 'sözünü söyle' : 'ihale sırası sende') : st.phase === 'trump' ? 'kozu seç' : `${st.hand}. el`) : `${st.hand || 1}. el`;
+    return `<button class="strip" data-go-game="${g.id}"><span class="ic">${svg(k === 'batak' ? 'spade' : 'tile')}</span>
+    <span class="grow"><b>Sıra sende${list.length > 1 ? ` · ${list.length} oyun` : ''}</b><span>${nm} · ${what}</span></span>
+    <span class="go">Oyna</span></button>`;
+  }
   const opp = g.players.find((p) => p !== me());
   const pi = g.players.indexOf(me());
   const sc = g.state?.score ? `${g.state.score[pi]}–${g.state.score[1 - pi]}` : '';
