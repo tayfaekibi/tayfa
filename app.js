@@ -1503,7 +1503,7 @@ document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !e.t
 let pullY = null;
 document.addEventListener('touchstart', (e) => { pullY = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
 document.addEventListener('touchmove', (e) => {
-  if (pullY == null || S.view !== 'main' || document.getElementById('sb') || document.getElementById('quiz')) return;
+  if (pullY == null || S.view !== 'main' || S.tab !== 'home' || document.getElementById('sb') || document.getElementById('quiz')) return;
   const dy = e.touches[0].clientY - pullY;
   if (dy <= 0 || (document.scrollingElement?.scrollTop || window.scrollY) > 0) return;
   // içi kayan bir kutudaysa (sohbet listesi, harita) dokunma

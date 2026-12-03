@@ -1570,3 +1570,8 @@ html { overscroll-behavior: none; }
 .sp-ship { width: 120px; bottom: 40px; animation: rock2 1.5s ease-in-out infinite; }
 @keyframes rock2 { 0%, 100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-5deg) translateY(-3px); } 75% { transform: rotate(5deg) translateY(-6px); } }
 .sp-title svg.sp-t0, .sp-title svg.sp-t1 { padding: 0; right: auto; }
+/* Oyunlar: sayfa kaymaz; üst kısım sabit, maç listesi kendi kutusunda kayar */
+.content.games-page { flex: none; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; box-sizing: border-box; }
+.games-page .gm-fix { position: relative; flex-shrink: 0; }
+.games-page #games-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  margin: -16px -20px 0; padding: 4px 20px calc(var(--safe-bottom) + 112px); }

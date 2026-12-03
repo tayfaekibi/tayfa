@@ -108,6 +108,8 @@ export function tabView() {
 
 export async function mount() {
   bindHeader();
+  // Üst kısım sabit, sadece maç listesi kendi kutusunda kayar
+  document.getElementById('games-body')?.closest('.content')?.classList.add('games-page');
   try {
     const { data, error } = await sb.from('games').select('*').eq('group_id', S.ctx.group_id)
       .order('updated_at', { ascending: false }).limit(150);
