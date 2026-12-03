@@ -4,6 +4,7 @@ import {
   isAdmin, me, nameOf, activeMembers, header, bindHeader, route, updateTabDots, loadData, render, whoPop, whoList,
 } from './app.js';
 import * as Anilar from './anilar.js';
+import { isBot } from './supabase/functions/_shared/botai.js';
 import * as E from './e2e.js';
 import { ART } from './cizim.js';
 
@@ -390,6 +391,11 @@ function bindList(l) {
         const d = Math.min(70, dx);
         el.style.transform = `translateX(${d}px)`;
         ic.style.opacity = String(Math.min(1, d / 55));
+      } else if (dx < -10 && el.classList.contains('mine')) { // kendi mesajı sola: kimler gördü
+        if (!swiping) { swiping = true; el.classList.add('swiping'); ic = document.createElement('span'); ic.className = 'swipe-ic seen-ic'; ic.textContent = '👁'; el.append(ic); }
+        const d = Math.min(70, -dx);
+        el.style.transform = `translateX(${-d}px)`;
+        ic.style.opacity = String(Math.min(1, d / 55));
       }
     }, { passive: false });
     const end = () => {
@@ -397,6 +403,7 @@ function bindList(l) {
       if (swiping) {
         el.classList.remove('swiping'); el.style.transform = ''; ic?.remove(); ic = null;
         if (dx >= 55) { navigator.vibrate?.(10); startReply(el.dataset.msg); }
+        else if (dx <= -55 && el.classList.contains('mine')) { navigator.vibrate?.(10); seenInfo(el.dataset.msg); }
       }
       x0 = null; swiping = false;
     };
@@ -1138,6 +1145,39 @@ function cleanSnaps() {
 }
 
 // Tepkiye dokununca: kim hangi ifadeyi bıraktı
+// Kendi mesajını sola kaydırınca: kimler gördü (ilk gördüğü saat), kimler görmedi
+async function seenInfo(id) {
+  const m = C.list.find((x) => x.id === id);
+  if (!m || m.sender !== me()) return;
+  const at = new Date(m.created_at);
+  const people = activeMembers().filter((x) => x.user_id !== me() && !isBot(x.user_id));
+  let log = [];
+  try {
+    const r = await sb.from('chat_read_log').select('user_id, read_at').eq('group_id', S.ctx.group_id)
+      .gte('read_at', m.created_at).order('read_at', { ascending: true }).limit(500);
+    log = r.data || [];
+  } catch (_) { /* */ }
+  const first = new Map();
+  log.forEach((r) => { if (!first.has(r.user_id)) first.set(r.user_id, r.read_at); });
+  const seen = [], not = [];
+  people.forEach((p) => {
+    const rd = C.reads.find((r) => r.user_id === p.user_id);
+    if (first.has(p.user_id)) seen.push({ u: p.user_id, t: first.get(p.user_id) });
+    else if (rd && new Date(rd.last_read_at) >= at) seen.push({ u: p.user_id, t: null });
+    else not.push(p.user_id);
+  });
+  seen.sort((a, b) => (a.t ? new Date(a.t) : 9e15) - (b.t ? new Date(b.t) : 9e15));
+  const sameDay = (d) => new Date(d).toDateString() === new Date().toDateString();
+  const when = (t) => (!t ? 'gördü' : sameDay(t) ? fmt.time(new Date(t)) : fmt.short(new Date(t)));
+  const row = (u, right, dim) => `<div class="si-row ${dim ? 'dim' : ''}">${avatar(nameOf(u), u)}<span class="grow">${esc(nameOf(u))}</span><small>${right}</small></div>`;
+  const pv = m.kind === 'voice' ? '🎤 Sesli mesaj' : m.kind === 'snap' ? '📸 Anlık' : (C.plain.get(m.id)?.t || '').slice(0, 120);
+  openSheet(`${sheetHead('Mesaj bilgisi')}
+    <div class="si-msg">${esc(pv)}<small>${fmt.short(new Date(m.created_at))}</small></div>
+    <p class="si-h ok">👁 Gördü · ${seen.length}</p>
+    ${seen.length ? seen.map((x) => row(x.u, when(x.t))).join('') : '<p class="small si-empty">Henüz kimse görmedi</p>'}
+    ${not.length ? `<p class="si-h">Henüz görmedi · ${not.length}</p>${not.map((u) => row(u, '', true)).join('')}` : ''}`);
+}
+
 function showWho(anchor, rs) {
   const g = new Map();
   rs.forEach((r) => { if (!g.has(r.emoji)) g.set(r.emoji, []); g.get(r.emoji).push(r.user_id); });

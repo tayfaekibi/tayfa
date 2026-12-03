@@ -1653,3 +1653,13 @@ html, body { height: 100%; overflow: hidden; }
 .people.rs-col .rs-faces { margin-bottom: 2px; }
 .ev-line .rs-av .av { width: 26px; height: 26px; font-size: 11px; }
 .next .rs-txt { margin: 2px 0 10px; }
+/* Mesaj bilgisi: kimler gördü */
+.swipe-ic.seen-ic { left: auto; right: -34px; font-size: 15px; display: grid; place-items: center; }
+.si-msg { background: var(--accent-soft, #FBE9E2); border-radius: 14px; padding: 10px 12px; font-size: 14.5px; margin-bottom: 12px; white-space: pre-wrap; word-break: break-word; }
+.si-msg small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--sub); }
+.si-h { font-size: 12px; font-weight: 700; letter-spacing: .6px; color: var(--sub); margin: 10px 0 6px; }
+.si-h.ok { color: #2E7D4F; }
+.si-row { display: flex; align-items: center; gap: 10px; padding: 7px 2px; font-size: 15px; }
+.si-row small { color: var(--sub); font-size: 13px; }
+.si-row.dim { opacity: .5; }
+.si-empty { margin: 0 0 6px; }
