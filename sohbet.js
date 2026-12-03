@@ -32,7 +32,7 @@ export async function loadUnread() {
   const mine = await sb.from('chat_reads').select('last_read_at').eq('group_id', S.ctx.group_id).eq('user_id', me()).maybeSingle();
   const since = mine.data?.last_read_at || new Date(Date.now() - 30 * 864e5).toISOString();
   const { count } = await sb.from('messages').select('id', { count: 'exact', head: true })
-    .eq('group_id', S.ctx.group_id).is('game_id', null).neq('kind', 'system').neq('sender', me()).gt('created_at', since);
+    .eq('group_id', S.ctx.group_id).is('game_id', null).is('tournament_id', null).neq('kind', 'system').neq('sender', me()).gt('created_at', since);
   S.unreadCount = count || 0;
   S.unreadChat = S.unreadCount > 0;
   updateTabDots();
@@ -168,7 +168,7 @@ function fitViewport() { onVV(); }
 
 // ------------------------------------------------------------------ veri
 async function loadMessages() {
-  const { data, error } = await sb.from('messages').select('*').eq('group_id', S.ctx.group_id).is('game_id', null)
+  const { data, error } = await sb.from('messages').select('*').eq('group_id', S.ctx.group_id).is('game_id', null).is('tournament_id', null)
     .order('created_at', { ascending: false }).limit(200);
   if (error) throw error;
   C.list = (data || []).reverse();
@@ -216,7 +216,7 @@ function subscribe() {
   if (C.channel) sb.removeChannel(C.channel);
   C.channel = sb.channel('sohbet-' + S.ctx.group_id, { config: { broadcast: { self: false } } })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${S.ctx.group_id}` }, async ({ new: m }) => {
-      if (m.game_id) { gameChatIncoming(m); return; }
+      if (m.game_id || m.tournament_id) { gameChatIncoming(m); return; }
       if (C.list.some((x) => x.id === m.id)) return;
       await decrypt(m);
       C.list.push(m);
@@ -829,22 +829,27 @@ function bindVoice(el) {
 
 
 // ================================================================== oyun içi sohbet (sadece oyuncular görür)
-const GC = { gameId: null, players: [], list: [], reactions: [], seenAt: 0, onChange: null, ch: null };
+// Turnuva maçlarında masa sohbeti yerine turnuvanın ortak sohbeti açılır (sadece katılanlar)
+const GC = { gameId: null, tid: null, players: [], list: [], reactions: [], seenAt: 0, onChange: null, ch: null };
+const gcKey = () => (GC.tid ? 'tayfa-turnuva-okundu-' + GC.tid : 'tayfa-oyun-okundu-' + GC.gameId);
+export const gameChatCan = () => GC.players.includes(me());
 const QUICK = ['Hadi oyna! ⏰', 'Güzel hamle 👏', 'Şansa bak 🎲', 'Olmaz böyle 😅', 'İyi oyundu 🤝'];
 
-export async function gameChatLoad(game, onChange) {
-  GC.gameId = game.id; GC.players = game.players; GC.onChange = onChange; GC.list = [];
-  if (!game.players.includes(me())) return;
+export async function gameChatLoad(game, onChange, room = null) {
+  GC.gameId = game.id; GC.tid = room?.tid || null; GC.players = room?.players || game.players; GC.onChange = onChange; GC.list = [];
+  if (!GC.players.includes(me())) return;
   dev = await E.ensureDevice(me(), rpc);
-  const { data } = await sb.from('messages').select('*').eq('game_id', game.id).order('created_at', { ascending: false }).limit(100);
+  const q = sb.from('messages').select('*');
+  const { data } = await (GC.tid ? q.eq('tournament_id', GC.tid) : q.eq('game_id', game.id)).order('created_at', { ascending: false }).limit(100);
   GC.list = (data || []).reverse();
   await Promise.all(GC.list.map(decrypt));
   await loadGCReactions();
-  try { GC.seenAt = +(localStorage.getItem('tayfa-oyun-okundu-' + game.id) || 0); } catch (_) { GC.seenAt = 0; }
+  try { GC.seenAt = +(localStorage.getItem(gcKey()) || 0); } catch (_) { GC.seenAt = 0; }
 }
 
 export function gameChatIncoming(m) {
-  if (m.game_id !== GC.gameId || GC.list.some((x) => x.id === m.id)) return;
+  const mine = GC.tid ? m.tournament_id === GC.tid : (m.game_id && m.game_id === GC.gameId);
+  if (!mine || GC.list.some((x) => x.id === m.id)) return;
   decrypt(m).then(() => {
     GC.list.push(m);
     if (document.getElementById('gc-list')) { drawGC(true); markGCSeen(); }
@@ -894,7 +899,7 @@ export function gameChatSummary() {
 }
 function markGCSeen() {
   GC.seenAt = Date.now();
-  try { localStorage.setItem('tayfa-oyun-okundu-' + GC.gameId, String(GC.seenAt)); } catch (_) { /* */ }
+  try { localStorage.setItem(gcKey(), String(GC.seenAt)); } catch (_) { /* */ }
   GC.onChange?.();
 }
 
@@ -940,7 +945,7 @@ function drawGC(scroll) {
       : `<div class="msg-text">${linkify(esc(p.t || ''))}</div>`;
     return `<div class="msg ${mine ? 'mine' : ''}" data-gmsg="${m.id}">${mine ? '' : avatar(nameOf(m.sender), m.sender)}
       <div class="msg-col"><div class="bubble">${body}</div>${gcRx(m.id)}</div></div>`;
-  }).join('') : `<p class="small" style="text-align:center;padding:20px 0">${GC.players.length > 2 ? 'Masaya' : 'Rakibine'} bir şey yaz ya da hazır mesajlardan birini gönder.</p>`;
+  }).join('') : `<p class="small" style="text-align:center;padding:20px 0">${GC.tid ? 'Turnuvadakilere' : GC.players.length > 2 ? 'Masaya' : 'Rakibine'} bir şey yaz ya da hazır mesajlardan birini gönder.</p>`;
   l.querySelectorAll('[data-voice]').forEach((el) => bindVoice(el));
   l.querySelectorAll('[data-gmsg]').forEach((el) => {
     let t = null, y0 = 0;
@@ -956,7 +961,8 @@ function drawGC(scroll) {
 
 async function postGame({ text, blob, dur }) {
   const devs = await devicesFor(GC.players);
-  const row = { group_id: S.ctx.group_id, sender: me(), game_id: GC.gameId, mentions: [] };
+  const row = GC.tid ? { group_id: S.ctx.group_id, sender: me(), tournament_id: GC.tid, mentions: [] }
+    : { group_id: S.ctx.group_id, sender: me(), game_id: GC.gameId, mentions: [] };
   let plain;
   if (blob) {
     const s = await E.seal(E.enc({ mime: blob.type, dur }), devs);
@@ -980,12 +986,19 @@ async function postGame({ text, blob, dur }) {
   drawGC(true); GC.onChange?.();
 }
 
-export function openGameChat(game) {
-  if (!game.players.includes(me())) return;
-  const opp = game.players.find((u) => u !== me());
-  const many = game.players.length > 2;
-  openSheet(`${sheetHead(many ? 'Masa sohbeti' : `${esc(nameOf(opp))} ile sohbet`)}
-    <span class="e2e-line" style="margin-top:-8px">${svg('lock')}Uçtan uca şifreli · ${many ? 'sadece masadakiler görür' : 'sadece siz ikiniz görürsünüz'}</span>
+// Turnuva sohbeti (turnuva ekranından): sadece katılanlar
+export async function openTournamentChat(t) {
+  if (!t.players.includes(me())) return;
+  if (GC.tid !== t.id) await gameChatLoad({ id: null, players: t.players }, GC.onChange, { tid: t.id, players: t.players });
+  openGameChat();
+}
+
+export function openGameChat() {
+  if (!GC.players.includes(me())) return;
+  const opp = GC.players.find((u) => u !== me());
+  const many = GC.players.length > 2;
+  openSheet(`${sheetHead(GC.tid ? '🏆 Turnuva sohbeti' : many ? 'Masa sohbeti' : `${esc(nameOf(opp))} ile sohbet`)}
+    <span class="e2e-line" style="margin-top:-8px">${svg('lock')}Uçtan uca şifreli · ${GC.tid ? 'sadece turnuvadakiler görür' : many ? 'sadece masadakiler görür' : 'sadece siz ikiniz görürsünüz'}</span>
     <div class="gc-list chat-list" id="gc-list"></div>
     <div class="mention-bar">${QUICK.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div class="composer-row">
@@ -997,7 +1010,7 @@ export function openGameChat(game) {
     document.querySelector('.sheet')?.classList.add('gc-sheet'); // yazma kutusu hep görünsün
     // Başkalarının bıraktığı tepkiler canlı gelsin (pencere açıkken)
     if (GC.ch) sb.removeChannel(GC.ch);
-    GC.ch = sb.channel('gc-rx-' + GC.gameId).on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, async () => {
+    GC.ch = sb.channel('gc-rx-' + (GC.tid || GC.gameId)).on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, async () => {
       if (!document.getElementById('gc-list')) { const c = GC.ch; GC.ch = null; if (c) sb.removeChannel(c); return; }
       await loadGCReactions(); drawGC(false);
     }).subscribe();

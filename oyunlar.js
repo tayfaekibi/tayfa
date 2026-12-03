@@ -20,7 +20,7 @@ const FN = { king: 'king', batak: 'batak', okey: 'okey', okey101: 'okey', tavla:
 const GICON = { tavla: 'tavla', king: 'crown', batak: 'spade', okey: 'tile', okey101: 'tile' };
 const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101' };
 export const gameName = (k) => GNAME[k] || 'Oyun';
-const G = { games: [], game: null, channel: null, done: [], sel: null, busy: false, view0: null, anim: null, animating: false, rollSeen: undefined };
+const G = { games: [], tours: [], tour: null, game: null, channel: null, done: [], sel: null, busy: false, view0: null, anim: null, animating: false, rollSeen: undefined };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Zar: beyaz, yuvarlak köşeli, noktalı
@@ -115,6 +115,8 @@ export async function mount() {
       .order('updated_at', { ascending: false }).limit(150);
     if (error) throw error;
     G.games = data || [];
+    const tq = await sb.from('tournaments').select('*').eq('group_id', S.ctx.group_id).order('created_at', { ascending: false }).limit(10);
+    G.tours = tq.data || [];
   } catch (e) { toast(errText(e)); }
   S.myTurnList = G.games.filter((g) => g.status === 'active' && g.turn === me());
   S.myTurnGames = S.myTurnList.length;
@@ -171,9 +173,9 @@ function drawTab() {
     const pi = g.players.indexOf(me());
     const sc = pi >= 0 ? `${st.score[pi]} – ${st.score[1 - pi]}` : `${st.score[0]} – ${st.score[1]}`;
     const myTurn = g.turn === me();
-    const label = g.players.includes(me()) ? `Tavla · ${esc(nameOf(opp))} ile` : `Tavla · ${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`;
+    const label = (g.tournament_id ? '🏆 ' : '') + (g.players.includes(me()) ? `Tavla · ${esc(nameOf(opp))} ile` : `Tavla · ${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`);
     return `<button class="game-row" data-game="${g.id}"><span class="game-ic tavla">${svg('tavla')}</span>
-      <div class="grow"><div class="name">${label}</div><div class="small">Skor ${sc} · ${g.match_to} sayılık maç</div></div>
+      <div class="grow"><div class="name">${label}</div><div class="small">Skor ${sc} · ${g.match_to === 1 ? 'tek el' : `${g.match_to} sayılık maç`}</div></div>
       ${g.players.includes(me()) ? `<span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : 'Bekle'}</span>` : `<span class="pill">İzle</span>`}</button>`;
   };
   const top = document.getElementById('games-top');
@@ -188,12 +190,15 @@ function drawTab() {
   const mine = mineActive.slice().sort((a, b) => (b.turn === me()) - (a.turn === me()));
   const weekAgo = Date.now() - 7 * 864e5;
   const done = G.games.filter((g) => g.status === 'finished' && g.players.includes(me()) && new Date(g.finished_at).getTime() > weekAgo).slice(0, 4);
+  const tours = G.tours.filter((t) => t.status === 'active' || (t.finished_at && new Date(t.finished_at).getTime() > weekAgo));
   box.innerHTML = `
+    ${tours.length ? `<p class="gm-sec">TURNUVALAR</p>${tours.map(tourRow).join('')}` : ''}
     ${mine.length ? `<p class="gm-sec">MAÇLARIN</p>${mine.map(row).join('')}` : ''}
     ${othersActive.length ? `<p class="gm-sec">GRUPTAKİ DİĞER MAÇLAR</p>${othersActive.map(row).join('')}` : ''}
     ${done.length ? `<p class="gm-sec">SON BİTENLER</p>${done.map(doneRow).join('')}` : ''}
-    ${!mine.length && !othersActive.length && !done.length ? `<div class="empty">${ART.game}<b>Şu an masa yok</b><span>Yukarıdan bir oyun seçip masa aç</span></div>` : ''}`;
+    ${!tours.length && !mine.length && !othersActive.length && !done.length ? `<div class="empty">${ART.game}<b>Şu an masa yok</b><span>Yukarıdan bir oyun seçip masa aç</span></div>` : ''}`;
   box.querySelectorAll('[data-game]').forEach((b) => b.onclick = () => openGame(b.dataset.game));
+  box.querySelectorAll('[data-tour]').forEach((b) => b.onclick = () => openTournament(b.dataset.tour));
 }
 
 // Biten maç satırı
@@ -250,6 +255,7 @@ function pickOpponent() {
   openSheet(`${sheetHead('Kimle oynayacaksın?')}
     <div class="len-pick"><span>Maç uzunluğu</span><div class="seg len-seg" id="len-seg">${[[1, 'Tek el'], [3, '3 sayı'], [5, '5 sayı'], [7, '7 sayı']].map(([v, t]) => `<button data-len="${v}" class="${v === len ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <button class="call-open" id="call-open"><span>🎲</span><span class="grow"><b>Tavla atan var mı?</b><small>Herkese haber gider, ilk kabul eden seninle oynar</small></span>${svg('chev')}</button>
+    <button class="call-open tour-open" id="tour-open"><span>🏆</span><span class="grow"><b>Turnuva aç</b><small>3 kişi lig · 4, 6, 8 kişi eleme</small></span>${svg('chev')}</button>
     ${list.map((m) => `<button class="game-row" data-opp="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>${svg('chev')}</button>`).join('')}
     <button class="game-row" data-opp="${BOT_IDS[0]}">${avatar('Kaptan', BOT_IDS[0], 'lg')}<div class="grow"><div class="name">🤖 Kaptan</div><div class="small">Bot · zor oynar</div></div>${svg('chev')}</button>
 `, () => {
@@ -259,6 +265,7 @@ function pickOpponent() {
       document.querySelectorAll('[data-len]').forEach((x) => x.classList.toggle('on', x === b));
     });
     document.getElementById('call-open').onclick = () => { closeSheet(); openCall(len); };
+    document.getElementById('tour-open').onclick = () => pickTournament();
     document.querySelectorAll('[data-opp]').forEach((b) => b.onclick = async () => {
       try {
         const id = await rpc('create_game', { p_opponent: b.dataset.opp, p_kind: 'tavla', p_match_to: len });
@@ -396,9 +403,14 @@ export async function renderGame() {
   G.rollSeen = undefined; G.view0 = null; G.anim = null; G.animating = false;
   startPresence(S.gameId);
   Radio.shareJoin(S.gameId);
+  G.tour = null;
   await reloadGame();
   startPoll();
-  if (G.game) Sohbet.gameChatLoad(G.game, () => drawChatBar()).then(drawChatBar).catch((e) => console.warn(e));
+  if (G.game?.tournament_id) {
+    const { data: t } = await sb.from('tournaments').select('*').eq('id', G.game.tournament_id).maybeSingle();
+    G.tour = t || null; drawGame();
+  }
+  if (G.game) Sohbet.gameChatLoad(G.game, () => drawChatBar(), G.tour ? { tid: G.tour.id, players: G.tour.players } : null).then(drawChatBar).catch((e) => console.warn(e));
   if (G.channel) sb.removeChannel(G.channel);
   G.channel = sb.channel('oyun-' + S.gameId)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `game_id=eq.${S.gameId}` }, ({ new: m }) => Sohbet.gameChatIncoming(m))
@@ -579,11 +591,12 @@ function drawChatBar() {
   const ok = document.getElementById('ok-chat');
   if (ok) { const { unread: n } = Sohbet.gameChatSummary(); const b = ok.querySelector('b'); if (n) { if (b) b.textContent = n; else ok.insertAdjacentHTML('beforeend', `<b>${n}</b>`); } else b?.remove(); }
   const box = document.getElementById('g-chatbar'); if (!box || !G.game) return;
+  if (!Sohbet.gameChatCan()) { box.innerHTML = ''; return; }
   const { last, unread } = Sohbet.gameChatSummary();
   const g = G.game;
   const wait = g.status === 'active' && g.turn && g.turn !== me() && !isBot(g.turn) && g.players.includes(me()) ? Date.now() - new Date(g.updated_at).getTime() : 0;
   const canNudge = wait > 2 * 60 * 1000;
-  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
+  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.tournament_id ? '🏆 Turnuva sohbeti' : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
     <button class="gc-mute ${Sohbet.isTableMuted() ? 'off' : ''}" id="g-mute" aria-label="${Sohbet.isTableMuted() ? 'Masa mesajlarının sesini aç' : 'Masa mesajlarını sessize al'}">${svg(Sohbet.isTableMuted() ? 'bellOff' : 'bell')}</button>
     ${canNudge ? `<button class="nudge-btn" id="g-nudge" aria-label="${esc(nameOf(g.turn).split(' ')[0])} adlı oyuncuyu dürt">👉 Dürt</button>` : ''}</div>`;
   document.getElementById('g-chat').onclick = () => Sohbet.openGameChat(g);
@@ -673,7 +686,7 @@ function drawGame() {
   const myTurn = g.status === 'active' && p >= 0 && st.turn === p;
   const rolled = myTurn && st.dice?.length > 0 && !G.view0;
   const tt = document.getElementById('g-title');
-  if (tt) tt.innerHTML = `<h1>${p >= 0 ? `${esc(nameOf(opp))} ile tavla` : `${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`}</h1><p class="small">${g.match_to} sayılık maç · ${st.hand || 1}. el</p>`;
+  if (tt) tt.innerHTML = `<h1>${p >= 0 ? `${esc(nameOf(opp))} ile tavla` : `${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`}</h1><p class="small">${g.tournament_id ? `🏆 ${G.tour ? tRound(G.tour.players.length, g.t_round) : 'Turnuva'} · ` : ''}${g.match_to === 1 ? 'Tek el' : `${g.match_to} sayılık maç · ${st.hand || 1}. el`}</p>`;
 
   let base = G.view0 || { board: st.board, bar: st.bar, off: st.off };
   // Yeni zar atıldıysa (kim atarsa atsın) yuvarlanma animasyonu
@@ -741,9 +754,10 @@ function drawGame() {
       <h2>${p === -1 ? `${esc(nameOf(g.winner))} kazandı` : won ? 'Kazandın!' : `${esc(nameOf(g.winner))} kazandı`}</h2>
       <p>${p >= 0 ? `Skor ${mine}–${theirs}` : `Skor ${st.score[0]}–${st.score[1]}`} · ${st.hand || 1} el oynandı</p>
       ${st.endQuote ? `<blockquote class="end-quote">“${esc(st.endQuote.text)}”<cite>— ${esc(nameOf(st.endQuote.by))}</cite></blockquote>` : ''}
-      ${p >= 0 ? `<button class="btn primary" id="g-again">${svg('again')}Rövanş</button>` : ''}
+      ${g.tournament_id ? `<button class="btn primary" id="g-tour">🏆 Turnuvaya dön</button>`
+        : p >= 0 ? `<button class="btn primary" id="g-again">${svg('again')}Rövanş</button>` : ''}
       <button class="btn" id="g-home">Oyunlara dön</button>
-      ${p >= 0 ? '<p style="font-size:12px">Rövanşa basınca rakibine davet gider</p>' : ''}</div>`;
+      ${p >= 0 && !g.tournament_id ? '<p style="font-size:12px">Rövanşa basınca rakibine davet gider</p>' : ''}</div>`;
   }
   else if (p === -1) status = `<div class="g-status">Sıra ${esc(ek(nameOf(g.players[st.turn]), 'de'))}</div>`;
   else if (!myTurn && oppRolling) status = `<div class="g-status">${esc(nameOf(opp))} ${st.roll ? st.roll.join('-') + ' attı, ' : ''}oynuyor…</div>`;
@@ -810,6 +824,7 @@ function drawGame() {
   document.getElementById('g-undo')?.addEventListener('click', () => { G.done.pop(); G.sel = null; drawGame(); });
   document.getElementById('g-send')?.addEventListener('click', () => call('move', { moves: G.done }));
   document.getElementById('g-home')?.addEventListener('click', () => goMain('game'));
+  document.getElementById('g-tour')?.addEventListener('click', () => route('#turnuva/' + g.tournament_id));
   document.getElementById('g-again')?.addEventListener('click', rematch);
   if (!rolled || G.view0) return;
   box.querySelectorAll('[data-pt]').forEach((el) => el.onclick = () => {
@@ -943,4 +958,176 @@ async function rematch() {
     if (data?.[0]) { openGame(data[0].id); return; }
     toast(errText(e)); if (btn) btn.disabled = false;
   }
+}
+
+// ================================================================== tavla turnuvası
+// 3 kişi lig; 4, 6, 8 kişi eleme (6 kişide ilk turdan sonra en iyi kaybeden yarı finale çıkar)
+const LAST_R = { 4: 2, 6: 3, 8: 3 };
+const ROUND_N = { 4: [2, 1], 6: [3, 2, 1], 8: [4, 2, 1] };
+export function tRound(n, r) {
+  if (n === 3) return `${r}. tur`;
+  const last = LAST_R[n] || 3;
+  if (r === last) return 'Final';
+  if (r === last - 1) return 'Yarı final';
+  return n === 8 && r === 1 ? 'Çeyrek final' : 'İlk tur';
+}
+const lenText = (m) => (m === 1 ? 'tek el' : `${m} sayılık maçlar`);
+const tGames = (t, list = G.games) => list.filter((g) => g.tournament_id === t.id);
+
+function tourRow(t) {
+  const n = t.players.length;
+  const gs = tGames(t);
+  let sub;
+  if (t.status === 'finished') sub = `Şampiyon: ${esc(nameOf(t.winner))}`;
+  else if (t.format === 'lig') sub = `Lig · ${gs.filter((g) => g.status === 'finished').length}/3 maç bitti`;
+  else {
+    const r = Math.max(1, ...gs.map((g) => g.t_round || 1));
+    sub = `Eleme · ${tRound(n, r)}`;
+  }
+  const myTurn = gs.some((g) => g.status === 'active' && g.turn === me());
+  const inIt = t.players.includes(me());
+  return `<button class="game-row t-row ${t.status === 'finished' ? 'done' : ''}" data-tour="${t.id}"><span class="game-ic tour">🏆</span>
+    <div class="grow"><div class="name">Tavla turnuvası · ${n} kişi</div><div class="small">${sub}</div></div>
+    <span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : t.status === 'finished' ? 'Bitti' : inIt ? 'Devam' : 'İzle'}</span></button>`;
+}
+
+function pickTournament() {
+  let len = 5;
+  try { len = +localStorage.getItem('tayfa-tavla-uzunluk') || 5; } catch (_) { /* */ }
+  if (![1, 3, 5, 7].includes(len)) len = 5;
+  const list = activeMembers().filter((m) => !isBot(m.user_id)).sort((a, b) => (b.user_id === me()) - (a.user_id === me()));
+  const sel = new Set([me()]);
+  const info = () => {
+    const n = sel.size;
+    if (n < 3) return ['', `En az 3 kişi seç · şu an ${n}`];
+    if (n === 5 || n === 7) return ['', `${n} kişiyle turnuva açılamaz, bir kişi ekle ya da çıkar`];
+    if (n > 8) return ['', 'En fazla 8 kişi'];
+    return ['ok', {
+      3: 'Lig · herkes herkesle (3 maç) · galibiyet 2 puan',
+      4: 'Eleme · yarı final ve final (3 maç)',
+      6: 'Eleme · ilk tur, en iyi kaybedenle yarı final, final (6 maç)',
+      8: 'Eleme · çeyrek final, yarı final, final (7 maç)',
+    }[n]];
+  };
+  openSheet(`${sheetHead('🏆 Tavla turnuvası')}
+    <div class="len-pick"><span>Maç uzunluğu</span><div class="seg len-seg">${[[1, 'Tek el'], [3, '3 sayı'], [5, '5 sayı'], [7, '7 sayı']].map(([v, t]) => `<button data-len="${v}" class="${v === len ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <p class="gm-sec" style="margin:4px 0 6px">KATILANLAR</p>
+    <div class="t-pick">${list.map((m) => `<button class="t-pp ${sel.has(m.user_id) ? 'on' : ''}" data-tp="${m.user_id}" ${m.user_id === me() ? 'disabled' : ''}>
+      ${avatar(m.display_name, m.user_id)}<span class="grow">${esc(m.display_name)}${m.user_id === me() ? ' <small>(sen)</small>' : ''}</span><i class="t-ck">${svg('check')}</i></button>`).join('')}</div>
+    <div class="t-info" id="t-info"></div>
+    <button class="btn primary block big" id="t-go">Turnuvayı başlat</button>`, () => {
+    const paint = () => {
+      const [ok, txt] = info();
+      const el = document.getElementById('t-info'); el.textContent = txt; el.classList.toggle('bad', !ok);
+      document.getElementById('t-go').disabled = !ok;
+      document.getElementById('t-go').textContent = ok ? `${sel.size} kişiyle başlat` : 'Turnuvayı başlat';
+    };
+    document.querySelectorAll('[data-len]').forEach((b) => b.onclick = () => {
+      len = +b.dataset.len;
+      try { localStorage.setItem('tayfa-tavla-uzunluk', String(len)); } catch (_) { /* */ }
+      document.querySelectorAll('[data-len]').forEach((x) => x.classList.toggle('on', x === b));
+    });
+    document.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => {
+      const u = b.dataset.tp; if (sel.has(u)) sel.delete(u); else sel.add(u);
+      b.classList.toggle('on', sel.has(u)); paint();
+    });
+    document.getElementById('t-go').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const id = await rpc('create_tournament', { p_players: [...sel], p_match_to: len });
+        toast('Turnuva başladı, herkese haber gitti 🏆', 3000);
+        if (S.view === 'main' && S.tab === 'game') mount();
+        openTournament(id);
+      } catch (er) { toast(errText(er)); paint(); }
+    };
+    paint();
+  });
+}
+
+// Turnuva sayfası: lig tablosu ya da eleme ağacı, maçlar (dokununca izle/oyna), sohbet
+const TV = { id: null, ch: null };
+export async function openTournament(id) {
+  let t, gs;
+  const load = async () => {
+    const [a, b] = await Promise.all([
+      sb.from('tournaments').select('*').eq('id', id).maybeSingle(),
+      sb.from('games').select('*').eq('tournament_id', id).order('t_round').order('t_slot'),
+    ]);
+    t = a.data; gs = b.data || [];
+  };
+  try { await load(); } catch (e) { toast(errText(e)); return; }
+  if (!t) { toast('Turnuva bulunamadı'); return; }
+  const n = t.players.length;
+  const first = (u) => esc(nameOf(u).split(' ')[0]);
+  const scoreOf = (g) => g.state?.score || [0, 0];
+  const match = (g, tag = {}) => {
+    const sc = scoreOf(g);
+    const mine = g.players.includes(me());
+    const myTurn = g.status === 'active' && g.turn === me();
+    const side = (i) => `<span class="tm-p ${g.status === 'finished' ? (g.winner === g.players[i] ? 'w' : 'l') : ''}">${avatar(nameOf(g.players[i]), g.players[i])}<b>${first(g.players[i])}</b>${tag[g.players[i]] ? `<em>${tag[g.players[i]]}</em>` : ''}</span>`;
+    const st = g.status === 'finished' ? 'Bitti' : myTurn ? 'Sıra sende' : mine ? 'Oynanıyor' : 'İzle';
+    return `<button class="tm ${myTurn ? 'my' : ''}" data-tg="${g.id}">${side(0)}<span class="tm-s"><b>${sc[0]}–${sc[1]}</b><small>${st}</small></span>${side(1)}</button>`;
+  };
+  const wait = (txt) => `<div class="tm wait"><span>${txt}</span></div>`;
+  const draw = () => {
+    let body = '';
+    if (t.format === 'lig') {
+      const rows = t.players.map((u) => {
+        let pl = 0, w = 0, av = 0;
+        gs.filter((g) => g.status === 'finished' && g.players.includes(u)).forEach((g) => {
+          const i = g.players.indexOf(u), sc = scoreOf(g);
+          pl++; if (g.winner === u) w++; av += (sc[i] || 0) - (sc[1 - i] || 0);
+        });
+        return { u, pl, w, av, pts: w * 2 };
+      }).sort((a, b) => b.pts - a.pts || b.av - a.av);
+      body = `<div class="t-table"><div class="tt-h"><span>Oyuncu</span><span>O</span><span>G</span><span>Av</span><span>P</span></div>
+        ${rows.map((r, i) => `<div class="tt-r ${t.winner === r.u ? 'champ' : ''}"><span class="tt-n"><i>${i + 1}</i>${avatar(nameOf(r.u), r.u)}<b>${first(r.u)}</b></span><span>${r.pl}</span><span>${r.w}</span><span>${r.av > 0 ? '+' : ''}${r.av}</span><span><b>${r.pts}</b></span></div>`).join('')}</div>
+        <p class="t-note">Galibiyet 2 puan · eşitlikte averaj, sonra ikili maç</p>
+        ${[1, 2, 3].map((r) => { const g = gs.find((x) => x.t_round === r); const bye = g ? t.players.find((u) => !g.players.includes(u)) : null;
+          return `<p class="gm-sec">${r}. TUR${bye ? ` <small>· ${first(bye)} bay</small>` : ''}</p>${g ? match(g) : wait('Bekleniyor')}`; }).join('')}`;
+    } else {
+      const bl = t.state?.best_loser;
+      body = (ROUND_N[n] || []).map((cnt, ri) => {
+        const r = ri + 1;
+        const list = Array.from({ length: cnt }, (_, s) => gs.find((g) => g.t_round === r && g.t_slot === s));
+        const note = n === 6 && r === 1 ? '<p class="t-note">3 kazanan ve en az farkla kaybeden yarı finale çıkar</p>' : '';
+        return `<p class="gm-sec">${tRound(n, r).toLocaleUpperCase('tr-TR')}</p>${note}${list.map((g) => (g ? match(g, bl && r === 2 ? { [bl]: 'en iyi kaybeden' } : {}) : wait(r === LAST_R[n] ? 'Finalistler bekleniyor' : 'Kazananlar bekleniyor'))).join('')}`;
+      }).join('');
+    }
+    const champ = t.status === 'finished' && t.winner ? `<div class="t-champ"><span class="tc-cup">🏆</span>${avatar(nameOf(t.winner), t.winner, 'lg')}<div><small>ŞAMPİYON</small><b>${esc(nameOf(t.winner))}</b></div></div>` : '';
+    const inIt = t.players.includes(me());
+    return `<div id="tour-${t.id}"></div>${sheetHead('🏆 Tavla turnuvası')}
+      <p class="small t-sub">${n} kişi · ${t.format === 'lig' ? 'Lig' : 'Eleme'} · ${lenText(t.match_to)} · ${t.status === 'finished' ? 'bitti' : 'devam ediyor'}</p>
+      ${champ}
+      ${inIt ? `<button class="gc-bar t-chat" id="t-chat">${svg('chat')}<span class="grow">Turnuva sohbeti</span><small>sadece katılanlar</small></button>` : '<p class="t-note">Maçlara dokunarak izleyebilirsin · sohbet katılanlara özel</p>'}
+      ${body}`;
+  };
+  const bind = () => {
+    document.querySelectorAll('[data-tg]').forEach((b) => b.onclick = () => route('#oyun/' + b.dataset.tg));
+    document.getElementById('t-chat')?.addEventListener('click', () => Sohbet.openTournamentChat(t).catch((e) => toast(errText(e))));
+  };
+  openSheet(draw(), bind);
+  const fk = 'tour|' + t.id;
+  if (t.status === 'finished' && t.winner === me() && !shownFx.has(fk)) {
+    shownFx.add(fk);
+    try { if (!localStorage.getItem('tayfa-turnuva-kupa-' + t.id)) { localStorage.setItem('tayfa-turnuva-kupa-' + t.id, '1'); setTimeout(confettiScreen, 250); } } catch (_) { /* */ }
+  }
+  // Açıkken canlı güncellensin
+  if (TV.ch) sb.removeChannel(TV.ch);
+  TV.id = id;
+  let timer = null;
+  const refresh = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const sh = document.querySelector('.sheet');
+      if (!document.getElementById('tour-' + id) || !sh) { if (TV.ch) sb.removeChannel(TV.ch); TV.ch = null; return; }
+      await load().catch(() => {});
+      const y = sh.scrollTop; sh.innerHTML = '<div class="grab"></div>' + draw(); sh.scrollTop = y;
+      sh.querySelectorAll('[data-close]').forEach((b) => b.onclick = closeSheet); bind();
+    }, 300);
+  };
+  TV.ch = sb.channel('turnuva-' + id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `tournament_id=eq.${id}` }, refresh)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tournaments', filter: `id=eq.${id}` }, refresh)
+    .subscribe();
 }

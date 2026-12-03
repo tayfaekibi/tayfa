@@ -657,7 +657,7 @@ function renderNow() {
   renderMain();
 }
 
-// Bildirim bağlantıları ve adres çubuğu: #yonetim, #anilar, #album/<id>, #sohbet, #oyun/<id>, #plan/<id>, #bildirimler
+// Bildirim bağlantıları ve adres çubuğu: #turnuva/<id>, #yonetim, #anilar, #album/<id>, #sohbet, #oyun/<id>, #plan/<id>, #bildirimler
 // Gidilebildiyse true döner.
 export function route(hash) {
   if (!S.session || S.ctx.status !== 'active') return false;
@@ -682,6 +682,13 @@ export function route(hash) {
     closeSheet(); render();
     if (location.hash) history.replaceState(null, '', location.pathname);
     Quiz.openQuiz();
+    return true;
+  }
+  else if (k === 'turnuva' && id) { // turnuva: Oyunlar sekmesinin üstünde açılır
+    S.view = 'main'; S.tab = 'game';
+    closeSheet(); render();
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    Oyunlar.openTournament(id);
     return true;
   }
   else if (k === 'ana' || k === '') { S.view = 'main'; S.tab = 'home'; }
