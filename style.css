@@ -1632,3 +1632,6 @@ html, body { height: 100%; overflow: hidden; }
 .tt-r.champ { background: rgba(244,197,66,.14); }
 .gm-sec small { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--sub); }
 .t-pp .grow { flex: 1; min-width: 0; }
+.t-closed { font-size: 13.5px; font-weight: 600; color: var(--danger); background: rgba(179,58,30,.08); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.btn.t-cancel { margin-top: 14px; color: var(--danger); border: 1.5px solid rgba(179,58,30,.35); background: transparent; }
+.t-table, .t-cancel, .t-closed, .t-champ, .tm, .t-chat, .t-info, .t-pick { flex-shrink: 0; }

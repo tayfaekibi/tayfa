@@ -203,11 +203,8 @@ async function step(db: any, g: any, uid: string, action: string, body: any): Pr
       user_ids: n.to, title: n.title, body: n.body, url: `./#oyun/${g.id}`, tag: `tavla-${g.id}`,
     });
   }
-  if (system) {
-    await db.from("messages").insert({
-      group_id: g.group_id, kind: "system", payload: { type: "game", text: system, game_id: g.id },
-    });
-  }
+  // Maç sonuçları artık genel sohbete yazılmaz
+  void system;
 
   return { ok: true, extra: null };
 }

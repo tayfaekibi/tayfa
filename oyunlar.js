@@ -133,7 +133,8 @@ function drawTab() {
   const BEST = SUBGAMES.filter((x) => x.ready).map((x) => [x.k, x.n]);
   const best = BEST.map(([k, n]) => {
     const wins = {};
-    G.games.filter((g) => g.kind === k && g.status === 'finished' && g.winner && !isBot(g.winner) && new Date(g.finished_at) >= monthStart)
+    G.games.filter((g) => g.kind === k && g.status === 'finished' && g.winner && !isBot(g.winner) && new Date(g.finished_at) >= monthStart
+      && !(g.tournament_id && G.tours.some((t) => t.id === g.tournament_id && t.status === 'cancelled')))
       .forEach((g) => { wins[g.winner] = (wins[g.winner] || 0) + 1; });
     return { k, n, top: Object.entries(wins).sort((a, b) => b[1] - a[1]).slice(0, 3) };
   });
@@ -978,7 +979,8 @@ function tourRow(t) {
   const n = t.players.length;
   const gs = tGames(t);
   let sub;
-  if (t.status === 'finished') sub = `Şampiyon: ${esc(nameOf(t.winner))}`;
+  if (t.status === 'cancelled') sub = 'Kapatıldı';
+  else if (t.status === 'finished') sub = `Şampiyon: ${esc(nameOf(t.winner))}`;
   else if (t.format === 'lig') sub = `Lig · ${gs.filter((g) => g.status === 'finished').length}/3 maç bitti`;
   else {
     const r = Math.max(1, ...gs.map((g) => g.t_round || 1));
@@ -986,9 +988,9 @@ function tourRow(t) {
   }
   const myTurn = gs.some((g) => g.status === 'active' && g.turn === me());
   const inIt = t.players.includes(me());
-  return `<button class="game-row t-row ${t.status === 'finished' ? 'done' : ''}" data-tour="${t.id}"><span class="game-ic tour">🏆</span>
+  return `<button class="game-row t-row ${t.status !== 'active' ? 'done' : ''}" data-tour="${t.id}"><span class="game-ic tour">🏆</span>
     <div class="grow"><div class="name">Tavla turnuvası · ${n} kişi</div><div class="small">${sub}</div></div>
-    <span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : t.status === 'finished' ? 'Bitti' : inIt ? 'Devam' : 'İzle'}</span></button>`;
+    <span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : t.status === 'cancelled' ? 'Kapatıldı' : t.status === 'finished' ? 'Bitti' : inIt ? 'Devam' : 'İzle'}</span></button>`;
 }
 
 function pickTournament() {
@@ -1065,7 +1067,7 @@ export async function openTournament(id) {
     const mine = g.players.includes(me());
     const myTurn = g.status === 'active' && g.turn === me();
     const side = (i) => `<span class="tm-p ${g.status === 'finished' ? (g.winner === g.players[i] ? 'w' : 'l') : ''}">${avatar(nameOf(g.players[i]), g.players[i])}<b>${first(g.players[i])}</b>${tag[g.players[i]] ? `<em>${tag[g.players[i]]}</em>` : ''}</span>`;
-    const st = g.status === 'finished' ? 'Bitti' : myTurn ? 'Sıra sende' : mine ? 'Oynanıyor' : 'İzle';
+    const st = g.status === 'abandoned' ? 'Yarıda kaldı' : g.status === 'finished' ? 'Bitti' : myTurn ? 'Sıra sende' : mine ? 'Oynanıyor' : 'İzle';
     return `<button class="tm ${myTurn ? 'my' : ''}" data-tg="${g.id}">${side(0)}<span class="tm-s"><b>${sc[0]}–${sc[1]}</b><small>${st}</small></span>${side(1)}</button>`;
   };
   const wait = (txt) => `<div class="tm wait"><span>${txt}</span></div>`;
@@ -1083,8 +1085,9 @@ export async function openTournament(id) {
       body = `<div class="t-table"><div class="tt-h"><span>Oyuncu</span><span>O</span><span>G</span><span>Av</span><span>P</span></div>
         ${rows.map((r, i) => `<div class="tt-r ${t.winner === r.u ? 'champ' : ''}"><span class="tt-n"><i>${i + 1}</i>${avatar(nameOf(r.u), r.u)}<b>${first(r.u)}</b></span><span>${r.pl}</span><span>${r.w}</span><span>${r.av > 0 ? '+' : ''}${r.av}</span><span><b>${r.pts}</b></span></div>`).join('')}</div>
         <p class="t-note">Galibiyet 2 puan · eşitlikte averaj, sonra ikili maç</p>
-        ${[1, 2, 3].map((r) => { const g = gs.find((x) => x.t_round === r); const bye = g ? t.players.find((u) => !g.players.includes(u)) : null;
-          return `<p class="gm-sec">${r}. TUR${bye ? ` <small>· ${first(bye)} bay</small>` : ''}</p>${g ? match(g) : wait('Bekleniyor')}`; }).join('')}`;
+        ${[1, 2, 3].map((r) => { const g = gs.find((x) => x.t_round === r); const bye = g ? t.players.find((u) => !g.players.includes(u)) : t.players[3 - r];
+          return `<p class="gm-sec">${r}. TUR${bye ? ` <small>· ${first(bye)} bay</small>` : ''}</p>${g ? match(g) : wait(t.status === 'active' ? 'Önceki maç bitince açılır' : 'Oynanmadı')}`; }).join('')}
+        ${t.status === 'active' ? '<p class="t-note">Maçlar sırayla oynanır</p>' : ''}`;
     } else {
       const bl = t.state?.best_loser;
       body = (ROUND_N[n] || []).map((cnt, ri) => {
@@ -1097,14 +1100,27 @@ export async function openTournament(id) {
     const champ = t.status === 'finished' && t.winner ? `<div class="t-champ"><span class="tc-cup">🏆</span>${avatar(nameOf(t.winner), t.winner, 'lg')}<div><small>ŞAMPİYON</small><b>${esc(nameOf(t.winner))}</b></div></div>` : '';
     const inIt = t.players.includes(me());
     return `<div id="tour-${t.id}"></div>${sheetHead('🏆 Tavla turnuvası')}
-      <p class="small t-sub">${n} kişi · ${t.format === 'lig' ? 'Lig' : 'Eleme'} · ${lenText(t.match_to)} · ${t.status === 'finished' ? 'bitti' : 'devam ediyor'}</p>
+      <p class="small t-sub">${n} kişi · ${t.format === 'lig' ? 'Lig' : 'Eleme'} · ${lenText(t.match_to)} · ${t.status === 'cancelled' ? 'kapatıldı' : t.status === 'finished' ? 'bitti' : 'devam ediyor'}</p>
+      ${t.status === 'cancelled' ? `<div class="t-closed">Bu turnuva ${esc(nameOf(t.created_by))} tarafından kapatıldı · şampiyon yok</div>` : ''}
       ${champ}
       ${inIt ? `<button class="gc-bar t-chat" id="t-chat">${svg('chat')}<span class="grow">Turnuva sohbeti</span><small>sadece katılanlar</small></button>` : '<p class="t-note">Maçlara dokunarak izleyebilirsin · sohbet katılanlara özel</p>'}
-      ${body}`;
+      ${body}
+      ${t.status === 'active' && t.created_by === me() ? '<button class="btn block t-cancel" id="t-cancel">Turnuvayı kapat</button>' : ''}`;
   };
   const bind = () => {
     document.querySelectorAll('[data-tg]').forEach((b) => b.onclick = () => route('#oyun/' + b.dataset.tg));
     document.getElementById('t-chat')?.addEventListener('click', () => Sohbet.openTournamentChat(t).catch((e) => toast(errText(e))));
+    document.getElementById('t-cancel')?.addEventListener('click', async (e) => {
+      if (!confirm('Turnuvayı kapatmak istediğine emin misin? Devam eden maçlar kazanansız biter, şampiyon çıkmaz.')) return;
+      const btn = e.currentTarget; btn.disabled = true;
+      try {
+        await rpc('cancel_tournament', { p_tid: t.id });
+        toast('Turnuva kapatıldı');
+        await load(); const sh = document.querySelector('.sheet');
+        if (sh) { sh.innerHTML = '<div class="grab"></div>' + draw(); sh.querySelectorAll('[data-close]').forEach((b) => b.onclick = closeSheet); bind(); }
+        if (S.view === 'main' && S.tab === 'game') mount();
+      } catch (er) { toast(errText(er)); btn.disabled = false; }
+    });
   };
   openSheet(draw(), bind);
   const fk = 'tour|' + t.id;
