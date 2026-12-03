@@ -947,10 +947,26 @@ function greeting() {
   return h < 5 ? 'İyi geceler' : h < 11 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
 }
 
+// Gelenler (renkli, yeşil ✓) ve gelmeyenler (soluk, kırmızı ✕) yan yana; her grupta en fazla 4 yuvarlak
+function rsvpFaces(yes, no, max = 4) {
+  const face = (r, ok) => `<span class="rs-av ${ok ? '' : 'rs-no'}">${avatar(nameOf(r.user_id), r.user_id)}<i class="rs-b ${ok ? 'ok' : 'x'}">${ok ? '✓' : '✕'}</i></span>`;
+  const grp = (list, ok) => list.length ? `<span class="rs-grp">${list.slice(0, max).map((r) => face(r, ok)).join('')}</span>${list.length > max ? `<span class="rs-more">+${list.length - max}</span>` : ''}` : '';
+  const a = grp(yes, true), b = grp(no, false);
+  return a || b ? `<span class="rs-faces">${a}${a && b ? '<span class="rs-sep"></span>' : ''}${b}</span>` : '';
+}
+function rsvpText(yes, no, waiting) {
+  const p = [];
+  if (yes) p.push(`<span class="rs-t-ok">${yes} geliyor</span>`);
+  if (no) p.push(`<span class="rs-t-x">${no} gelemiyor</span>`);
+  if (waiting) p.push(`<span class="rs-t-w">${waiting} bekleniyor</span>`);
+  return p.join(' · ') || 'Henüz cevap yok';
+}
+
 function heroCard(e) {
   const d = new Date(e.starts_at);
   const rs = S.rsvps.filter((r) => r.event_id === e.id);
   const yes = rs.filter((r) => r.answer === 'yes');
+  const no = rs.filter((r) => r.answer === 'no');
   const mine = rs.find((r) => r.user_id === me())?.answer;
   const waiting = Math.max(0, activeMembers().length - rs.length);
   const days = Math.round((new Date(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d)) - new Date(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()))) / 864e5);
@@ -962,12 +978,11 @@ function heroCard(e) {
       <div class="ev-meta"><span>${svgInline('clock')}${esc(fmt.time(d))}</span>${e.place ? `<span>${svgInline('pin')}${esc(e.place)}</span>` : ''}</div></div></div>
     ${e.note ? `<p class="ev-note">${esc(e.note)}</p>` : ''}
     <div class="ev-line">
-      <button class="people" data-who="${e.id}" style="border:none;background:none;padding:0;text-align:left">
-        ${yes.length ? `<span class="avatars">${yes.slice(0, 4).map((r) => avatar(nameOf(r.user_id), r.user_id)).join('')}</span>` : ''}
-        <span>${yes.length ? `${yes.length} geliyor` : waiting ? `${waiting} bekleniyor` : 'Cevap yok'}</span></button>
+      <button class="people" data-who="${e.id}" style="border:none;background:none;padding:0;text-align:left">${rsvpFaces(yes, no)}</button>
       <span class="ev-wx" data-wx="${e.id}" data-short="1">${wxChip(WX.get(e.id), true)}</span>
       <span class="ev-left">${svgInline('clock')}${left}</span>
     </div>
+    <button class="rs-txt" data-who="${e.id}">${rsvpText(yes.length, no.length, waiting)}</button>
     <div class="row2">
       <button class="btn ${mine === 'yes' ? 'ok-on' : 'primary'}" data-rsvp="${e.id}" data-a="yes">${mine === 'yes' ? '✓ Geliyorum' : 'Geliyorum'}</button>
       <button class="btn ${mine === 'no' ? 'no-on' : ''}" data-rsvp="${e.id}" data-a="no">${mine === 'no' ? '✓ Gelemem' : 'Gelemem'}</button>
@@ -1117,18 +1132,13 @@ function eventCard(e) {
   const no = rs.filter((r) => r.answer === 'no');
   const mine = rs.find((r) => r.user_id === me())?.answer;
   const waiting = Math.max(0, activeMembers().length - rs.length);
-  const parts = [];
-  if (yes.length) parts.push(`${yes.length} kişi geliyor`);
-  if (no.length) parts.push(`${no.length} gelemiyor`);
-  if (waiting) parts.push(`${waiting} cevap bekleniyor`);
   return `<section class="card" id="ev-${e.id}">
     <div class="ev-head">${dateBox(e)}<div style="flex:1;min-width:0"><h2>${esc(e.title)}</h2>
       <div class="ev-meta"><span>${svgInline('clock')}${esc(fmt.time(d))}</span>${e.place ? `<span>${svgInline('pin')}${esc(e.place)}</span>` : ''}</div></div>
       <span data-wx="${e.id}">${wxChip(WX.get(e.id))}</span></div>
     ${e.note ? `<p class="ev-note">${esc(e.note)}</p>` : ''}
-    <button class="people" data-who="${e.id}" style="border:none;background:none;padding:0;text-align:left">
-      <span class="avatars">${yes.slice(0, 6).map((r) => avatar(nameOf(r.user_id), r.user_id)).join('')}</span>
-      <span>${parts.join(' · ') || 'Henüz cevap yok'}</span></button>
+    <button class="people rs-col" data-who="${e.id}" style="border:none;background:none;padding:0;text-align:left">
+      ${rsvpFaces(yes, no)}<span class="rs-txt">${rsvpText(yes.length, no.length, waiting)}</span></button>
     <div class="row2">
       <button class="btn ${mine === 'yes' ? 'ok-on' : mine ? '' : 'primary'}" data-rsvp="${e.id}" data-a="yes">${mine === 'yes' ? '✓ Geliyorum' : 'Geliyorum'}</button>
       <button class="btn ${mine === 'no' ? 'no-on' : ''}" data-rsvp="${e.id}" data-a="no">Gelemem</button>

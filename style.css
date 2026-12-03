@@ -1635,3 +1635,21 @@ html, body { height: 100%; overflow: hidden; }
 .t-closed { font-size: 13.5px; font-weight: 600; color: var(--danger); background: rgba(179,58,30,.08); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .btn.t-cancel { margin-top: 14px; color: var(--danger); border: 1.5px solid rgba(179,58,30,.35); background: transparent; }
 .t-table, .t-cancel, .t-closed, .t-champ, .tm, .t-chat, .t-info, .t-pick { flex-shrink: 0; }
+/* Etkinlik: gelenler ve gelmeyenler */
+.rs-faces { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rs-grp { display: flex; }
+.rs-av { position: relative; display: inline-flex; margin-left: 3px; }
+.rs-grp .rs-av:first-child { margin-left: 0; }
+.rs-av .av { width: 28px; height: 28px; font-size: 11.5px; border: 2px solid var(--card, #fff); }
+.rs-av.rs-no .av { opacity: .45; filter: grayscale(.7); }
+.rs-b { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 8.5px; font-style: normal; font-weight: 800; color: #fff; border: 1.5px solid var(--card, #fff); line-height: 1; }
+.rs-b.ok { background: #2E7D4F; } .rs-b.x { background: #C0392B; }
+.rs-more { font-size: 12px; font-weight: 700; color: var(--sub); margin-left: -2px; }
+.rs-sep { width: 1px; height: 22px; background: rgba(0,0,0,.12); }
+.rs-txt { display: block; border: none; background: none; padding: 0; margin: 6px 0 2px; font-size: 13px; color: var(--sub); text-align: left; }
+.rs-t-ok { color: #2E7D4F; font-weight: 600; } .rs-t-x { color: #C0392B; font-weight: 600; }
+.people.rs-col { flex-direction: column; align-items: flex-start; gap: 0; }
+.people.rs-col .rs-faces { margin-bottom: 2px; }
+.ev-line .rs-av .av { width: 26px; height: 26px; font-size: 11px; }
+.next .rs-txt { margin: 2px 0 10px; }
