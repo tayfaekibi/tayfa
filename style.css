@@ -1415,3 +1415,7 @@ html { overscroll-behavior: none; }
 .sp-quick .sp-t1 { animation-duration: .25s; animation-delay: 0s; }
 .sp-ship { animation-duration: 1.5s; }
 .sp-t1 { text-shadow: none; }
+/* açılış yazısı: %30 ince, y'nin kuyruğu da dolsun */
+.sp-title { font-weight: 600; line-height: 1.3; }
+.sp-t0, .sp-t1 { display: block; padding: 0 4px 14px; }
+.sp-t1 { right: 0; }
