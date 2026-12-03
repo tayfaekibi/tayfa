@@ -940,7 +940,7 @@ function drawGC(scroll) {
       : `<div class="msg-text">${linkify(esc(p.t || ''))}</div>`;
     return `<div class="msg ${mine ? 'mine' : ''}" data-gmsg="${m.id}">${mine ? '' : avatar(nameOf(m.sender), m.sender)}
       <div class="msg-col"><div class="bubble">${body}</div>${gcRx(m.id)}</div></div>`;
-  }).join('') : '<p class="small" style="text-align:center;padding:20px 0">Rakibine bir şey yaz ya da hazır mesajlardan birini gönder.</p>';
+  }).join('') : `<p class="small" style="text-align:center;padding:20px 0">${GC.players.length > 2 ? 'Masaya' : 'Rakibine'} bir şey yaz ya da hazır mesajlardan birini gönder.</p>`;
   l.querySelectorAll('[data-voice]').forEach((el) => bindVoice(el));
   l.querySelectorAll('[data-gmsg]').forEach((el) => {
     let t = null, y0 = 0;
