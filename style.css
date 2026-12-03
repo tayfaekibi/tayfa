@@ -1714,3 +1714,11 @@ svg.ui-ic.t-ic { color: #D99A1E; margin-right: 3px; }
 .pill svg.ui-ic { color: #D99A1E; }
 .rd-ic svg.ui-ic, .rd-pill svg.ui-ic { width: 18px; height: 18px; }
 .nudge-btn svg.ui-ic, .btn svg.ui-ic { margin-right: 2px; }
+/* Sohbet başlığı: arama ve sessiz düğmeleri başlığın altında, küçük */
+.chat-sub { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-height: 32px; }
+.chat-sub .grow { flex: 1; }
+.chat-tool { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; }
+.chat-tool svg { width: 16px; height: 16px; }
+.chat-tool.on { color: var(--accent); border-color: var(--accent); }
+:root[data-theme="dark"] .chat-tool { background: var(--card); border-color: var(--line); color: var(--ink); }
+body.kb-open .chat-sub { display: none; }

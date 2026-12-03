@@ -42,8 +42,12 @@ export async function loadUnread() {
 // ------------------------------------------------------------------ ekran
 export function tabView() {
   return `<div class="chat-wrap">
-    <div class="chat-head">${header('Sohbet', `<span class="e2e-line">${svg('lock')}Uçtan uca şifreli</span>${myMember()?.chat_muted ? `<span class="mute-pill">${svg('muted')}Sessizde</span>` : ''}`,
-      { extra: `<button class="icon-btn" id="chat-search" aria-label="Sohbette ara">${svg('search')}</button><button class="icon-btn ${myMember()?.chat_muted ? 'on' : ''}" id="chat-mute" aria-label="${myMember()?.chat_muted ? 'Sohbet sessizde, ayarı aç' : 'Sohbeti sessize al'}">${svg(myMember()?.chat_muted ? 'muted' : 'sound')}</button>` })}</div>
+    <div class="chat-head">${header('Sohbet', '')}
+      <div class="chat-sub"><span class="e2e-line">${svg('lock')}Uçtan uca şifreli</span>${myMember()?.chat_muted ? `<span class="mute-pill">${svg('muted')}Sessizde</span>` : ''}
+        <span class="grow"></span>
+        <button class="chat-tool" id="chat-search" aria-label="Sohbette ara">${svg('search')}<span>Ara</span></button>
+        <button class="chat-tool ${myMember()?.chat_muted ? 'on' : ''}" id="chat-mute" aria-label="${myMember()?.chat_muted ? 'Sohbet sessizde, ayarı aç' : 'Sohbeti sessize al'}">${svg(myMember()?.chat_muted ? 'muted' : 'sound')}</button>
+      </div></div>
     <button class="pin-bar" id="pin-bar" aria-label="Sabitlenmiş mesaja git"></button>
     <div class="chat-list" id="chat-list"><p class="sub" style="text-align:center;padding:40px 0">Mesajlar yükleniyor…</p></div>
     <div class="chat-typing" id="chat-typing"></div>
