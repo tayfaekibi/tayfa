@@ -60,6 +60,9 @@ const ICON = {
   share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  car: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v2H3zM5 11h14"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   send: '<path d="M4 12l16-8-6 16-3-7z"/>',
@@ -1104,7 +1107,7 @@ function homeView() {
   return h;
 }
 // Etkinlik günü: Yoldayım / 10 dk gecikirim / Vardım
-const EV_ST = { yolda: ['🚗', 'Yoldayım', 'yolda'], gec: ['⏱', '10 dk gecikirim', '10 dk geç'], vardi: ['📍', 'Vardım', 'vardı'] };
+const EV_ST = { yolda: [svg('car', 'class="ui-ic"'), 'Yoldayım', 'yolda'], gec: [svg('clock', 'class="ui-ic"'), '10 dk gecikirim', '10 dk geç'], vardi: [svg('pin', 'class="ui-ic"'), 'Vardım', 'vardı'] };
 function evDay(e, mine) {
   const t = new Date(e.starts_at).getTime(), now = Date.now();
   if (now < t - 8 * 36e5 || now > t + 4 * 36e5) return '';

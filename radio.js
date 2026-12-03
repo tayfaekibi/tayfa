@@ -97,7 +97,7 @@ export function stop() {
 
 // ------------------------------------------------------------------ istasyon seçimi
 export async function openPicker() {
-  openSheet(`${sheetHead('📻 Radyo')}
+  openSheet(`${sheetHead('Radyo')}
     <input class="input" id="rd-q" type="search" placeholder="İstasyon ara: Power, Kral, TRT…" autocomplete="off">
     <div class="rd-list" id="rd-list"><p class="sub" style="text-align:center;padding:20px">İstasyonlar yükleniyor…</p></div>`, async () => {
     let list = [];
@@ -108,7 +108,7 @@ export async function openPicker() {
       const items = (n ? list.filter((s) => norm(s.name).includes(n) || norm(s.tags).includes(n)) : list).slice(0, 80);
       box.innerHTML = items.length ? items.map((s) => {
         const on = R.station?.id === s.id && (R.playing || R.loading);
-        return `<button class="rd-item ${on ? 'on' : ''}" data-rd="${esc(s.id)}"><span class="rd-ic">${on ? (R.loading ? '…' : '♪') : '📻'}</span>
+        return `<button class="rd-item ${on ? 'on' : ''}" data-rd="${esc(s.id)}"><span class="rd-ic">${on ? (R.loading ? '…' : '♪') : svg('radio', 'class="ui-ic"')}</span>
           <span class="grow"><b>${esc(s.name)}</b>${s.tags ? `<small>${esc(s.tags)}</small>` : ''}</span>${on ? '<span class="rd-now">Çalıyor</span>' : ''}</button>`;
       }).join('') : '<p class="sub" style="text-align:center;padding:20px">Bulunamadı</p>';
       box.querySelectorAll('[data-rd]').forEach((b) => b.onclick = () => {
@@ -126,7 +126,7 @@ export async function openPicker() {
 // Oyun ekranı: canlı sesin yanındaki küçük radyo düğmesi
 export function pillHtml() {
   const s = R.station, on = R.playing || R.loading;
-  return `<button class="rd-pill ${on ? 'on' : ''}" data-rd-pill aria-label="Radyo">${on ? `<i class="rd-eq"><b></b><b></b><b></b></i>` : '📻'}<span>${on && s ? esc(s.name) : 'Radyo'}</span></button>`;
+  return `<button class="rd-pill ${on ? 'on' : ''}" data-rd-pill aria-label="Radyo">${on ? `<i class="rd-eq"><b></b><b></b><b></b></i>` : svg('radio', 'class="ui-ic"')}<span>${on && s ? esc(s.name) : 'Radyo'}</span></button>`;
 }
 // Ana sayfa: çalarken mini çalar (durdur, kapat, kanal değiştir)
 export function miniHtml() {

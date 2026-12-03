@@ -23,7 +23,7 @@ const styleFor = (k) => (k === 'uydu' ? SAT_STYLE : ROAD_STYLE);
 function addKindToggle(wrap, m) {
   const b = document.createElement('button');
   b.className = 'map-kind';
-  const label = () => { b.innerHTML = mapKind() === 'uydu' ? '🗺️ Yol' : '🛰️ Uydu'; };
+  const label = () => { b.innerHTML = mapKind() === 'uydu' ? `${svg('map', 'class="ui-ic"')} Yol` : `${svg('img', 'class="ui-ic"')} Uydu`; };
   label();
   b.onclick = (e) => { e.stopPropagation(); const k = mapKind() === 'uydu' ? 'yol' : 'uydu'; setMapKind(k); m.setStyle(styleFor(k)); label(); };
   wrap.appendChild(b);
@@ -848,7 +848,7 @@ export async function pickLocation(album, onPick) {
     <div id="pick-known"></div>
     <p class="sub" id="pick-hint">Haritada yerine dokun ya da daha önce kullanılan bir yeri seç.</p>
     <div class="map-wrap" style="height:46vh"><div id="pick-map" class="map"></div></div>
-    <button class="btn block hidden" id="pick-here">📍 Bulunduğum yeri seç</button>
+    <button class="btn block hidden" id="pick-here">${svg('pin', 'class="ui-ic"')} Bulunduğum yeri seç</button>
     <button class="btn primary block" id="pick-ok" disabled>Bu konumu kullan</button>`, async () => {
     let ml; try { ml = await loadMapLibre(); } catch (e) { toast(errText(e)); return; }
     const center = album.lat != null ? [album.lng, album.lat] : TR_CENTER;

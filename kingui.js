@@ -116,7 +116,7 @@ export function draw(game, box, call) {
   const banner = isB ? batakBanner(game, st) : st.contract ? `<div class="k-ct ${st.contract.type === 'koz' ? `koz ${['H', 'D'].includes(st.contract.trump) ? 'red' : ''}` : 'ceza'}"><span class="ic">${st.contract.type === 'koz' ? K.SUIT_SYM[st.contract.trump] : CT_IC[st.contract.type] || '👑'}</span>
       <span class="grow"><b>${ctName(st.contract)}</b><span>${st.contract.type === 'koz' ? 'Her el +50' : K.CONTRACTS[st.contract.type].short} · ${esc(nameOf(game.players[st.chooser]).split(' ')[0])} seçti</span></span>
       <span class="k-tr"><b>${st.tricksDone}</b>/13</span>${progBar(st.tricksDone / 13)}</div>`
-    : game.status === 'active' ? `<div class="k-ct wait"><span class="ic">👑</span><span class="grow"><b>King · ${st.hand}. el</b><span>${esc(nameOf(game.players[st.chooser]).split(' ')[0])} oyunu seçiyor</span></span><span class="k-tr"><b>${st.hand}</b>/20</span>${progBar((st.hand - 1) / 20)}</div>` : '';
+    : game.status === 'active' ? `<div class="k-ct wait"><span class="ic">${svg('crown', 'class="ui-ic"')}</span><span class="grow"><b>King · ${st.hand}. el</b><span>${esc(nameOf(game.players[st.chooser]).split(' ')[0])} oyunu seçiyor</span></span><span class="k-tr"><b>${st.hand}</b>/20</span>${progBar((st.hand - 1) / 20)}</div>` : '';
 
   box.innerHTML = `
     ${playing && game.status === 'active' ? '<div id="k-voice"></div>' : ''}

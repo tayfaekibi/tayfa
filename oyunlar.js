@@ -174,14 +174,14 @@ function drawTab() {
     const pi = g.players.indexOf(me());
     const sc = pi >= 0 ? `${st.score[pi]} – ${st.score[1 - pi]}` : `${st.score[0]} – ${st.score[1]}`;
     const myTurn = g.turn === me();
-    const label = (g.tournament_id ? '🏆 ' : '') + (g.players.includes(me()) ? `Tavla · ${esc(nameOf(opp))} ile` : `Tavla · ${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`);
+    const label = (g.tournament_id ? svg('trophy', 'class="ui-ic t-ic"') : '') + (g.players.includes(me()) ? `Tavla · ${esc(nameOf(opp))} ile` : `Tavla · ${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`);
     return `<button class="game-row" data-game="${g.id}"><span class="game-ic tavla">${svg('tavla')}</span>
       <div class="grow"><div class="name">${label}</div><div class="small">Skor ${sc} · ${g.match_to === 1 ? 'tek el' : `${g.match_to} sayılık maç`}</div></div>
       ${g.players.includes(me()) ? `<span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : 'Bekle'}</span>` : `<span class="pill">İzle</span>`}</button>`;
   };
   const top = document.getElementById('games-top');
   if (top) {
-    top.innerHTML = `<section class="champ2"><div class="c2-h"><b>👑 <span>${MONTH}</span> ŞAMPİYONLARI</b><em>galibiyet</em></div>
+    top.innerHTML = `<section class="champ2"><div class="c2-h"><b>${svg('crown', 'class="ui-ic"')} <span>${MONTH}</span> ŞAMPİYONLARI</b><em>galibiyet</em></div>
       <div class="c2-cols"><span>OYUN</span><span>1.</span><span>2.</span><span>3.</span></div>
       ${best.map(champRow).join('')}</section>
       <div class="gm-grid c${gameCols}">${CARDS.map(gameCard).join('')}</div>`;
@@ -210,7 +210,7 @@ function doneRow(g) {
   const sc = g.kind === 'tavla' && pi >= 0 ? ` · ${st.score[pi]}–${st.score[1 - pi]}` : '';
   return `<button class="game-row done" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(GICON[g.kind] || 'game')}</span>
     <div class="grow"><div class="name">${GNAME[g.kind]} · ${others}</div><div class="small">${won ? 'Kazandın' : `${esc(nameOf(g.winner || '').split(' ')[0] || 'Berabere')} kazandı`}${sc}</div></div>
-    <span class="pill ${won ? 'win' : ''}">${won ? '🏆' : 'Bitti'}</span></button>`;
+    <span class="pill ${won ? 'win' : ''}">${won ? svg('trophy', 'class="ui-ic"') : 'Bitti'}</span></button>`;
 }
 
 // Oyun kartları: aynı masada oynanan oyunlar bir kartta, basınca seçenek
@@ -274,9 +274,9 @@ function pickOpponent() {
   if (![1, 3, 5, 7].includes(len)) len = 5;
   openSheet(`${sheetHead('Kimle oynayacaksın?')}
     <div class="len-pick"><span>Maç uzunluğu</span><div class="seg len-seg" id="len-seg">${[[1, 'Tek el'], [3, '3 sayı'], [5, '5 sayı'], [7, '7 sayı']].map(([v, t]) => `<button data-len="${v}" class="${v === len ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-    <button class="call-open tour-open" id="tour-open"><span>🏆</span><span class="grow"><b>Turnuva aç</b><small>3 kişi lig · 4, 6, 8 kişi eleme</small></span>${svg('chev')}</button>
+    <button class="call-open tour-open" id="tour-open"><span>${svg('trophy', 'class="ui-ic"')}</span><span class="grow"><b>Turnuva aç</b><small>3 kişi lig · 4, 6, 8 kişi eleme</small></span>${svg('chev')}</button>
     ${list.map((m) => `<button class="game-row" data-opp="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>${svg('chev')}</button>`).join('')}
-    <button class="game-row" data-opp="${BOT_IDS[0]}">${avatar('Kaptan', BOT_IDS[0], 'lg')}<div class="grow"><div class="name">🤖 Kaptan</div><div class="small">Bot · zor oynar</div></div>${svg('chev')}</button>
+    <button class="game-row" data-opp="${BOT_IDS[0]}">${avatar('Kaptan', BOT_IDS[0], 'lg')}<div class="grow"><div class="name">Kaptan</div><div class="small">Bot · zor oynar</div></div>${svg('chev')}</button>
 `, () => {
     document.querySelectorAll('[data-len]').forEach((b) => b.onclick = () => {
       len = +b.dataset.len;
@@ -303,7 +303,7 @@ function pickKing() {
     <p class="sub">En fazla 3 kişi seç. Boş kalan koltuklara bot oturur (Kaptan, Lodos, Poyraz).</p>
     ${list.map((m) => `<button class="game-row ${picked.has(m.user_id) ? 'picked-row' : ''}" data-kp="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>
       <span class="check ${picked.has(m.user_id) ? 'on' : ''}">${picked.has(m.user_id) ? svg('check') : ''}</span></button>`).join('')}
-    <button class="btn primary block" id="kp-go">${bots ? `Masayı aç · ${picked.size ? `${picked.size} kişi + ` : ''}${bots} bot 🤖` : 'Masayı aç'}</button>`;
+    <button class="btn primary block" id="kp-go">${bots ? `Masayı aç · ${picked.size ? `${picked.size} kişi + ` : ''}${bots} bot` : 'Masayı aç'}</button>`;
   };
   const bind = () => {
     document.querySelectorAll('[data-kp]').forEach((b) => b.onclick = () => {
@@ -337,8 +337,8 @@ function pickBatak() {
     ${list.map((m) => `<button class="game-row ${o.picked.has(m.user_id) ? 'picked-row' : ''}" data-bp="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>
       <span class="check ${o.picked.has(m.user_id) ? 'on' : ''}">${o.picked.has(m.user_id) ? svg('check') : ''}</span></button>`).join('')}
     ${o.esli ? `<p class="section-title">Eşin (karşında oturur)</p><div class="mate-row">${mates.map((u) => `<button class="mate-b ${o.partner === u ? 'on' : ''}" data-mate="${u}">${avatar(nameOf(u), u)}${esc(nameOf(u).split(' ')[0])}</button>`).join('')}
-      <button class="mate-b ${o.partner ? '' : 'on'}" data-mate="">🤖 Bot</button></div>` : ''}
-    <button class="btn primary block" id="bp-go">${bots ? `Masayı aç · ${o.picked.size ? `${o.picked.size} kişi + ` : ''}${bots} bot 🤖` : 'Masayı aç'}</button>`;
+      <button class="mate-b ${o.partner ? '' : 'on'}" data-mate="">Bot</button></div>` : ''}
+    <button class="btn primary block" id="bp-go">${bots ? `Masayı aç · ${o.picked.size ? `${o.picked.size} kişi + ` : ''}${bots} bot` : 'Masayı aç'}</button>`;
   };
   const bind = () => {
     document.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => {
@@ -378,7 +378,7 @@ function pickOkey(variant) {
     <p class="section-title">Kimler oynasın? <small style="font-weight:500">(en fazla 3, boşa bot oturur)</small></p>
     ${list.map((m) => `<button class="game-row ${o.picked.has(m.user_id) ? 'picked-row' : ''}" data-op-u="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>
       <span class="check ${o.picked.has(m.user_id) ? 'on' : ''}">${o.picked.has(m.user_id) ? svg('check') : ''}</span></button>`).join('')}
-    <button class="btn primary block" id="op-go">${bots ? `Masayı aç · ${o.picked.size ? `${o.picked.size} kişi + ` : ''}${bots} bot 🤖` : 'Masayı aç'}</button>`;
+    <button class="btn primary block" id="op-go">${bots ? `Masayı aç · ${o.picked.size ? `${o.picked.size} kişi + ` : ''}${bots} bot` : 'Masayı aç'}</button>`;
   };
   const bind = () => {
     document.querySelectorAll('[data-op]').forEach((b) => b.onclick = () => { o.opt = +b.dataset.op; redraw(); });
@@ -614,9 +614,9 @@ function drawChatBar() {
   const g = G.game;
   const wait = g.status === 'active' && g.turn && g.turn !== me() && !isBot(g.turn) && g.players.includes(me()) ? Date.now() - new Date(g.updated_at).getTime() : 0;
   const canNudge = wait > 2 * 60 * 1000;
-  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.tournament_id ? '🏆 Turnuva sohbeti' : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
+  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.tournament_id ? 'Turnuva sohbeti' : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
     <button class="gc-mute ${Sohbet.isTableMuted() ? 'off' : ''}" id="g-mute" aria-label="${Sohbet.isTableMuted() ? 'Masa mesajlarının sesini aç' : 'Masa mesajlarını sessize al'}">${svg(Sohbet.isTableMuted() ? 'bellOff' : 'bell')}</button>
-    ${canNudge ? `<button class="nudge-btn" id="g-nudge" aria-label="${esc(nameOf(g.turn).split(' ')[0])} adlı oyuncuyu dürt">👉 Dürt</button>` : ''}</div>`;
+    ${canNudge ? `<button class="nudge-btn" id="g-nudge" aria-label="${esc(nameOf(g.turn).split(' ')[0])} adlı oyuncuyu dürt">${svg('bell', 'class="ui-ic"')} Dürt</button>` : ''}</div>`;
   document.getElementById('g-chat').onclick = () => Sohbet.openGameChat(g);
   document.getElementById('g-mute').onclick = () => {
     const m = !Sohbet.isTableMuted(); Sohbet.setTableMuted(m);
@@ -704,7 +704,7 @@ function drawGame() {
   const myTurn = g.status === 'active' && p >= 0 && st.turn === p;
   const rolled = myTurn && st.dice?.length > 0 && !G.view0;
   const tt = document.getElementById('g-title');
-  if (tt) tt.innerHTML = `<h1>${p >= 0 ? `${esc(nameOf(opp))} ile tavla` : `${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`}</h1><p class="small">${g.tournament_id ? `🏆 ${G.tour ? tRound(G.tour.players.length, g.t_round) : 'Turnuva'} · ` : ''}${g.match_to === 1 ? 'Tek el' : `${g.match_to} sayılık maç · ${st.hand || 1}. el`}</p>`;
+  if (tt) tt.innerHTML = `<h1>${p >= 0 ? `${esc(nameOf(opp))} ile tavla` : `${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`}</h1><p class="small">${g.tournament_id ? `${svg('trophy', 'class="ui-ic"')} ${G.tour ? tRound(G.tour.players.length, g.t_round) : 'Turnuva'} · ` : ''}${g.match_to === 1 ? 'Tek el' : `${g.match_to} sayılık maç · ${st.hand || 1}. el`}</p>`;
 
   let base = G.view0 || { board: st.board, bar: st.bar, off: st.off };
   // Yeni zar atıldıysa (kim atarsa atsın) yuvarlanma animasyonu
@@ -772,7 +772,7 @@ function drawGame() {
       <h2>${p === -1 ? `${esc(nameOf(g.winner))} kazandı` : won ? 'Kazandın!' : `${esc(nameOf(g.winner))} kazandı`}</h2>
       <p>${p >= 0 ? `Skor ${mine}–${theirs}` : `Skor ${st.score[0]}–${st.score[1]}`} · ${st.hand || 1} el oynandı</p>
       ${st.endQuote ? `<blockquote class="end-quote">“${esc(st.endQuote.text)}”<cite>— ${esc(nameOf(st.endQuote.by))}</cite></blockquote>` : ''}
-      ${g.tournament_id ? `<button class="btn primary" id="g-tour">🏆 Turnuvaya dön</button>`
+      ${g.tournament_id ? `<button class="btn primary" id="g-tour">${svg('trophy', 'class="ui-ic"')} Turnuvaya dön</button>`
         : p >= 0 ? `<button class="btn primary" id="g-again">${svg('again')}Rövanş</button>` : ''}
       <button class="btn" id="g-home">Oyunlara dön</button>
       ${p >= 0 && !g.tournament_id ? '<p style="font-size:12px">Rövanşa basınca rakibine davet gider</p>' : ''}</div>`;
@@ -1006,7 +1006,7 @@ function tourRow(t) {
   }
   const myTurn = gs.some((g) => g.status === 'active' && g.turn === me());
   const inIt = t.players.includes(me());
-  return `<button class="game-row t-row ${t.status !== 'active' ? 'done' : ''}" data-tour="${t.id}"><span class="game-ic tour">🏆</span>
+  return `<button class="game-row t-row ${t.status !== 'active' ? 'done' : ''}" data-tour="${t.id}"><span class="game-ic tour">${svg('trophy', 'class="ui-ic"')}</span>
     <div class="grow"><div class="name">Tavla turnuvası · ${n} kişi</div><div class="small">${sub}</div></div>
     <span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : t.status === 'cancelled' ? 'Kapatıldı' : t.status === 'finished' ? 'Bitti' : inIt ? 'Devam' : 'İzle'}</span></button>`;
 }
@@ -1029,7 +1029,7 @@ function pickTournament() {
       8: 'Eleme · çeyrek final, yarı final, final (7 maç)',
     }[n]];
   };
-  openSheet(`${sheetHead('🏆 Tavla turnuvası')}
+  openSheet(`${sheetHead('Tavla turnuvası')}
     <div class="len-pick"><span>Maç uzunluğu</span><div class="seg len-seg">${[[1, 'Tek el'], [3, '3 sayı'], [5, '5 sayı'], [7, '7 sayı']].map(([v, t]) => `<button data-len="${v}" class="${v === len ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <p class="gm-sec" style="margin:4px 0 6px">KATILANLAR</p>
     <div class="t-pick">${list.map((m) => `<button class="t-pp ${sel.has(m.user_id) ? 'on' : ''}" data-tp="${m.user_id}" ${m.user_id === me() ? 'disabled' : ''}>
@@ -1116,9 +1116,9 @@ export async function openTournament(id) {
         return `<p class="gm-sec">${tRound(n, r).toLocaleUpperCase('tr-TR')}</p>${note}${list.map((g) => (g ? match(g, bl && r === 2 ? { [bl]: 'en iyi kaybeden' } : {}) : wait(r === LAST_R[n] ? 'Finalistler bekleniyor' : 'Kazananlar bekleniyor'))).join('')}`;
       }).join('');
     }
-    const champ = t.status === 'finished' && t.winner ? `<div class="t-champ"><span class="tc-cup">🏆</span>${avatar(nameOf(t.winner), t.winner, 'lg')}<div><small>ŞAMPİYON</small><b>${esc(nameOf(t.winner))}</b></div></div>` : '';
+    const champ = t.status === 'finished' && t.winner ? `<div class="t-champ"><span class="tc-cup">${svg('trophy', 'class="ui-ic"')}</span>${avatar(nameOf(t.winner), t.winner, 'lg')}<div><small>ŞAMPİYON</small><b>${esc(nameOf(t.winner))}</b></div></div>` : '';
     const inIt = t.players.includes(me());
-    return `<div id="tour-${t.id}"></div>${sheetHead('🏆 Tavla turnuvası')}
+    return `<div id="tour-${t.id}"></div>${sheetHead('Tavla turnuvası')}
       <p class="small t-sub">${n} kişi · ${t.format === 'lig' ? 'Lig' : 'Eleme'} · ${lenText(t.match_to)} · ${t.status === 'cancelled' ? 'kapatıldı' : t.status === 'finished' ? 'bitti' : 'devam ediyor'}</p>
       ${t.status === 'cancelled' ? `<div class="t-closed">Bu turnuva ${esc(nameOf(t.created_by))} tarafından kapatıldı · şampiyon yok</div>` : ''}
       ${champ}

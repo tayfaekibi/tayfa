@@ -43,7 +43,7 @@ export async function loadUnread() {
 export function tabView() {
   return `<div class="chat-wrap">
     <div class="chat-head">${header('Sohbet', `<span class="e2e-line">${svg('lock')}Uçtan uca şifreli</span>${myMember()?.chat_muted ? `<span class="mute-pill">${svg('muted')}Sessizde</span>` : ''}`,
-      { extra: `<button class="icon-btn ${myMember()?.chat_muted ? 'on' : ''}" id="chat-mute" aria-label="${myMember()?.chat_muted ? 'Sohbet sessizde, ayarı aç' : 'Sohbeti sessize al'}">${svg(myMember()?.chat_muted ? 'muted' : 'sound')}</button>` })}</div>
+      { extra: `<button class="icon-btn" id="chat-search" aria-label="Sohbette ara">${svg('search')}</button><button class="icon-btn ${myMember()?.chat_muted ? 'on' : ''}" id="chat-mute" aria-label="${myMember()?.chat_muted ? 'Sohbet sessizde, ayarı aç' : 'Sohbeti sessize al'}">${svg(myMember()?.chat_muted ? 'muted' : 'sound')}</button>` })}</div>
     <button class="pin-bar" id="pin-bar" aria-label="Sabitlenmiş mesaja git"></button>
     <div class="chat-list" id="chat-list"><p class="sub" style="text-align:center;padding:40px 0">Mesajlar yükleniyor…</p></div>
     <div class="chat-typing" id="chat-typing"></div>
@@ -98,6 +98,7 @@ export async function mount() {
   C.mounted = true;
   bindHeader();
   document.getElementById('chat-mute')?.addEventListener('click', muteSheet);
+  document.getElementById('chat-search')?.addEventListener('click', openSearch);
   if (!chatPresT) startChatPresence();
   bindComposer();
   fitViewport();
@@ -183,6 +184,81 @@ async function loadMessages() {
   C.reads = rd.data || [];
   await loadSnapViews();
   cleanSnaps();
+}
+
+// ------------------------------------------------------------------ sohbette arama (şifreli: telefonda çözülmüş mesajlarda aranır)
+const SR = { older: [], done: false, q: '' };
+const fold = (t) => (t || '').toLocaleLowerCase('tr-TR').replace(/[ıi̇]/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a');
+function srText(m) { return m.kind === 'text' ? C.plain.get(m.id)?.t || '' : ''; }
+function srSnippet(t, q) {
+  const f = fold(t), i = f.indexOf(fold(q));
+  if (i < 0) return esc(t.slice(0, 120));
+  const a = Math.max(0, i - 40), b = Math.min(t.length, i + q.length + 70);
+  return (a ? '…' : '') + esc(t.slice(a, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length, b)) + (b < t.length ? '…' : '');
+}
+async function loadOlderBatch() {
+  const oldest = (SR.older[0] || C.list[0]);
+  if (!oldest || SR.done) { SR.done = true; return 0; }
+  const { data, error } = await sb.from('messages').select('*').eq('group_id', S.ctx.group_id).is('game_id', null).is('tournament_id', null)
+    .lt('created_at', oldest.created_at).order('created_at', { ascending: false }).limit(300);
+  if (error) throw error;
+  const rows = (data || []).reverse();
+  if (rows.length < 300) SR.done = true;
+  await Promise.all(rows.map(decrypt));
+  SR.older = rows.concat(SR.older);
+  return rows.length;
+}
+function openSearch() {
+  openSheet(`${sheetHead('Sohbette ara')}
+    <div class="sr-box">${svg('search')}<input class="input" id="sr-in" type="search" placeholder="Kelime yaz" autocomplete="off" enterkeyhint="search" value="${esc(SR.q)}"></div>
+    <div id="sr-res"></div>`, () => {
+    const inp = document.getElementById('sr-in');
+    let tm = null;
+    inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { SR.q = inp.value.trim(); drawSearch(); }, 150); });
+    setTimeout(() => inp.focus(), 250);
+    drawSearch();
+  });
+}
+function drawSearch() {
+  const box = document.getElementById('sr-res'); if (!box) return;
+  const q = SR.q;
+  if (q.length < 2) { box.innerHTML = '<p class="small sr-hint">En az 2 harf yaz. Arama telefonunda yapılır, mesajlar şifreli kalır.</p>'; return; }
+  const fq = fold(q);
+  const all = SR.older.concat(C.list).filter((m) => m.kind === 'text' && !m.deleted_at && fold(srText(m)).includes(fq)).reverse();
+  const more = !SR.done ? `<button class="btn block sr-more" id="sr-more">Daha eski mesajlarda ara</button>` : (SR.older.length ? '<p class="small sr-hint">Tüm mesajlar tarandı</p>' : '');
+  box.innerHTML = (all.length ? `<p class="si-h">${all.length} sonuç</p>` + all.slice(0, 80).map((m) => `<button class="sr-row" data-sr="${m.id}">${avatar(nameOf(m.sender), m.sender)}
+      <span class="grow"><span class="sr-top"><b>${esc(nameOf(m.sender))}</b><small>${fmt.short(new Date(m.created_at))}</small></span><span class="sr-t">${srSnippet(srText(m), q)}</span></span></button>`).join('')
+    : `<p class="small sr-hint">“${esc(q)}” bulunamadı${SR.done ? '' : ' (son mesajlarda)'}</p>`) + more;
+  box.querySelectorAll('[data-sr]').forEach((b) => b.onclick = () => jumpToMsg(b.dataset.sr));
+  document.getElementById('sr-more')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Aranıyor…';
+    try {
+      let n = 0, tries = 0;
+      do { n = await loadOlderBatch(); tries++; } while (!SR.done && tries < 4
+        && !SR.older.some((m) => fold(srText(m)).includes(fold(SR.q))));
+      drawSearch();
+    } catch (er) { toast(errText(er)); btn.disabled = false; btn.textContent = 'Daha eski mesajlarda ara'; }
+  });
+}
+async function jumpToMsg(id) {
+  if (!C.list.some((m) => m.id === id)) {
+    const i = SR.older.findIndex((m) => m.id === id);
+    if (i < 0) return;
+    const add = SR.older.slice(i); SR.older = SR.older.slice(0, i);
+    C.list = add.concat(C.list);
+    try {
+      const r = await sb.from('message_reactions').select('*').in('message_id', add.map((m) => m.id));
+      C.reactions = C.reactions.concat(r.data || []);
+    } catch (_) { /* */ }
+    drawList(false);
+  }
+  closeSheet();
+  setTimeout(() => {
+    const row = document.querySelector(`[data-msg="${id}"]`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.add('sr-hit'); setTimeout(() => row.classList.remove('sr-hit'), 2200);
+  }, 280);
 }
 
 async function decrypt(m) {
@@ -392,7 +468,7 @@ function bindList(l) {
         el.style.transform = `translateX(${d}px)`;
         ic.style.opacity = String(Math.min(1, d / 55));
       } else if (dx < -10 && el.classList.contains('mine')) { // kendi mesajı sola: kimler gördü
-        if (!swiping) { swiping = true; el.classList.add('swiping'); ic = document.createElement('span'); ic.className = 'swipe-ic seen-ic'; ic.textContent = '👁'; el.append(ic); }
+        if (!swiping) { swiping = true; el.classList.add('swiping'); ic = document.createElement('span'); ic.className = 'swipe-ic seen-ic'; ic.innerHTML = svg('eye'); el.append(ic); }
         const d = Math.min(70, -dx);
         el.style.transform = `translateX(${-d}px)`;
         ic.style.opacity = String(Math.min(1, d / 55));
@@ -1004,7 +1080,7 @@ export function openGameChat() {
   if (!GC.players.includes(me())) return;
   const opp = GC.players.find((u) => u !== me());
   const many = GC.players.length > 2;
-  openSheet(`${sheetHead(GC.tid ? '🏆 Turnuva sohbeti' : many ? 'Masa sohbeti' : `${esc(nameOf(opp))} ile sohbet`)}
+  openSheet(`${sheetHead(GC.tid ? 'Turnuva sohbeti' : many ? 'Masa sohbeti' : `${esc(nameOf(opp))} ile sohbet`)}
     <span class="e2e-line" style="margin-top:-8px">${svg('lock')}Uçtan uca şifreli · ${GC.tid ? 'sadece turnuvadakiler görür' : many ? 'sadece masadakiler görür' : 'sadece siz ikiniz görürsünüz'}</span>
     <div class="gc-list chat-list" id="gc-list"></div>
     <div class="mention-bar">${QUICK.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
@@ -1053,7 +1129,7 @@ function snapBody(m) {
   const total = snapOthers(m);
   let sub, cls = '', btn = false;
   if (m.sender === me()) {
-    sub = gone ? (views.length >= total ? 'Herkes açtı · silindi' : `Süresi doldu · ${views.length}/${total} açtı`) : `👁 ${views.length}/${total} açtı`;
+    sub = gone ? (views.length >= total ? 'Herkes açtı · silindi' : `Süresi doldu · ${views.length}/${total} açtı`) : `${svg('eye', 'class="ui-ic"')} ${views.length}/${total} açtı`;
     cls = 'done';
   } else if (views.includes(me())) { sub = 'Açıldı ✓'; cls = 'done'; }
   else if (gone) { sub = 'Süresi doldu'; cls = 'done'; }
@@ -1173,7 +1249,7 @@ async function seenInfo(id) {
   const pv = m.kind === 'voice' ? '🎤 Sesli mesaj' : m.kind === 'snap' ? '📸 Anlık' : (C.plain.get(m.id)?.t || '').slice(0, 120);
   openSheet(`${sheetHead('Mesaj bilgisi')}
     <div class="si-msg">${esc(pv)}<small>${fmt.short(new Date(m.created_at))}</small></div>
-    <p class="si-h ok">👁 Gördü · ${seen.length}</p>
+    <p class="si-h ok">${svg('eye', 'class="ui-ic"')} Gördü · ${seen.length}</p>
     ${seen.length ? seen.map((x) => row(x.u, when(x.t))).join('') : '<p class="small si-empty">Henüz kimse görmedi</p>'}
     ${not.length ? `<p class="si-h">Henüz görmedi · ${not.length}</p>${not.map((u) => row(u, '', true)).join('')}` : ''}`);
 }
