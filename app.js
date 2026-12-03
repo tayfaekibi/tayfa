@@ -701,7 +701,7 @@ export function route(hash) {
   closeSheet();
   document.querySelector('.inapp')?.remove();
   render();
-  window.scrollTo(0, 0);
+  $app.scrollTop = 0;
   return true;
 }
 export function goMain(tab) {
@@ -896,7 +896,7 @@ function renderMain() {
     ${S.tab === 'home' ? `<button class="fab" id="fab">${svg('plus')}${isAdmin() ? 'Etkinlik' : 'Etkinlik öner'}</button>` : ''}
     <nav class="tabbar" aria-label="Ana menü">${tabs.map(([k, l, i]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${l}">${svg(i)}<span>${l}</span><i class="tab-dot hidden" data-dot="${k}"></i><i class="tab-n hidden" data-n="${k}"></i></button>`).join('')}</nav>
   </div>`;
-  $app.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  $app.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); $app.scrollTop = 0; });
   document.getElementById('fab')?.addEventListener('click', () => showEventSheet());
   bindHome();
   if (S.tab === 'memory') Anilar.mount();
@@ -928,8 +928,8 @@ function header(title, subtitle, opts = {}) {
     </div></header>`;
 }
 function bindHeader() {
-  document.getElementById('h-bell')?.addEventListener('click', () => { S.view = 'inbox'; render(); window.scrollTo(0, 0); });
-  document.getElementById('h-admin')?.addEventListener('click', () => { S.view = 'admin'; location.hash = 'yonetim'; render(); window.scrollTo(0, 0); });
+  document.getElementById('h-bell')?.addEventListener('click', () => { S.view = 'inbox'; render(); $app.scrollTop = 0; });
+  document.getElementById('h-admin')?.addEventListener('click', () => { S.view = 'admin'; location.hash = 'yonetim'; render(); $app.scrollTop = 0; });
   document.getElementById('h-me')?.addEventListener('click', showProfileSheet);
   Radio.bindAll();
   updateBell();
@@ -1505,7 +1505,7 @@ document.addEventListener('touchstart', (e) => { pullY = e.touches.length === 1 
 document.addEventListener('touchmove', (e) => {
   if (pullY == null || S.view !== 'main' || S.tab !== 'home' || document.getElementById('sb') || document.getElementById('quiz')) return;
   const dy = e.touches[0].clientY - pullY;
-  if (dy <= 0 || (document.scrollingElement?.scrollTop || window.scrollY) > 0) return;
+  if (dy <= 0 || $app.scrollTop > 0) return;
   // içi kayan bir kutudaysa (sohbet listesi, harita) dokunma
   let el = e.target;
   while (el && el !== document.body) {

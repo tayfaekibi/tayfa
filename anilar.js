@@ -310,7 +310,7 @@ function showMapCard(a, url) {
 function openAlbum(id) {
   S.view = 'album'; S.albumId = id;
   history.replaceState(null, '', '#album/' + id);
-  render(); window.scrollTo(0, 0);
+  render(); document.getElementById('app').scrollTop = 0;
 }
 
 // ------------------------------------------------------------------ albüm sayfası

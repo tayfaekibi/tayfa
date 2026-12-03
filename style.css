@@ -1575,3 +1575,7 @@ html { overscroll-behavior: none; }
 .games-page .gm-fix { position: relative; flex-shrink: 0; }
 .games-page #games-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   margin: -16px -20px 0; padding: 4px 20px calc(var(--safe-bottom) + 112px); }
+/* Sayfanın kendisi hiç kaymaz; sadece #app kutusu kayar (iPhone'da itince takılı kalma olmasın) */
+html, body { height: 100%; overflow: hidden; }
+#app { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: none; }
+.screen { min-height: 100%; }
