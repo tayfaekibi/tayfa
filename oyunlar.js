@@ -191,7 +191,7 @@ function drawTab() {
   const mine = mineActive.slice().sort((a, b) => (b.turn === me()) - (a.turn === me()));
   const weekAgo = Date.now() - 7 * 864e5;
   const done = G.games.filter((g) => g.status === 'finished' && g.players.includes(me()) && new Date(g.finished_at).getTime() > weekAgo).slice(0, 4);
-  const tours = G.tours.filter((t) => t.status === 'active' || (t.finished_at && new Date(t.finished_at).getTime() > weekAgo));
+  const tours = G.tours.filter((t) => t.status === 'active' || (t.status === 'finished' && t.finished_at && new Date(t.finished_at).getTime() > weekAgo));
   box.innerHTML = `
     ${tours.length ? `<p class="gm-sec">TURNUVALAR</p>${tours.map(tourRow).join('')}` : ''}
     ${mine.length ? `<p class="gm-sec">MAÇLARIN</p>${mine.map(row).join('')}` : ''}
@@ -235,7 +235,26 @@ const CARD_ART = {
   tas: `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="4" y="30" width="56" height="9" rx="2" fill="#8B5A34"/>
     ${[['7', '#D63A2F', '7'], ['21', '#1A1410', '8'], ['35', '#1D6FB8', '9'], ['49', '#E0A31B', '★']].map(([x, c, t]) => `<rect x="${x}" y="8" width="12" height="20" rx="2.2" fill="#FFF8EC" stroke="#D9CDB8" stroke-width=".8"/><text x="${+x + 6}" y="21.5" text-anchor="middle" font-size="9" font-weight="800" fill="${c}">${t}</text>`).join('')}</svg>`,
 };
+// Aynı anda en fazla 2 oyun (botlu maçlar dahil); devam eden turnuva da 1 oyun sayılır (elenene kadar)
+function busyCount(u = me()) {
+  const free = G.games.filter((g) => g.status === 'active' && !g.tournament_id && g.players.includes(u)).length;
+  const tours = G.tours.filter((t) => t.status === 'active' && t.players.includes(u)).filter((t) => {
+    if (t.format === 'lig') return true;
+    const tg = G.games.filter((g) => g.tournament_id === t.id && g.players.includes(u));
+    if (tg.some((g) => g.status === 'active')) return true;
+    const semis = G.games.some((g) => g.tournament_id === t.id && g.t_round === 2);
+    return !tg.some((g) => g.status === 'finished' && g.winner !== u && !(t.players.length === 6 && g.t_round === 1 && !semis));
+  }).length;
+  return free + tours;
+}
+function busyBlock() {
+  if (busyCount() < 2) return false;
+  toast('Zaten 2 oyunun var, biri bitince yeni oyun açabilirsin', 3500);
+  return true;
+}
+
 function openCard(id) {
+  if (busyBlock()) return;
   if (id === 'tavla') return pickOpponent();
   const subs = id === 'kart'
     ? [['king', 'King', '20 el · ceza ve koz', pickKing], ['batak', 'Batak', 'İhaleli ya da koz maça · tekli ya da eşli', pickBatak]]
@@ -255,7 +274,6 @@ function pickOpponent() {
   if (![1, 3, 5, 7].includes(len)) len = 5;
   openSheet(`${sheetHead('Kimle oynayacaksın?')}
     <div class="len-pick"><span>Maç uzunluğu</span><div class="seg len-seg" id="len-seg">${[[1, 'Tek el'], [3, '3 sayı'], [5, '5 sayı'], [7, '7 sayı']].map(([v, t]) => `<button data-len="${v}" class="${v === len ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-    <button class="call-open" id="call-open"><span>🎲</span><span class="grow"><b>Tavla atan var mı?</b><small>Herkese haber gider, ilk kabul eden seninle oynar</small></span>${svg('chev')}</button>
     <button class="call-open tour-open" id="tour-open"><span>🏆</span><span class="grow"><b>Turnuva aç</b><small>3 kişi lig · 4, 6, 8 kişi eleme</small></span>${svg('chev')}</button>
     ${list.map((m) => `<button class="game-row" data-opp="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>${svg('chev')}</button>`).join('')}
     <button class="game-row" data-opp="${BOT_IDS[0]}">${avatar('Kaptan', BOT_IDS[0], 'lg')}<div class="grow"><div class="name">🤖 Kaptan</div><div class="small">Bot · zor oynar</div></div>${svg('chev')}</button>
@@ -265,7 +283,6 @@ function pickOpponent() {
       try { localStorage.setItem('tayfa-tavla-uzunluk', String(len)); } catch (_) { /* */ }
       document.querySelectorAll('[data-len]').forEach((x) => x.classList.toggle('on', x === b));
     });
-    document.getElementById('call-open').onclick = () => { closeSheet(); openCall(len); };
     document.getElementById('tour-open').onclick = () => pickTournament();
     document.querySelectorAll('[data-opp]').forEach((b) => b.onclick = async () => {
       try {
@@ -948,6 +965,7 @@ function enterFx(box, g) {
 // Rövanş: aynı rakiple, aynı uzunlukta yeni maç
 async function rematch() {
   const g = G.game; if (!g) return;
+  if (busyBlock()) return;
   const opp = g.players.find((u) => u !== me());
   const btn = document.getElementById('g-again'); if (btn) btn.disabled = true;
   try {
@@ -1059,6 +1077,7 @@ export async function openTournament(id) {
   };
   try { await load(); } catch (e) { toast(errText(e)); return; }
   if (!t) { toast('Turnuva bulunamadı'); return; }
+  if (t.status === 'cancelled') { toast('Bu turnuva kapatıldı', 3000); return; }
   const n = t.players.length;
   const first = (u) => esc(nameOf(u).split(' ')[0]);
   const scoreOf = (g) => g.state?.score || [0, 0];
@@ -1116,8 +1135,7 @@ export async function openTournament(id) {
       try {
         await rpc('cancel_tournament', { p_tid: t.id });
         toast('Turnuva kapatıldı');
-        await load(); const sh = document.querySelector('.sheet');
-        if (sh) { sh.innerHTML = '<div class="grab"></div>' + draw(); sh.querySelectorAll('[data-close]').forEach((b) => b.onclick = closeSheet); bind(); }
+        closeSheet();
         if (S.view === 'main' && S.tab === 'game') mount();
       } catch (er) { toast(errText(er)); btn.disabled = false; }
     });

@@ -454,10 +454,9 @@ function paintWeather() {
 // ------------------------------------------------------------------ çevrimiçi ve açık oyun davetleri
 async function loadSocial() {
   if (S.ctx.status !== 'active') return;
-  const since = new Date(Date.now() - 30 * 60000).toISOString();
   const [on, calls] = await Promise.all([
     rpc('who_online').catch(() => null),
-    sb.from('game_calls').select('*').eq('group_id', S.ctx.group_id).eq('status', 'open').gt('created_at', since).order('created_at', { ascending: false }),
+    Promise.resolve({ data: [] }), // "Tavla atan var mı?" kaldırıldı
   ]);
   const before = JSON.stringify([S.online, (S.calls || []).map((c) => c.id)]);
   if (on) S.online = on;
