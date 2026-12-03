@@ -417,6 +417,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 export function closeGame() {
   closeWinOv(); document.querySelector('.taunt-bubble')?.remove();
   Radio.shareLeave();
+  OKU.leave();
   G.entered = null;
   stopPoll();
   KU.stopVoice();
@@ -545,14 +546,21 @@ function handResignSheet() {
 }
 
 function drawChatBar() {
+  const ok = document.getElementById('ok-chat');
+  if (ok) { const { unread: n } = Sohbet.gameChatSummary(); const b = ok.querySelector('b'); if (n) { if (b) b.textContent = n; else ok.insertAdjacentHTML('beforeend', `<b>${n}</b>`); } else b?.remove(); }
   const box = document.getElementById('g-chatbar'); if (!box || !G.game) return;
   const { last, unread } = Sohbet.gameChatSummary();
   const g = G.game;
   const wait = g.status === 'active' && g.turn && g.turn !== me() && !isBot(g.turn) && g.players.includes(me()) ? Date.now() - new Date(g.updated_at).getTime() : 0;
   const canNudge = wait > 2 * 60 * 1000;
   box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
+    <button class="gc-mute ${Sohbet.isTableMuted() ? 'off' : ''}" id="g-mute" aria-label="${Sohbet.isTableMuted() ? 'Masa mesajlarının sesini aç' : 'Masa mesajlarını sessize al'}">${svg(Sohbet.isTableMuted() ? 'bellOff' : 'bell')}</button>
     ${canNudge ? `<button class="nudge-btn" id="g-nudge" aria-label="${esc(nameOf(g.turn).split(' ')[0])} adlı oyuncuyu dürt">👉 Dürt</button>` : ''}</div>`;
   document.getElementById('g-chat').onclick = () => Sohbet.openGameChat(g);
+  document.getElementById('g-mute').onclick = () => {
+    const m = !Sohbet.isTableMuted(); Sohbet.setTableMuted(m);
+    toast(m ? 'Masa mesajları sessizde, sayısı sohbette görünür' : 'Masa mesajları açık'); drawChatBar();
+  };
   document.getElementById('g-nudge')?.addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true;
     try { await rpc('nudge_turn', { p_game: g.id }); toast(`${nameOf(g.turn).split(' ')[0]} dürtüldü 👉`); b.textContent = '✓ Dürtüldü'; }
@@ -605,7 +613,11 @@ function drawGame() {
   if (isTile(g.kind)) {
     const tt = document.getElementById('g-title'); const st = g.state;
     if (tt) tt.innerHTML = `<h1>${GNAME[g.kind]}</h1><p class="small">${st.hand}. el${st.variant === '101' ? ` / ${st.hands}` : ` · ${st.start} puanla`}</p>`;
-    OKU.draw(g, box, call);
+    OKU.draw(g, box, call, { bind: () => {
+      document.getElementById('ok-back')?.addEventListener('click', () => goMain('game'));
+      document.getElementById('ok-back2')?.addEventListener('click', () => goMain('game'));
+      document.getElementById('ok-menu')?.addEventListener('click', gameMenu);
+    } });
     drawChatBar();
     Radio.paintTags();
     const fk = g.id + '|fin';

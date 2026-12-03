@@ -853,16 +853,21 @@ export function gameChatIncoming(m) {
   });
 }
 
-// Oyun ekranındayken gelen masa mesajı tahtanın/masanın ortasında balon olarak görünür
+// Masa mesajlarını sessize alma: bu cihazda kalıcı, her oyunda geçerli (sayısı sohbet düğmesinde görünür)
+const MUTE_KEY = 'tayfa-masa-sessiz';
+export function isTableMuted() { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (_) { return false; } }
+export function setTableMuted(v) { try { if (v) localStorage.setItem(MUTE_KEY, '1'); else localStorage.removeItem(MUTE_KEY); } catch (_) { /* */ } }
+// Oyun ekranındayken gelen masa mesajı masadaki boş bir yerde 1 saniyeliğine balon olarak görünür
 const TB = { q: [], busy: false };
 function tableBubble(m) {
+  if (isTableMuted()) return;
   TB.q.push(m);
   if (!TB.busy) nextBubble();
 }
 function nextBubble() {
   const m = TB.q.shift();
   if (!m) { TB.busy = false; return; }
-  const host = document.querySelector('.k-table, .board');
+  const host = document.querySelector('[data-bubble-spot], .k-table, .board');
   if (!host || document.getElementById('gc-list')) { TB.q = []; TB.busy = false; return; }
   TB.busy = true;
   const r = host.getBoundingClientRect();
@@ -878,7 +883,7 @@ function nextBubble() {
   setTimeout(() => {
     d.classList.add('out');
     setTimeout(() => { d.remove(); nextBubble(); }, 350);
-  }, 4000);
+  }, 1000);
 }
 
 const gcText = (m) => { const p = C.plain.get(m.id) || {}; return m.kind === 'voice' ? '🎤 Sesli mesaj' : p.t || '🔒'; };

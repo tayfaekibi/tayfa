@@ -99,6 +99,8 @@ const ICON = {
   spade: '<path d="M12 3c3 4 7 6.5 7 10a4 4 0 0 1-6.3 3.3L14 21h-4l1.3-4.7A4 4 0 0 1 5 13c0-3.5 4-6 7-10z"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14"/>',
   tile: '<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10.5 9.5c0-1 .7-1.7 1.6-1.7s1.6.7 1.6 1.6c0 1.6-3.2 2.4-3.2 4.6h3.3"/><circle cx="12" cy="17.5" r="1" fill="currentColor"/>',
+  bellOff: '<path d="M8.7 3.6A6 6 0 0 1 18 8c0 2.4.4 4.2.9 5.5M17 17H3s3-2 3-9c0-.6.1-1.2.3-1.8"/><path d="M10 21h4M3 3l18 18"/>',
+  chevD: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   radio: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M7 8l10-4"/><circle cx="15.5" cy="14" r="2.5"/><path d="M6.5 12.5h4M6.5 15.5h4"/>',
   edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
   cards: '<rect x="3.5" y="5" width="11" height="15" rx="2" transform="rotate(-8 9 12.5)"/><rect x="9.5" y="4" width="11" height="15" rx="2"/><path d="M15 9.2l1.6 2.3L15 13.8l-1.6-2.3z" fill="currentColor"/>',
@@ -623,6 +625,7 @@ function hideSplash() {
 // Yeni sürüm için yenilerken açılış ekranı kısa geçsin
 function reloadQuiet() { try { sessionStorage.setItem('tayfa-yenilendi', '1'); } catch (_) { /* */ } location.reload(); }
 function render() {
+  if (S.view !== 'game') document.body.classList.remove('okey-mode');
   const r = renderNow();
   hideSplash();
   try {
