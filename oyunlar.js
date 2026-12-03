@@ -138,7 +138,7 @@ function drawTab() {
       .forEach((g) => { wins[g.winner] = (wins[g.winner] || 0) + 1; });
     return { k, n, top: Object.entries(wins).sort((a, b) => b[1] - a[1]).slice(0, 3) };
   });
-  const first = (u) => esc(nameOf(u).split(' ')[0]);
+  const first = (u) => esc(niceName(u));
   const live = best;
   // Şampiyon tablosu: her oyun bir satır, 1., 2., 3. yan yana (altın, gümüş, bronz)
   const MONTH = new Intl.DateTimeFormat('tr-TR', { month: 'long', timeZone: 'Europe/Istanbul' }).format(new Date()).toLocaleUpperCase('tr-TR');
@@ -160,25 +160,7 @@ function drawTab() {
     return `<button class="m-chip ${myTurn ? 'my' : ''}" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(GICON[g.kind] || 'game')}</span>
       <span class="grow"><b>${who}</b><small>${myTurn ? 'Sıra sende' : 'Bekle'}</small></span></button>`;
   };
-  const row = (g) => {
-    if (g.kind !== 'tavla') {
-      const st = g.state; const pi = g.players.indexOf(me());
-      const myTurn = g.turn === me();
-      const names = g.players.filter((p) => p !== me()).map((p) => esc(nameOf(p).split(' ')[0])).join(', ');
-      return `<button class="game-row" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(GICON[g.kind] || 'game')}</span>
-        <div class="grow"><div class="name">${GNAME[g.kind]} · ${names}</div><div class="small">${g.kind === 'okey' ? `${st.hand}. el` : `${st.hand}. el / ${g.kind === 'king' ? 20 : st.hands || g.match_to}`}${pi >= 0 && st.score ? ` · puanın ${st.score[pi]}` : ''}</div></div>
-        ${pi >= 0 ? `<span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : 'Bekle'}</span>` : `<span class="pill">İzle</span>`}</button>`;
-    }
-    const opp = g.players.find((p) => p !== me()) || g.players[1];
-    const st = g.state;
-    const pi = g.players.indexOf(me());
-    const sc = pi >= 0 ? `${st.score[pi]} – ${st.score[1 - pi]}` : `${st.score[0]} – ${st.score[1]}`;
-    const myTurn = g.turn === me();
-    const label = (g.tournament_id ? svg('trophy', 'class="ui-ic t-ic"') : '') + (g.players.includes(me()) ? `Tavla · ${esc(nameOf(opp))} ile` : `Tavla · ${esc(nameOf(g.players[0]))} – ${esc(nameOf(g.players[1]))}`);
-    return `<button class="game-row" data-game="${g.id}"><span class="game-ic tavla">${svg('tavla')}</span>
-      <div class="grow"><div class="name">${label}</div><div class="small">Skor ${sc} · ${g.match_to === 1 ? 'tek el' : `${g.match_to} sayılık maç`}</div></div>
-      ${g.players.includes(me()) ? `<span class="pill" style="${myTurn ? 'background:var(--accent);color:#fff' : ''}">${myTurn ? 'Sıra sende' : 'Bekle'}</span>` : `<span class="pill">İzle</span>`}</button>`;
-  };
+  const row = (g) => matchRow(g);
   const top = document.getElementById('games-top');
   if (top) {
     top.innerHTML = `<section class="champ2"><div class="c2-h"><b>${svg('crown', 'class="ui-ic"')} <span>${MONTH}</span> ŞAMPİYONLARI</b><em>galibiyet</em></div>
@@ -202,16 +184,57 @@ function drawTab() {
   box.querySelectorAll('[data-tour]').forEach((b) => b.onclick = () => openTournament(b.dataset.tour));
 }
 
-// Biten maç satırı
-function doneRow(g) {
-  const won = g.winner === me();
-  const others = g.players.filter((p) => p !== me()).map((p) => esc(nameOf(p).split(' ')[0])).join(', ');
-  const st = g.state; const pi = g.players.indexOf(me());
-  const sc = g.kind === 'tavla' && pi >= 0 ? ` · ${st.score[pi]}–${st.score[1 - pi]}` : '';
-  return `<button class="game-row done" data-game="${g.id}"><span class="game-ic ${g.kind}">${svg(GICON[g.kind] || 'game')}</span>
-    <div class="grow"><div class="name">${GNAME[g.kind]} · ${others}</div><div class="small">${won ? 'Kazandın' : `${esc(nameOf(g.winner || '').split(' ')[0] || 'Berabere')} kazandı`}${sc}</div></div>
-    <span class="pill ${won ? 'win' : ''}">${won ? svg('trophy', 'class="ui-ic"') : 'Bitti'}</span></button>`;
+// ------------------------------------------------------------------ maç satırları (liste)
+// Tamamı büyük harfle kaydedilmiş isimler listede düzgün yazılır: GÖREGEN → Göregen
+const niceName = (u) => {
+  const w = (nameOf(u) || '').split(' ')[0] || '';
+  return w.length > 2 && w === w.toLocaleUpperCase('tr-TR') ? w[0] + w.slice(1).toLocaleLowerCase('tr-TR') : w;
+};
+const KIND_IC = (k) => k === 'okey101' ? '<b class="gi-101">101</b>' : svg(GICON[k] || 'game');
+function whenShort(d) {
+  const t = new Date(d), now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(t)) / 864e5);
+  const hm = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }).format(t);
+  void hm;
+  return diff === 0 ? 'Bugün' : diff === 1 ? 'Dün' : new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'Europe/Istanbul' }).format(t);
 }
+function matchRow(g) {
+  const st = g.state || {};
+  const pi = g.players.indexOf(me());
+  const mine = pi >= 0;
+  const done = g.status === 'finished';
+  const myTurn = !done && g.turn === me();
+  const won = done && g.winner === me();
+  // başlık ve ayrıntı
+  let meta = '', prog = null;
+  if (g.kind === 'tavla') {
+    const sc = st.score || [0, 0];
+    const a = mine ? sc[pi] : sc[0], b = mine ? sc[1 - pi] : sc[1];
+    meta = `${g.match_to === 1 ? 'Tek el' : `${g.match_to} sayılık`} · <b class="mr-sc">${a}–${b}</b>`;
+  } else {
+    const total = g.kind === 'king' ? 20 : g.kind === 'okey' ? 0 : (st.hands || g.match_to || 0);
+    meta = done ? '' : `${st.hand || 1}. el${total ? ` / ${total}` : ''}`;
+    if (total && !done) prog = Math.min(1, ((st.hand || 1) - 1) / total);
+  }
+  if (done) meta = `${whenShort(g.finished_at)}${g.kind === 'tavla' ? ` · <b class="mr-sc">${(mine ? [st.score?.[pi], st.score?.[1 - pi]] : st.score || []).join('–')}</b>` : ''}`;
+  const order = g.kind === 'tavla' && mine ? [g.players[1 - pi], me()] : g.players;
+  const faces = order.map((u) => `<span class="mr-f ${!done && g.turn === u ? 'turn' : ''} ${done && g.winner === u ? 'win' : ''} ${done && g.winner && g.winner !== u ? 'lose' : ''}">${avatar(nameOf(u), u)}${done && g.winner === u ? `<i class="mr-crown">${svg('crown')}</i>` : ''}</span>`).join('');
+  const names = order.filter((u) => u !== me()).map(niceName).join(', ');
+  const state = done ? (won ? `<span class="mr-st win">${svg('trophy')}Kazandın</span>` : `<span class="mr-st end">Bitti</span>`)
+    : myTurn ? '<span class="mr-st my">Sıra sende</span>'
+      : mine ? '<span class="mr-st wait">Bekle</span>' : '<span class="mr-st live"><i></i>Canlı</span>';
+  return `<button class="mrow ${myTurn ? 'my' : ''} ${done ? 'done' : ''}" data-game="${g.id}">
+    <span class="game-ic ${g.kind}">${KIND_IC(g.kind)}</span>
+    <span class="mr-mid">
+      <span class="mr-t">${g.tournament_id ? svg('trophy', 'class="ui-ic t-ic"') : ''}<b>${GNAME[g.kind]}</b><span class="mr-n">${esc(names)}</span></span>
+      <span class="mr-p"><span class="mr-fs">${faces}</span><span class="mr-meta">${meta}</span></span>
+      ${prog != null ? `<span class="mr-bar"><i style="width:${Math.round(prog * 100)}%"></i></span>` : ''}
+    </span>
+    ${state}</button>`;
+}
+// Biten maç satırı
+function doneRow(g) { return matchRow(g); }
 
 // Oyun kartları: aynı masada oynanan oyunlar bir kartta, basınca seçenek
 const SUBGAMES = [

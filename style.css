@@ -1722,3 +1722,43 @@ svg.ui-ic.t-ic { color: #D99A1E; margin-right: 3px; }
 .chat-tool.on { color: var(--accent); border-color: var(--accent); }
 :root[data-theme="dark"] .chat-tool { background: var(--card); border-color: var(--line); color: var(--ink); }
 body.kb-open .chat-sub { display: none; }
+/* ---------- Maç satırları (profesyonel) ---------- */
+.mrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px; color: var(--ink); }
+.mrow.my { border-color: rgba(214,90,49,.45); box-shadow: 0 0 0 3px rgba(214,90,49,.08); }
+.mrow.done { background: transparent; }
+.mrow .game-ic { width: 46px; height: 46px; border-radius: 14px; }
+.mrow .game-ic svg { width: 25px; height: 25px; }
+.gi-101 { font-size: 15px; font-weight: 800; letter-spacing: -.3px; }
+.mr-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mr-t { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 15.5px; }
+.mr-t > b { font-weight: 700; flex-shrink: 0; }
+.mr-n { color: var(--sub); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mr-p { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mr-fs { display: flex; flex-shrink: 0; }
+.mr-f { position: relative; display: inline-flex; margin-left: -6px; border-radius: 50%; }
+.mr-f:first-child { margin-left: 0; }
+.mr-f .av { width: 24px; height: 24px; font-size: 10.5px; border: 2px solid var(--card); }
+.mrow.done .mr-f .av { border-color: var(--bg); }
+.mr-f.turn .av { box-shadow: 0 0 0 2px var(--accent); }
+.mr-f.lose .av { opacity: .5; }
+.mr-f.win { z-index: 1; }
+.mr-crown { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); width: 14px; height: 14px; color: #E0A31B; }
+.mr-crown svg { width: 14px; height: 14px; stroke-width: 2.4; }
+.mr-meta { font-size: 12.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mr-sc { color: var(--ink); font-weight: 800; letter-spacing: .3px; }
+.mr-bar { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.mr-bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.mr-st { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.mr-st svg { width: 14px; height: 14px; }
+.mr-st.my { background: var(--accent); color: #FFF; }
+.mr-st.wait { background: var(--field, #EFE9E2); color: var(--sub); }
+.mr-st.live { background: rgba(46,125,79,.1); color: #2E7D4F; }
+.mr-st.live i { width: 7px; height: 7px; border-radius: 50%; background: #2E9E5B; animation: liveDot 1.6s ease-in-out infinite; }
+@keyframes liveDot { 50% { opacity: .35; } }
+.mr-st.win { background: rgba(224,163,27,.16); color: #9A6A00; }
+.mr-st.end { background: transparent; color: var(--sub); border: 1px solid var(--line); }
+:root[data-theme="dark"] .mr-st.live { background: rgba(123,201,122,.12); color: var(--ok); }
+:root[data-theme="dark"] .mr-st.win { background: rgba(242,201,76,.14); color: #F2C94C; }
+:root[data-theme="dark"] .mr-st.wait { background: #223444; }
+:root[data-theme="dark"] .mrow.my { border-color: rgba(224,96,63,.55); box-shadow: 0 0 0 3px rgba(224,96,63,.1); }
