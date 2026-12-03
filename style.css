@@ -1522,3 +1522,37 @@ html { overscroll-behavior: none; }
 .v101 .ol-melds { top: 40vh; left: 22%; right: 22%; max-height: calc(30vh - 52px); gap: 4px 6px; align-content: flex-start; }
 .v101 .ol-chat { top: 44vh; }
 .v101 .ol-seat.top { top: calc(10vh + 2px); } .v101 .ol-mid { top: 24vh; }
+
+/* ================================================================ 3.14.1 Oyunlar: sabit üst kısım, şampiyon tablosu */
+.gm-fix { position: sticky; top: 0; z-index: 20; background: var(--bg); padding-bottom: 10px; margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+  box-shadow: 0 12px 16px -14px rgba(19,50,75,.45); }
+.gm-fix .gm-grid { margin-top: 10px; }
+#games-top { display: flex; flex-direction: column; }
+.champ2 { position: relative; overflow: hidden; border-radius: 22px; padding: 12px 12px 6px; color: #FFF;
+  background: linear-gradient(150deg, #0F2A40 0%, #173D5C 60%, #1E4D6E 100%); box-shadow: 0 12px 26px rgba(19,50,75,.28); }
+.champ2::before { content: ''; position: absolute; right: -40px; top: -50px; width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle, rgba(255,210,122,.28), transparent 65%); pointer-events: none; }
+.c2-h { position: relative; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.c2-h b { font-size: 12.5px; font-weight: 800; letter-spacing: .9px; } .c2-h b span { color: #FFD27A; }
+.c2-h em { font-style: normal; font-size: 10.5px; color: #9FB4C7; font-weight: 700; background: rgba(255,255,255,.08); padding: 3px 9px; border-radius: 10px; }
+.c2-cols, .cr { display: grid; grid-template-columns: 66px repeat(3, minmax(0, 1fr)); align-items: center; }
+.c2-cols { font-size: 9.5px; color: #9FB4C7; font-weight: 800; letter-spacing: .6px; padding: 0 2px 4px; } .c2-cols span:not(:first-child) { padding-left: 4px; }
+.cr { padding: 5px 2px; border-top: 1px solid rgba(255,255,255,.07); position: relative; }
+.cg { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.cg i { width: 22px; height: 22px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 800; flex-shrink: 0; }
+.cg-tavla { background: #E8CFA6; } .cg-king { background: #2E7D4F; color: #FFF; } .cg-batak { background: #1F6B45; color: #FFF; }
+.cg-okey { background: #7A2335; color: #FFE7C2; } .cg-okey101 { background: #5A1A28; color: #FFE7C2; font-size: 9px !important; }
+.cp { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 0 3px; }
+.cp-av { position: relative; flex-shrink: 0; }
+.cp-av .av { width: 24px; height: 24px; font-size: 10.5px; margin: 0; border: none; }
+.cp-av i { position: absolute; right: -4px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; font-size: 8px; font-style: normal; font-weight: 800; color: #3A2500; display: flex; align-items: center; justify-content: center; }
+.cp.m1 .av { box-shadow: 0 0 0 2px #FFD27A; } .cp.m1 i { background: #FFD27A; }
+.cp.m2 .av { box-shadow: 0 0 0 2px #D5DCE3; } .cp.m2 i { background: #D5DCE3; }
+.cp.m3 .av { box-shadow: 0 0 0 2px #E0A36B; } .cp.m3 i { background: #E0A36B; }
+.cp-t { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.cp-t b { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cp-t small { font-size: 9.5px; color: #9FB4C7; font-weight: 700; }
+.cp.none { color: #5F7A91; font-size: 11px; font-weight: 700; } .cp.empty { grid-column: span 3; color: #6F8AA1; font-size: 11px; font-weight: 700; padding-left: 4px; }
+.gm-sec { font-size: 12px; font-weight: 800; letter-spacing: .6px; color: var(--sub); margin: 14px 2px 6px; }
+#games-body .game-row { margin-bottom: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.game-row.done { opacity: .85; } .pill.win { background: #FFF2D1; }
+.cp.empty { grid-column: 2 / 5; }
+.gm-fix .champ2 { margin-top: 6px; }
