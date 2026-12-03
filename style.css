@@ -1561,3 +1561,12 @@ html { overscroll-behavior: none; }
 .okey-mode .sheet { max-height: 96vh; max-width: 560px; margin: 0 auto; }
 .okey-mode .gc-sheet .gc-list { max-height: 42vh; }
 .okey-mode #toast, .okey-mode .toast { z-index: 130; }
+/* açılış yazısı hazır çizim: yazı tipi gelmeden de aynı şekil, iPhone'un ilk resmiyle aynı yer ve boy */
+.sp-title { position: absolute; left: 50%; top: 32vh; transform: translate(-50%, -50%); width: 38vw; max-width: 200px; margin: 0; padding: 0; line-height: 0; animation: none; aspect-ratio: 5164 / 1908; }
+.sp-title svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sp-t0 { fill: rgba(255,255,255,.18); }
+.sp-t1 { fill: #FFF; clip-path: inset(0 100% 0 0); animation: spFill 1.4s cubic-bezier(.45,.05,.35,1) .05s forwards; }
+.sp-quick .sp-t1 { animation-duration: .25s; animation-delay: 0s; }
+.sp-ship { width: 120px; bottom: 40px; animation: rock2 1.5s ease-in-out infinite; }
+@keyframes rock2 { 0%, 100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-5deg) translateY(-3px); } 75% { transform: rotate(5deg) translateY(-6px); } }
+.sp-title svg.sp-t0, .sp-title svg.sp-t1 { padding: 0; right: auto; }
