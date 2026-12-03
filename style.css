@@ -1579,3 +1579,8 @@ html { overscroll-behavior: none; }
 html, body { height: 100%; overflow: hidden; }
 #app { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: none; }
 .screen { min-height: 100%; }
+/* Tavla: maç uzunluğu seçimi (rakip listesinin üstünde) */
+.len-pick { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 12px; }
+.len-pick > span { font-size: 13px; font-weight: 600; color: var(--sub); }
+.seg.len-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.len-seg button { height: 36px; font-size: 13.5px; }

@@ -483,10 +483,11 @@ function topPeople() {
   return `<div class="top-people" id="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')).join('')}</span>
       <span>${n ? `<b class="on-n">${n} çevrimiçi</b>` : `${act.length} kişi`}</span></div>`;
 }
+const lenTxt = (c) => (c.match_to === 1 ? 'Tek el' : `${c.match_to || 5} sayılık`);
 function callCards() {
   return (S.calls || []).map((c) => c.created_by === me()
-    ? `<div class="call mine"><span class="call-ic">🎲</span><span class="grow"><b>Tavla davetin açık</b><span>Kabul eden ilk kişiyle maç başlar</span></span><button class="btn small" data-call-x="${c.id}">İptal</button></div>`
-    : `<div class="call"><span class="call-ic">🎲</span><span class="grow"><b>${esc(nameOf(c.created_by).split(' ')[0])} tavla arıyor</b><span>İlk kabul eden oynar</span></span><button class="btn small primary" data-call-ok="${c.id}">Oyna</button></div>`).join('');
+    ? `<div class="call mine"><span class="call-ic">🎲</span><span class="grow"><b>Tavla davetin açık</b><span>${lenTxt(c)} · Kabul eden ilk kişiyle başlar</span></span><button class="btn small" data-call-x="${c.id}">İptal</button></div>`
+    : `<div class="call"><span class="call-ic">🎲</span><span class="grow"><b>${esc(nameOf(c.created_by).split(' ')[0])} tavla arıyor</b><span>${lenTxt(c)} · İlk kabul eden oynar</span></span><button class="btn small primary" data-call-ok="${c.id}">Oyna</button></div>`).join('');
 }
 function bindCalls() {
   $app.querySelectorAll('[data-call-ok]').forEach((b) => b.onclick = async () => {
@@ -499,9 +500,9 @@ function bindCalls() {
     catch (e) { toast(errText(e)); }
   });
 }
-export async function openCall() {
+export async function openCall(len = 5) {
   try {
-    await rpc('open_call', { p_kind: 'tavla' });
+    await rpc('open_call', { p_kind: 'tavla', p_match: len });
     toast('Herkese haber gitti, ilk kabul eden seninle oynayacak 🎲', 3500);
     await loadSocial();
   } catch (e) { toast(errText(e)); }

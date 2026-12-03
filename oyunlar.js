@@ -244,16 +244,24 @@ function openCard(id) {
 
 function pickOpponent() {
   const list = activeMembers().filter((m) => m.user_id !== me());
+  let len = 5;
+  try { len = +localStorage.getItem('tayfa-tavla-uzunluk') || 5; } catch (_) { /* */ }
+  if (![1, 3, 5, 7].includes(len)) len = 5;
   openSheet(`${sheetHead('Kimle oynayacaksın?')}
+    <div class="len-pick"><span>Maç uzunluğu</span><div class="seg len-seg" id="len-seg">${[[1, 'Tek el'], [3, '3 sayı'], [5, '5 sayı'], [7, '7 sayı']].map(([v, t]) => `<button data-len="${v}" class="${v === len ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <button class="call-open" id="call-open"><span>🎲</span><span class="grow"><b>Tavla atan var mı?</b><small>Herkese haber gider, ilk kabul eden seninle oynar</small></span>${svg('chev')}</button>
     ${list.map((m) => `<button class="game-row" data-opp="${m.user_id}">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow name">${esc(m.display_name)}</div>${svg('chev')}</button>`).join('')}
     <button class="game-row" data-opp="${BOT_IDS[0]}">${avatar('Kaptan', BOT_IDS[0], 'lg')}<div class="grow"><div class="name">🤖 Kaptan</div><div class="small">Bot · zor oynar</div></div>${svg('chev')}</button>
-    <div class="field"><label for="match-to">Kaç sayılık maç?</label>
-      <select class="input" id="match-to"><option value="1">1 el</option><option value="3">3 sayı</option><option value="5" selected>5 sayı</option><option value="7">7 sayı</option></select></div>`, () => {
-    document.getElementById('call-open').onclick = () => { closeSheet(); openCall(); };
+`, () => {
+    document.querySelectorAll('[data-len]').forEach((b) => b.onclick = () => {
+      len = +b.dataset.len;
+      try { localStorage.setItem('tayfa-tavla-uzunluk', String(len)); } catch (_) { /* */ }
+      document.querySelectorAll('[data-len]').forEach((x) => x.classList.toggle('on', x === b));
+    });
+    document.getElementById('call-open').onclick = () => { closeSheet(); openCall(len); };
     document.querySelectorAll('[data-opp]').forEach((b) => b.onclick = async () => {
       try {
-        const id = await rpc('create_game', { p_opponent: b.dataset.opp, p_kind: 'tavla', p_match_to: +document.getElementById('match-to').value });
+        const id = await rpc('create_game', { p_opponent: b.dataset.opp, p_kind: 'tavla', p_match_to: len });
         closeSheet(); openGame(id);
       } catch (e) { toast(errText(e)); }
     });
