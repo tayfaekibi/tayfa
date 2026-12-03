@@ -1663,3 +1663,14 @@ html, body { height: 100%; overflow: hidden; }
 .si-row small { color: var(--sub); font-size: 13px; }
 .si-row.dim { opacity: .5; }
 .si-empty { margin: 0 0 6px; }
+
+/* Hava efekti (canvas): havaya göre gökyüzü tonu, aşağıya doğru yumuşakça kaybolur */
+.wx-fx { -webkit-mask-image: linear-gradient(#000 60%, transparent 100%); mask-image: linear-gradient(#000 60%, transparent 100%); }
+.wx-fx .wx-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wx-fx.k-cloud { background: linear-gradient(180deg, rgba(40,62,86,.55), rgba(27,47,69,0)); }
+.wx-fx.k-rain { background: linear-gradient(180deg, rgba(14,24,36,.45), rgba(23,38,54,0)); }
+.wx-fx.k-storm { background: linear-gradient(180deg, rgba(8,14,22,.55), rgba(21,35,49,0)); }
+.wx-fx.k-snow { background: linear-gradient(180deg, rgba(52,76,102,.5), rgba(30,50,72,0)); }
+.wx-fx.k-sun, .wx-fx.k-partly { background: linear-gradient(160deg, rgba(52,88,126,.55), rgba(27,47,69,0) 70%); }
+.wx-fx.k-night, .wx-fx.k-night-cloud { background: linear-gradient(180deg, rgba(6,12,22,.5), rgba(22,38,58,0)); }
+.wx-fx.k-fog { background: linear-gradient(180deg, rgba(60,78,96,.45), rgba(33,50,68,0)); }

@@ -48,29 +48,163 @@ export function chipHtml() {
   return `<button class="wx-chip" id="wx-chip" aria-label="Samsun ${Math.round(c.temperature_2m)} derece, ${k.t}"><span>${k.e}</span><b>${Math.round(c.temperature_2m)}°</b><small>${CITY}</small></button>`;
 }
 
-// Arkadaki canlı efekt
+// Arkadaki canlı efekt: tek bir canvas, katmanlı ve yumuşak (bulut, yağmur, kar, güneş, gece, fırtına, sis)
 export function fxHtml() {
   const c = now();
   if (!c || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return '';
   const k = kindOf(c.weather_code, !!c.is_day).k;
-  const n = (cnt, fn) => Array.from({ length: cnt }, (_, i) => fn(i)).join('');
-  let h = '';
-  if (k === 'sun' || k === 'partly') h += '<i class="wx-sun"></i>';
-  if (k === 'night' || k === 'night-cloud') {
-    h += '<i class="wx-moon"></i>' + n(18, (i) => `<i class="wx-star" style="left:${(i * 37) % 100}%;top:${(i * 23) % 70}%;animation-delay:${-(i % 5) * 0.7}s"></i>`);
-  }
-  if (k === 'partly' || k === 'cloud' || k === 'night-cloud' || k === 'rain' || k === 'storm' || k === 'snow') {
-    const cnt = k === 'partly' || k === 'night-cloud' ? 2 : 4;
-    h += n(cnt, (i) => `<i class="wx-cloud ${k === 'rain' || k === 'storm' ? 'dark' : ''}" style="top:${8 + (i * 19) % 46}%;animation-duration:${38 + i * 9}s;animation-delay:${-i * 13}s;transform:scale(${0.8 + (i % 3) * 0.25})"></i>`);
-  }
-  if (k === 'rain' || k === 'storm') h += n(34, (i) => `<i class="wx-drop" style="left:${(i * 29) % 100}%;animation-duration:${0.6 + (i % 5) * 0.08}s;animation-delay:${-(i * 0.13) % 1}s"></i>`);
-  if (k === 'storm') h += '<i class="wx-flash"></i>';
-  if (k === 'snow') h += n(26, (i) => `<i class="wx-flake" style="left:${(i * 47) % 100}%;width:${3 + (i % 3) * 1.5}px;height:${3 + (i % 3) * 1.5}px;animation-duration:${7 + (i * 13) % 7}s;animation-delay:${-((i * 29) % 14)}s;--dx:${(i % 2 ? 1 : -1) * (8 + (i % 4) * 6)}px"></i>`);
-  if (k === 'fog') h += n(3, (i) => `<i class="wx-fog" style="top:${20 + i * 25}%;animation-delay:${-i * 6}s"></i>`);
-  return `<div class="wx-fx k-${k}" aria-hidden="true">${h}</div>`;
+  return `<div class="wx-fx k-${k}" aria-hidden="true"><canvas class="wx-cv" data-k="${k}"></canvas></div>`;
 }
 
-// 10 günlük tahmin
+const FX = { cv: null, x: null, k: '', W: 0, H: 0, D: 1, L: [], P: [], S: [], flash: 0, nextF: 0, bolt: null, t0: 0, raf: 0 };
+const R = Math.random;
+function makeCloud(w, h, tone, soft) {
+  const D = FX.D, c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
+  const g = c.getContext('2d'); g.scale(D, D);
+  try { g.filter = `blur(${soft}px)`; } catch (_) { /* */ }
+  const n = 14 + Math.floor(R() * 8);
+  for (let i = 0; i < n; i++) {
+    const px = w * 0.18 + R() * w * 0.64, py = h * 0.42 - Math.sin((px / w) * Math.PI) * h * 0.18 + R() * h * 0.18, r = h * (0.16 + R() * 0.2);
+    const gr = g.createRadialGradient(px, py - r * 0.25, r * 0.1, px, py, r);
+    gr.addColorStop(0, `rgba(${tone},.95)`); gr.addColorStop(1, `rgba(${tone},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
+  }
+  g.filter = 'none'; g.globalCompositeOperation = 'source-atop';
+  const sh = g.createLinearGradient(0, 0, 0, h); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(40,60,85,.55)');
+  g.fillStyle = sh; g.fillRect(0, 0, w, h);
+  return c;
+}
+function layer(n, scale, alpha, speed, tone, soft, yMin, yMax) {
+  for (let i = 0; i < n; i++) {
+    const w = (150 + R() * 110) * scale, h = w * 0.45;
+    FX.L.push({ img: makeCloud(w, h, tone, soft), w, h, x: R() * (FX.W + w) - w, y: yMin + R() * (yMax - yMin), a: alpha * (0.75 + R() * 0.5), v: speed * (0.7 + R() * 0.6) });
+  }
+}
+function fxInit() {
+  const { k, W, H } = FX; FX.L = []; FX.P = []; FX.S = []; FX.bolt = null; FX.flash = 0;
+  if (k === 'cloud') { layer(3, 0.7, 0.16, 0.05, '205,220,236', 6, 0, 70); layer(3, 1, 0.22, 0.11, '226,236,246', 4, 20, 120); }
+  if (k === 'partly') { layer(2, 0.8, 0.18, 0.06, '226,236,246', 5, 30, 110); }
+  if (k === 'night-cloud') { layer(3, 0.9, 0.12, 0.06, '170,185,210', 6, 10, 110); }
+  if (k === 'rain') { layer(3, 0.9, 0.2, 0.07, '150,168,188', 5, -10, 60); layer(2, 1.2, 0.24, 0.14, '130,150,172', 4, 0, 80); }
+  if (k === 'storm') { layer(3, 1, 0.26, 0.1, '110,128,150', 5, -15, 60); layer(2, 1.3, 0.3, 0.2, '95,112,135', 4, 0, 70); }
+  if (k === 'snow') layer(3, 1, 0.16, 0.05, '215,225,238', 6, -10, 60);
+  if (k === 'fog') for (let i = 0; i < 5; i++) FX.L.push({ fog: 1, y: 40 + i * (H - 60) / 5, x: R() * W, a: 0.06 + R() * 0.06, v: 0.06 + R() * 0.08, h: 60 + R() * 40 });
+  if (k === 'rain' || k === 'storm') {
+    const n = k === 'storm' ? 140 : 100;
+    for (let i = 0; i < n; i++) { const z = Math.pow(R(), 1.6); FX.P.push({ x: R() * W * 1.2, y: R() * H, z, l: 6 + z * 16, v: 5 + z * 7 }); }
+  }
+  if (k === 'snow') for (let i = 0; i < 90; i++) { const z = Math.pow(R(), 1.4); FX.P.push({ x: R() * W, y: R() * H, z, r: 0.8 + z * 2.6, v: 0.2 + z * 0.55, p: R() * 6.28, w: 4 + R() * 10, f: 0.6 + R() * 0.8 }); }
+  if (k === 'night' || k === 'night-cloud') {
+    for (let i = 0; i < (k === 'night' ? 70 : 35); i++) FX.S.push({ x: R() * W, y: R() * H * 0.8, r: R() < 0.9 ? 0.35 + R() * 0.6 : 1 + R() * 0.6, p: R() * 6.28, s: 0.3 + R() * 1.4, b: 0.3 + R() * 0.6 });
+  }
+  if (k === 'sun' || k === 'partly') for (let i = 0; i < 14; i++) FX.S.push({ x: R() * W, y: R() * H, r: 1 + R() * 2.5, v: 0.05 + R() * 0.12, p: R() * 6.28 });
+  FX.nextF = performance.now() + 2500;
+}
+function mkBolt() {
+  const { W, H } = FX; const pts = [[W * (0.25 + R() * 0.5), 0]];
+  while (pts[pts.length - 1][1] < H * 0.7) { const [a, b] = pts[pts.length - 1]; pts.push([a + (R() - 0.5) * 26, b + 8 + R() * 16]); }
+  return pts;
+}
+function fxFrame(t) {
+  FX.raf = 0;
+  const cv = FX.cv;
+  if (!cv || !cv.isConnected) { FX.cv = null; return; }
+  if (document.hidden) { FX.raf = requestAnimationFrame(fxFrame); FX.t0 = t; return; }
+  const dt = Math.min(40, t - (FX.t0 || t)) / 16.7; FX.t0 = t;
+  const { x, W, H, k } = FX;
+  const SX = W - 44, SY = Math.min(100, H * 0.4); // güneş/ay: selamlamanın sağındaki boşluk
+  x.clearRect(0, 0, W, H);
+  if (k === 'sun' || k === 'partly') {
+    const kk = 1 + 0.05 * Math.sin(t / 2600);
+    const g = x.createRadialGradient(SX, SY, 0, SX, SY, 230 * kk);
+    g.addColorStop(0, 'rgba(255,224,170,.42)'); g.addColorStop(0.18, 'rgba(255,205,140,.2)'); g.addColorStop(0.5, 'rgba(255,190,120,.06)'); g.addColorStop(1, 'rgba(255,190,120,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.save(); x.globalCompositeOperation = 'lighter'; x.translate(SX, SY); x.rotate(t / 45000);
+    for (let i = 0; i < 12; i++) {
+      x.rotate(Math.PI / 6);
+      const rg = x.createLinearGradient(0, 0, 260, 0); rg.addColorStop(0, 'rgba(255,225,170,.07)'); rg.addColorStop(1, 'rgba(255,225,170,0)');
+      x.fillStyle = rg; x.beginPath(); x.moveTo(0, 0); x.lineTo(260, -9 - (i % 3) * 5); x.lineTo(260, 9 + (i % 3) * 5); x.fill();
+    }
+    x.restore();
+    FX.S.forEach((s) => {
+      s.y -= s.v * dt; s.p += 0.01 * dt; if (s.y < -5) { s.y = H + 5; s.x = R() * W; }
+      x.fillStyle = `rgba(255,235,200,${0.18 + 0.15 * Math.sin(s.p)})`; x.beginPath(); x.arc(s.x + Math.sin(s.p) * 6, s.y, s.r, 0, 7); x.fill();
+    });
+  }
+  if (k === 'night' || k === 'night-cloud') {
+    const g = x.createRadialGradient(SX, SY, 0, SX, SY, 140); g.addColorStop(0, 'rgba(190,210,255,.2)'); g.addColorStop(1, 'rgba(190,210,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.save(); x.translate(SX, SY); x.fillStyle = 'rgba(240,244,255,.92)'; x.beginPath(); x.arc(0, 0, 13, 0, 7); x.fill();
+    x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(5, -4, 11.5, 0, 7); x.fill(); x.restore();
+    FX.S.forEach((s) => {
+      const a = s.b * (0.55 + 0.45 * Math.sin(s.p + (t / 1000) * s.s));
+      x.fillStyle = `rgba(255,255,255,${a})`; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill();
+      if (s.r > 1) { x.fillStyle = `rgba(200,220,255,${a * 0.25})`; x.beginPath(); x.arc(s.x, s.y, s.r * 3, 0, 7); x.fill(); }
+    });
+  }
+  FX.L.forEach((c) => {
+    if (c.fog) {
+      x.save();
+      const g = x.createLinearGradient(0, c.y - c.h / 2, 0, c.y + c.h / 2);
+      g.addColorStop(0, 'rgba(215,225,236,0)'); g.addColorStop(0.5, `rgba(215,225,236,${c.a})`); g.addColorStop(1, 'rgba(215,225,236,0)');
+      x.fillStyle = g; c.x = (c.x + c.v * dt) % (W * 2); x.translate(c.x - W, 0); x.fillRect(-W, c.y - c.h / 2, W * 3, c.h); x.restore();
+      return;
+    }
+    x.globalAlpha = c.a; x.drawImage(c.img, c.x, c.y, c.w, c.h); x.globalAlpha = 1;
+    c.x += c.v * dt; if (c.x > W + 10) { c.x = -c.w - R() * 40; c.y = Math.max(-20, c.y + (R() - 0.5) * 20); }
+  });
+  if (k === 'rain' || k === 'storm') {
+    const wind = k === 'storm' ? 0.32 : 0.18; x.lineCap = 'round';
+    FX.P.forEach((p) => {
+      const a = 0.06 + p.z * 0.3;
+      const g = x.createLinearGradient(p.x, p.y, p.x - p.l * wind, p.y + p.l);
+      g.addColorStop(0, 'rgba(200,222,245,0)'); g.addColorStop(1, `rgba(200,222,245,${a})`);
+      x.strokeStyle = g; x.lineWidth = 0.5 + p.z * 0.9; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.l * wind, p.y + p.l); x.stroke();
+      p.y += p.v * dt * 0.55; p.x -= p.v * wind * dt * 0.55; if (p.y > H) { p.y = -20 - R() * 40; p.x = R() * W * 1.25; }
+    });
+  }
+  if (k === 'snow') {
+    FX.P.forEach((p) => {
+      p.p += 0.01 * p.f * dt; const px = p.x + Math.sin(p.p) * p.w;
+      if (p.z < 0.35) { x.fillStyle = `rgba(255,255,255,${0.18 + p.z * 0.4})`; x.beginPath(); x.arc(px, p.y, p.r * 1.6, 0, 7); x.fill(); }
+      else {
+        const g = x.createRadialGradient(px, p.y, 0, px, p.y, p.r);
+        g.addColorStop(0, `rgba(255,255,255,${0.55 + p.z * 0.4})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = g; x.beginPath(); x.arc(px, p.y, p.r, 0, 7); x.fill();
+      }
+      p.y += p.v * dt; if (p.y > H + 6) { p.y = -6; p.x = R() * W; }
+    });
+  }
+  if (k === 'storm') {
+    if (t > FX.nextF) { FX.flash = 1; FX.bolt = R() < 0.6 ? mkBolt() : null; FX.nextF = t + 8000 + R() * 10000; }
+    if (FX.flash > 0) {
+      const f = FX.flash > 0.7 ? FX.flash : FX.flash * 0.6;
+      x.fillStyle = `rgba(210,225,255,${f * 0.16})`; x.fillRect(0, 0, W, H);
+      if (FX.bolt && FX.flash > 0.55) {
+        x.strokeStyle = `rgba(235,242,255,${(FX.flash - 0.5) * 1.4})`; x.lineWidth = 1.4; x.shadowColor = 'rgba(200,220,255,.9)'; x.shadowBlur = 12;
+        x.beginPath(); FX.bolt.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.stroke(); x.shadowBlur = 0;
+      }
+      FX.flash -= 0.045 * dt;
+    }
+  }
+  FX.raf = requestAnimationFrame(fxFrame);
+}
+// Sayfada efekt kutusu belirdiğinde (ana sayfa her çizildiğinde) motoru ona bağla
+function fxAttach() {
+  const cv = document.querySelector('.wx-cv');
+  if (!cv) return;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv === FX.cv && w === FX.W && h === FX.H) return;
+  if (!w || !h) return;
+  const sameKind = FX.k === cv.dataset.k && FX.W === w && FX.H === h && FX.L.length;
+  FX.cv = cv; FX.x = cv.getContext('2d'); FX.D = Math.min(2, window.devicePixelRatio || 1);
+  FX.W = w; FX.H = h; cv.width = Math.round(w * FX.D); cv.height = Math.round(h * FX.D); FX.x.setTransform(FX.D, 0, 0, FX.D, 0, 0);
+  if (!sameKind) { FX.k = cv.dataset.k; fxInit(); }
+  if (!FX.raf) { FX.t0 = 0; FX.raf = requestAnimationFrame(fxFrame); }
+}
+setInterval(fxAttach, 400);
+new MutationObserver(() => fxAttach()).observe(document.documentElement, { childList: true, subtree: true });
+
 export async function openForecast() {
   openSheet(`${sheetHead(`${CITY} hava durumu`)}<div id="wx-body"><p class="sub" style="text-align:center;padding:20px">Yükleniyor…</p></div>`, async () => {
     const d = await load();
