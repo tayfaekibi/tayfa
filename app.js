@@ -438,6 +438,7 @@ async function loadData() {
   if (isAdmin()) S.invites = (await rpc('list_invites')) || [];
   saveSnapshot();
   Sohbet.loadUnread().catch(() => {});
+  if (!S._chatPre) { S._chatPre = true; setTimeout(() => { if (!(S.view === 'main' && S.tab === 'chat')) Sohbet.prefetch(); }, 1500); }
   loadInbox().catch(() => {});
   loadOnThisDay().catch(() => {});
   Quiz.loadQuiz().catch(() => {});
@@ -1467,6 +1468,7 @@ async function diagLine() {
 async function logout() {
   if (!confirm('Çıkış yapmak istiyor musun? Bu cihaza bildirim gelmeyi bırakır.')) return;
   await disablePushForThisDevice();
+  await Sohbet.clearCache();
   await sb.auth.signOut();
 }
 

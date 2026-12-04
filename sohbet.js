@@ -108,10 +108,14 @@ export async function mount() {
   fitViewport();
   loadOutbox(); C.editing = null;
   try {
+    if (!C.list.length) await loadCache();          // telefonda saklanan son mesajlar: anında görünür
+    if (C.list.length) { drawList(true); bindOlder(); C.drawnOnce = true; }
     dev = await E.ensureDevice(me(), rpc);
-    await loadMessages();
     subscribe();
-    drawList(true);
+    await refreshLatest();                           // sunucudan son 30 mesaj (yeni, düzenlenen, silinen)
+    if (!C.mounted) return;
+    drawList(!C.drawnOnce || nearBottom()); C.drawnOnce = true;
+    bindOlder();
     markRead();
     loadPin();
     flushOutbox();
@@ -173,22 +177,131 @@ document.addEventListener('focusin', () => setTimeout(onVV, 50));
 function fitViewport() { onVV(); }
 
 // ------------------------------------------------------------------ veri
-async function loadMessages() {
-  const { data, error } = await sb.from('messages').select('*').eq('group_id', S.ctx.group_id).is('game_id', null).is('tournament_id', null)
-    .order('created_at', { ascending: false }).limit(200);
-  if (error) throw error;
-  C.list = (data || []).reverse();
-  await Promise.all(C.list.map(decrypt));
-  const ids = C.list.map((m) => m.id);
+// ------------------------------------------------------------------ hızlı yükleme
+// Sohbet son 30 mesajla açılır; yukarı kaydırdıkça 30'ar eski mesaj gelir.
+// Son 100 mesaj telefonda bu cihaza özel anahtarla şifreli saklanır (uygulama açılınca anında görünür).
+const PAGE = 30;
+C.hasMore = true; C.loadingOlder = false; C.drawnOnce = false; C.loadP = null;
+async function fetchPage(before, limit = PAGE) {
+  const data = await rpc('chat_page', { p_device: dev.id, p_before: before || null, p_limit: limit });
+  return (data || []).reverse();
+}
+async function sideData(ids) {
   const [r, rd] = await Promise.all([
     ids.length ? sb.from('message_reactions').select('*').in('message_id', ids) : { data: [] },
     sb.from('chat_reads').select('*').eq('group_id', S.ctx.group_id),
+    loadSnapViews().catch(() => {}),
   ]);
-  C.reactions = r.data || [];
-  C.reads = rd.data || [];
-  await loadSnapViews();
-  cleanSnaps();
+  return [r.data || [], rd.data || []];
 }
+// Son sayfayı çek ve elimizdekiyle birleştir (yeni gelenler eklenir, düzenlenenler yenilenir, silinenler çıkar)
+function refreshLatest() {
+  if (C.loadP) return C.loadP;
+  C.loadP = (async () => {
+    const rows = await fetchPage(null, PAGE);
+    const oldest = rows[0]?.created_at;
+    const ids = new Set(rows.map((m) => m.id));
+    // bu aralıkta olup sunucuda artık olmayanlar silinmiş
+    let list = C.list.filter((m) => m._out || !oldest || m.created_at < oldest || ids.has(m.id));
+    const byId = new Map(list.map((m) => [m.id, m]));
+    for (const m of rows) {
+      const old = byId.get(m.id);
+      if (old && old.ciphertext !== m.ciphertext) C.plain.delete(m.id);
+      byId.set(m.id, old ? { ...old, ...m } : m);
+    }
+    list = [...byId.values()].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+    if (C.list.length === 0 && rows.length < PAGE) C.hasMore = false;
+    await Promise.all(rows.map((m) => decrypt(byId.get(m.id))));
+    // telefonda saklanan ses/anlık mesajların çalma anahtarı (sayfa dışındakiler)
+    await Promise.all(list.filter((m) => (m.kind === 'voice' || m.kind === 'snap') && !C.keys.has(m.id)).map(decrypt));
+    C.list = list;
+    const [re, rd] = await sideData(C.list.map((m) => m.id));
+    C.reactions = re; C.reads = rd;
+    cleanSnaps();
+    saveCache();
+  })().finally(() => { C.loadP = null; });
+  return C.loadP;
+}
+// Yukarı kaydırınca eski mesajlar
+async function loadOlder() {
+  if (C.loadingOlder || !C.hasMore || !C.list.length || !dev) return;
+  const l = document.getElementById('chat-list'); if (!l) return;
+  C.loadingOlder = true; l.classList.add('loading-older');
+  try {
+    const rows = await fetchPage(C.list[0].created_at, PAGE);
+    if (rows.length < PAGE) C.hasMore = false;
+    const fresh = rows.filter((m) => !C.list.some((x) => x.id === m.id));
+    await Promise.all(fresh.map(decrypt));
+    if (fresh.length) {
+      const r = await sb.from('message_reactions').select('*').in('message_id', fresh.map((m) => m.id));
+      C.reactions = C.reactions.concat(r.data || []);
+      const h = l.scrollHeight, y = l.scrollTop;
+      C.list = fresh.concat(C.list);
+      drawList(false);
+      l.scrollTop = y + (l.scrollHeight - h);       // okunan yer sabit kalsın
+    }
+  } catch (e) { console.warn(e); } finally { C.loadingOlder = false; l.classList.remove('loading-older'); }
+}
+function bindOlder() {
+  const l = document.getElementById('chat-list');
+  if (!l || l._older) return;
+  l._older = true;
+  l.addEventListener('scroll', () => { if (l.scrollTop < 400) loadOlder(); }, { passive: true });
+}
+// Uygulama açılınca arka planda hazırla (Sohbet sekmesine geçince beklemeden açılsın)
+export async function prefetch() {
+  try {
+    if (C.list.length || !S.ctx?.group_id) return;
+    await loadCache();
+    dev = dev || await E.ensureDevice(me(), rpc);
+    await refreshLatest();
+  } catch (e) { console.warn('sohbet ön yükleme', e); }
+}
+
+// --- telefonda şifreli saklama (IndexedDB, bu cihaza özel, dışarı alınamaz anahtar)
+const CACHE_N = 100;
+function cdb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('tayfa-sohbet', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('c');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function cget(k) { const db = await cdb(); return new Promise((res) => { const q = db.transaction('c').objectStore('c').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); }
+async function cput(k, v) { const db = await cdb(); return new Promise((res) => { const t = db.transaction('c', 'readwrite'); t.objectStore('c').put(v, k); t.oncomplete = res; t.onerror = res; }); }
+async function cacheKey() {
+  let k = await cget('key');
+  if (!k) { k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await cput('key', k); }
+  return k;
+}
+const cacheId = () => `${me()}|${S.ctx.group_id}`;
+async function loadCache() {
+  try {
+    const rec = await cget(cacheId()); if (!rec) return;
+    const key = await cacheKey();
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv }, key, rec.data);
+    const o = JSON.parse(new TextDecoder().decode(pt));
+    if (C.list.length) return;
+    C.list = o.list || []; C.reactions = o.reactions || []; C.reads = o.reads || [];
+    (o.plain || []).forEach(([id, v]) => { if (!C.plain.has(id)) C.plain.set(id, v); });
+  } catch (e) { console.warn('sohbet önbelleği okunamadı', e); }
+}
+let saveT = null;
+function saveCache() {
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    try {
+      const list = C.list.filter((m) => !m._out).slice(-CACHE_N);
+      const ids = new Set(list.map((m) => m.id));
+      const o = { list, reactions: C.reactions.filter((r) => ids.has(r.message_id)), reads: C.reads,
+        plain: list.filter((m) => C.plain.has(m.id) && !C.plain.get(m.id)?.err).map((m) => [m.id, C.plain.get(m.id)]) };
+      const key = await cacheKey(); const iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o)));
+      await cput(cacheId(), { iv, data });
+    } catch (e) { console.warn('sohbet önbelleği yazılamadı', e); }
+  }, 800);
+}
+export async function clearCache() { try { const db = await cdb(); db.transaction('c', 'readwrite').objectStore('c').clear(); } catch (_) { /* */ } }
 
 // ------------------------------------------------------------------ sohbette arama (şifreli: telefonda çözülmüş mesajlarda aranır)
 const SR = { older: [], done: false, q: '' };
@@ -203,10 +316,7 @@ function srSnippet(t, q) {
 async function loadOlderBatch() {
   const oldest = (SR.older[0] || C.list[0]);
   if (!oldest || SR.done) { SR.done = true; return 0; }
-  const { data, error } = await sb.from('messages').select('*').eq('group_id', S.ctx.group_id).is('game_id', null).is('tournament_id', null)
-    .lt('created_at', oldest.created_at).order('created_at', { ascending: false }).limit(300);
-  if (error) throw error;
-  const rows = (data || []).reverse();
+  const rows = await fetchPage(oldest.created_at, 300);
   if (rows.length < 300) SR.done = true;
   await Promise.all(rows.map(decrypt));
   SR.older = rows.concat(SR.older);
@@ -266,7 +376,9 @@ async function jumpToMsg(id) {
 }
 
 async function decrypt(m) {
-  if (m.kind === 'system' || C.plain.has(m.id)) return;
+  if (!m || m.kind === 'system') return;
+  if (C.plain.has(m.id) && !C.plain.get(m.id)?.err && ((m.kind !== 'voice' && m.kind !== 'snap') || C.keys.has(m.id))) return;
+  if (!dev) return;
   try {
     const r = await E.open(m, dev);
     if (!r) { C.plain.set(m.id, { err: 'locked' }); return; }
@@ -302,7 +414,7 @@ function subscribe() {
       await decrypt(m);
       C.list.push(m);
       C.typing.delete(m.sender);
-      drawList(nearBottom()); drawTyping();
+      drawList(nearBottom()); drawTyping(); saveCache();
       if (document.visibilityState === 'visible') markRead();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'snap_views' }, async () => { await loadSnapViews(); drawList(false); })

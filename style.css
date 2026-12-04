@@ -1762,3 +1762,7 @@ body.kb-open .chat-sub { display: none; }
 :root[data-theme="dark"] .mr-st.win { background: rgba(242,201,76,.14); color: #F2C94C; }
 :root[data-theme="dark"] .mr-st.wait { background: #223444; }
 :root[data-theme="dark"] .mrow.my { border-color: rgba(224,96,63,.55); box-shadow: 0 0 0 3px rgba(224,96,63,.1); }
+/* Sohbet: yukarı kaydırınca eski mesajlar yüklenirken üstte çark */
+#chat-list.loading-older::before { content: ''; display: block; width: 20px; height: 20px; margin: 10px auto; border-radius: 50%;
+  border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
