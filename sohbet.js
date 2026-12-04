@@ -56,7 +56,7 @@ export function tabView() {
       <div id="mention-bar" class="mention-bar"></div>
       <div class="composer-row">
         <label class="hidden" for="msg-in">Mesaj</label>
-        <button class="round-btn ghost snap-btn" id="snap-btn" aria-label="Anlık gönder">${svg('camera')}</button>
+        <button class="round-btn ghost snap-btn att-btn" id="snap-btn" aria-label="Ekle: anlık, konum, anket">${svg('plus')}</button>
         <input type="file" id="snap-file" accept="image/*" class="hidden">
         <textarea id="msg-in" rows="1" maxlength="2000" placeholder="Mesaj yaz, @ ile birini çağır"></textarea>
         <button class="round-btn" id="send-btn" aria-label="Sesli mesaj için basılı tut">${svg('mic')}</button>
@@ -192,6 +192,7 @@ async function sideData(ids) {
     sb.from('chat_reads').select('*').eq('group_id', S.ctx.group_id),
     loadSnapViews().catch(() => {}),
   ]);
+  await loadVotes(C.list.filter((m) => ids.includes(m.id)));
   return [r.data || [], rd.data || []];
 }
 // Son sayfayı çek ve elimizdekiyle birleştir (yeni gelenler eklenir, düzenlenenler yenilenir, silinenler çıkar)
@@ -235,6 +236,7 @@ async function loadOlder() {
     if (fresh.length) {
       const r = await sb.from('message_reactions').select('*').in('message_id', fresh.map((m) => m.id));
       C.reactions = C.reactions.concat(r.data || []);
+      await loadVotes(fresh);
       const h = l.scrollHeight, y = l.scrollTop;
       C.list = fresh.concat(C.list);
       drawList(false);
@@ -282,7 +284,7 @@ async function loadCache() {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv }, key, rec.data);
     const o = JSON.parse(new TextDecoder().decode(pt));
     if (C.list.length) return;
-    C.list = o.list || []; C.reactions = o.reactions || []; C.reads = o.reads || [];
+    C.list = o.list || []; C.reactions = o.reactions || []; C.reads = o.reads || []; C.votes = o.votes || [];
     (o.plain || []).forEach(([id, v]) => { if (!C.plain.has(id)) C.plain.set(id, v); });
   } catch (e) { console.warn('sohbet önbelleği okunamadı', e); }
 }
@@ -293,7 +295,7 @@ function saveCache() {
     try {
       const list = C.list.filter((m) => !m._out).slice(-CACHE_N);
       const ids = new Set(list.map((m) => m.id));
-      const o = { list, reactions: C.reactions.filter((r) => ids.has(r.message_id)), reads: C.reads,
+      const o = { list, reactions: C.reactions.filter((r) => ids.has(r.message_id)), reads: C.reads, votes: (C.votes || []).filter((v) => ids.has(v.message_id)),
         plain: list.filter((m) => C.plain.has(m.id) && !C.plain.get(m.id)?.err).map((m) => [m.id, C.plain.get(m.id)]) };
       const key = await cacheKey(); const iv = crypto.getRandomValues(new Uint8Array(12));
       const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o)));
@@ -306,7 +308,7 @@ export async function clearCache() { try { const db = await cdb(); db.transactio
 // ------------------------------------------------------------------ sohbette arama (şifreli: telefonda çözülmüş mesajlarda aranır)
 const SR = { older: [], done: false, q: '' };
 const fold = (t) => (t || '').toLocaleLowerCase('tr-TR').replace(/[ıi̇]/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a');
-function srText(m) { return m.kind === 'text' ? C.plain.get(m.id)?.t || '' : ''; }
+function srText(m) { const p = C.plain.get(m.id) || {}; return m.kind === 'text' ? p.t || '' : m.kind === 'poll' ? p.poll?.q || '' : m.kind === 'location' ? p.loc?.name || '' : ''; }
 function srSnippet(t, q) {
   const f = fold(t), i = f.indexOf(fold(q));
   if (i < 0) return esc(t.slice(0, 120));
@@ -338,7 +340,7 @@ function drawSearch() {
   const q = SR.q;
   if (q.length < 2) { box.innerHTML = '<p class="small sr-hint">En az 2 harf yaz. Arama telefonunda yapılır, mesajlar şifreli kalır.</p>'; return; }
   const fq = fold(q);
-  const all = SR.older.concat(C.list).filter((m) => m.kind === 'text' && !m.deleted_at && fold(srText(m)).includes(fq)).reverse();
+  const all = SR.older.concat(C.list).filter((m) => srText(m) && fold(srText(m)).includes(fq)).reverse();
   const more = !SR.done ? `<button class="btn block sr-more" id="sr-more">Daha eski mesajlarda ara</button>` : (SR.older.length ? '<p class="small sr-hint">Tüm mesajlar tarandı</p>' : '');
   box.innerHTML = (all.length ? `<p class="si-h">${all.length} sonuç</p>` + all.slice(0, 80).map((m) => `<button class="sr-row" data-sr="${m.id}">${avatar(nameOf(m.sender), m.sender)}
       <span class="grow"><span class="sr-top"><b>${esc(nameOf(m.sender))}</b><small>${fmt.short(new Date(m.created_at))}</small></span><span class="sr-t">${srSnippet(srText(m), q)}</span></span></button>`).join('')
@@ -373,6 +375,196 @@ async function jumpToMsg(id) {
     row.scrollIntoView({ behavior: 'smooth', block: 'center' });
     row.classList.add('sr-hit'); setTimeout(() => row.classList.remove('sr-hit'), 2200);
   }, 280);
+}
+
+// ------------------------------------------------------------------ konum ve anket
+const kindText = (m) => {
+  const p = C.plain.get(m.id) || {};
+  return m.kind === 'voice' ? '🎤 Sesli mesaj' : m.kind === 'snap' ? '📸 Anlık' : m.kind === 'location' ? `📍 ${p.loc?.name || 'Konum'}`
+    : m.kind === 'poll' ? `📊 ${p.poll?.q || 'Anket'}` : '';
+};
+C.votes = [];
+async function loadVotes(rows) {
+  const want = rows.filter((m) => m && m.kind === 'poll').map((m) => m.id);
+  if (!want.length) return;
+  const { data } = await sb.from('poll_votes').select('message_id, user_id, opt').in('message_id', want);
+  C.votes = (C.votes || []).filter((v) => !want.includes(v.message_id)).concat(data || []);
+}
+async function sendSealed(kind, plain, extra = {}) {
+  const devs = await groupDevices();
+  const s = await E.seal(E.enc(plain), devs);
+  const row = { group_id: S.ctx.group_id, sender: me(), kind, iv: s.iv, ciphertext: s.ciphertext, epk: s.epk, keys: s.keys,
+    reply_to: C.replyTo, mentions: [], ...extra };
+  const { data, error } = await sb.from('messages').insert(row).select().single();
+  if (error) throw error;
+  C.plain.set(data.id, plain); C.keys.set(data.id, s.msgKey);
+  if (!C.list.some((x) => x.id === data.id)) C.list.push(data);
+  C.replyTo = null; drawReply(); drawList(true); saveCache();
+  return data;
+}
+function openAttach() {
+  openSheet(`${sheetHead('Gönder')}<div class="att-grid">
+    <button data-att="snap"><span style="background:#D65A31">${svg('camera')}</span>Anlık</button>
+    <button data-att="loc"><span style="background:#1D9E75">${svg('pin')}</span>Konum</button>
+    <button data-att="poll"><span style="background:#534AB7">${svg('poll')}</span>Anket</button></div>`, () => {
+    document.querySelector('[data-att=snap]').onclick = () => { const sf = document.getElementById('snap-file'); closeSheet(); sf.value = ''; sf.click(); };
+    document.querySelector('[data-att=loc]').onclick = () => { closeSheet(); setTimeout(locationFlow, 280); };
+    document.querySelector('[data-att=poll]').onclick = () => pollSheet();
+  });
+}
+
+// --- konum
+async function placeName(lat, lng) {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=tr&lat=${lat}&lon=${lng}`, { signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json(); const a = j.address || {};
+    const name = j.name || a.amenity || a.shop || a.tourism || a.leisure || a.road || a.neighbourhood || a.suburb || a.village || a.town || '';
+    const sub = [a.suburb || a.neighbourhood || a.village, a.town || a.city || a.county].filter((x, i, arr) => x && x !== name && arr.indexOf(x) === i).join(', ');
+    return { name: name || 'Seçilen konum', sub };
+  } catch (_) { return { name: 'Seçilen konum', sub: '' }; }
+}
+function locationFlow() {
+  Anilar.pickLocation({ lat: null }, async ({ lat, lng }) => {
+    setTimeout(() => locConfirm(lat, lng), 320);
+  }, { title: 'Konum gönder', ok: 'Devam', autoHere: true });
+}
+async function locConfirm(lat, lng) {
+  openSheet(`${sheetHead('Konum gönder')}
+    <div class="loc-card prev">${mapBox(lat, lng)}</div>
+    <div class="field" style="margin-top:12px"><label for="loc-name">Yer adı</label><input class="input" id="loc-name" maxlength="80" placeholder="Yer adı aranıyor…"></div>
+    <button class="btn primary block big" id="loc-go">Gönder</button>`, async () => {
+    paintMaps(document.querySelector('.sheet'));
+    const inp = document.getElementById('loc-name');
+    let sub = '';
+    placeName(lat, lng).then((x) => { if (!inp.value) inp.value = x.name; sub = x.sub; inp.placeholder = 'Yer adı'; });
+    document.getElementById('loc-go').onclick = async (e) => {
+      const btn = e.currentTarget; btn.disabled = true;
+      try { await sendSealed('location', { loc: { lat, lng, name: inp.value.trim() || 'Konum', sub } }); closeSheet(); }
+      catch (er) { toast('Gönderilemedi: ' + errText(er)); btn.disabled = false; }
+    };
+  });
+}
+// Mini harita: sadece ekranda görününce karolar yüklenir (sohbet açılışını yavaşlatmaz)
+const mapBox = (lat, lng) => `<div class="lmap" data-lat="${lat}" data-lng="${lng}"><span class="lpin">${svg('pin')}</span></div>`;
+function paintMap(el) {
+  if (el.dataset.done) return; el.dataset.done = '1';
+  const lat = +el.dataset.lat, lng = +el.dataset.lng, z = 15, T = 256;
+  const W = el.clientWidth || 240, H = el.clientHeight || 110;
+  const n = 2 ** z, wx = ((lng + 180) / 360) * T * n;
+  const r = (lat * Math.PI) / 180, wy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * T * n;
+  const x0 = wx - W / 2, y0 = wy - H / 2;
+  let html = '';
+  for (let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + W) / T); tx++) {
+    for (let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + H) / T); ty++) {
+      html += `<img alt="" loading="lazy" onerror="this.remove()" style=""left:${Math.round(tx * T - x0)}px;top:${Math.round(ty * T - y0)}px" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${tx}">`;
+    }
+  }
+  el.insertAdjacentHTML('afterbegin', html);
+}
+const mapIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) { paintMap(e.target); mapIO.unobserve(e.target); }
+}), { rootMargin: '200px' }) : null;
+function paintMaps(root) {
+  root?.querySelectorAll('.lmap:not([data-done])').forEach((el) => (mapIO ? mapIO.observe(el) : paintMap(el)));
+}
+function locBody(m, p) {
+  const l = p.loc; if (!l) return '<div class="msg-text">📍 Konum</div>';
+  const q = encodeURIComponent(l.name || 'Konum');
+  return `<div class="loc-card">${mapBox(l.lat, l.lng)}
+    <div class="loc-i"><b>${esc(l.name || 'Konum')}</b>${l.sub ? `<small>${esc(l.sub)}</small>` : ''}</div>
+    <div class="loc-b"><a href="https://maps.apple.com/?daddr=${l.lat},${l.lng}&dirflg=d" target="_blank" rel="noopener">${svg('route')}Yol tarifi</a><a href="https://maps.apple.com/?ll=${l.lat},${l.lng}&q=${q}" target="_blank" rel="noopener">${svg('map')}Haritada aç</a></div></div>`;
+}
+
+// --- anket
+function pollSheet() {
+  const st = { opts: ['', ''], multi: false, ends: 0 };
+  const endsAt = (k) => {
+    if (!k) return null;
+    if (k === 1) return new Date(Date.now() + 3600e3);
+    if (k === 3) return new Date(Date.now() + 864e5);
+    const d = new Date(); d.setHours(23, 59, 0, 0); return d <= new Date() ? new Date(Date.now() + 3600e3) : d;
+  };
+  const draw = () => `${sheetHead('Anket aç')}
+    <div class="field"><label for="pl-q">Soru</label><input class="input" id="pl-q" maxlength="140" placeholder="Cumartesi nereye gidelim?"></div>
+    <p class="section-title" style="margin:6px 0 6px">Seçenekler</p>
+    <div id="pl-opts">${st.opts.map((o, i) => `<div class="pl-opt"><input class="input" data-po="${i}" maxlength="60" placeholder="${i + 1}. seçenek" value="${esc(o)}">${st.opts.length > 2 ? `<button class="icon-btn" data-pdel="${i}" aria-label="Seçeneği sil">${svg('x')}</button>` : ''}</div>`).join('')}</div>
+    ${st.opts.length < 6 ? `<button class="btn block pl-add" id="pl-add">${svg('plus', 'class="ui-ic"')} Seçenek ekle</button>` : ''}
+    <label class="pl-tg"><span>Birden fazla seçilebilir</span><input type="checkbox" id="pl-multi" ${st.multi ? 'checked' : ''}><i></i></label>
+    <p class="section-title" style="margin:10px 0 6px">Bitiş</p>
+    <div class="seg pl-ends">${[[0, 'Süresiz'], [1, '1 saat'], [2, 'Bu akşam'], [3, '1 gün']].map(([v, t]) => `<button data-pe="${v}" class="${st.ends === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <button class="btn primary block big" id="pl-go" style="margin-top:14px">Anketi gönder</button>`;
+  const bind = () => {
+    const sync = () => { document.querySelectorAll('[data-po]').forEach((x) => { st.opts[+x.dataset.po] = x.value; }); st.multi = document.getElementById('pl-multi').checked; };
+    const redraw = () => { const q = document.getElementById('pl-q').value; sync(); const sh = document.querySelector('.sheet'); sh.innerHTML = '<div class="grab"></div>' + draw(); document.getElementById('pl-q').value = q; sh.querySelectorAll('[data-close]').forEach((b) => b.onclick = closeSheet); bind(); };
+    document.getElementById('pl-add')?.addEventListener('click', () => { sync(); st.opts.push(''); redraw(); document.querySelector(`[data-po="${st.opts.length - 1}"]`)?.focus(); });
+    document.querySelectorAll('[data-pdel]').forEach((b) => b.onclick = () => { sync(); st.opts.splice(+b.dataset.pdel, 1); redraw(); });
+    document.querySelectorAll('[data-pe]').forEach((b) => b.onclick = () => { st.ends = +b.dataset.pe; document.querySelectorAll('[data-pe]').forEach((x) => x.classList.toggle('on', x === b)); });
+    document.getElementById('pl-go').onclick = async (e) => {
+      sync();
+      const q = document.getElementById('pl-q').value.trim();
+      const opts = st.opts.map((o) => o.trim()).filter(Boolean);
+      if (!q) { toast('Soruyu yaz'); return; }
+      if (opts.length < 2) { toast('En az 2 seçenek yaz'); return; }
+      const btn = e.currentTarget; btn.disabled = true;
+      try {
+        const ends = endsAt(st.ends);
+        await sendSealed('poll', { poll: { q, opts } }, { poll_n: opts.length, poll_multi: st.multi, poll_ends: ends ? ends.toISOString() : null });
+        closeSheet();
+      } catch (er) { toast('Gönderilemedi: ' + errText(er)); btn.disabled = false; }
+    };
+  };
+  openSheet(draw(), bind);
+}
+const pollClosed = (m) => !!m.poll_closed_at || (m.poll_ends && new Date(m.poll_ends) <= new Date());
+function leftText(d) {
+  const ms = new Date(d) - Date.now(); if (ms <= 0) return 'bitti';
+  const h = Math.floor(ms / 3600e3), mn = Math.floor((ms % 3600e3) / 60e3);
+  return h >= 24 ? `${Math.round(h / 24)} gün kaldı` : h ? `${h} sa ${mn} dk kaldı` : `${Math.max(1, mn)} dk kaldı`;
+}
+function pollBody(m, p) {
+  const pl = p.poll; if (!pl) return '<div class="msg-text">📊 Anket</div>';
+  const vs = (C.votes || []).filter((v) => v.message_id === m.id);
+  const voters = new Set(vs.map((v) => v.user_id));
+  const counts = pl.opts.map((_, i) => vs.filter((v) => v.opt === i).length);
+  const max = Math.max(0, ...counts);
+  const closed = pollClosed(m);
+  const total = activeMembers().filter((x) => !isBot(x.user_id)).length;
+  const meta = closed ? 'Anket bitti' : `${m.poll_multi ? 'Birden fazla seçilebilir' : 'Tek seçim'}${m.poll_ends ? ' · ' + leftText(m.poll_ends) : ''}`;
+  return `<div class="poll" data-poll="${m.id}">
+    <b class="pq">${esc(pl.q)}</b><span class="pm">${svg('poll')}${meta}</span>
+    ${pl.opts.map((o, i) => {
+      const mine = vs.some((v) => v.opt === i && v.user_id === me());
+      const pct = voters.size ? Math.round((counts[i] / voters.size) * 100) : 0;
+      const who = vs.filter((v) => v.opt === i).slice(0, 3).map((v) => avatar(nameOf(v.user_id), v.user_id)).join('');
+      return `<button class="po ${mine ? 'on' : ''} ${closed && counts[i] === max && max ? 'win' : ''}" data-po="${i}" ${closed ? 'disabled' : ''}>
+        <span class="po-r"><i class="po-c ${m.poll_multi ? 'sq' : ''}">${mine ? svg('check') : ''}</i><span class="po-t">${esc(o)}</span><span class="po-w">${who}</span><b>${counts[i]}</b></span>
+        <span class="po-bar"><i style="width:${pct}%"></i></span></button>`;
+    }).join('')}
+    <div class="pf"><button class="pf-who" data-pwho="${m.id}">${voters.size}/${total} kişi oy verdi</button>${!closed && m.sender === me() ? `<button class="pf-end" data-pend="${m.id}">Bitir</button>` : ''}</div>
+  </div>`;
+}
+async function votePoll(id, opt) {
+  const m = C.list.find((x) => x.id === id); if (!m || pollClosed(m)) return;
+  const cur = (C.votes || []).filter((v) => v.message_id === id && v.user_id === me()).map((v) => v.opt);
+  let next;
+  if (m.poll_multi) next = cur.includes(opt) ? cur.filter((x) => x !== opt) : cur.concat(opt);
+  else next = cur.length === 1 && cur[0] === opt ? [] : [opt];
+  const before = C.votes;
+  C.votes = C.votes.filter((v) => !(v.message_id === id && v.user_id === me())).concat(next.map((o) => ({ message_id: id, user_id: me(), opt: o })));
+  drawList(false); navigator.vibrate?.(8);
+  try { await rpc('vote_poll', { p_msg: id, p_opts: next }); saveCache(); }
+  catch (e) { C.votes = before; drawList(false); toast(errText(e)); }
+}
+function pollWho(id) {
+  const m = C.list.find((x) => x.id === id); const pl = C.plain.get(id)?.poll; if (!m || !pl) return;
+  const vs = (C.votes || []).filter((v) => v.message_id === id);
+  const voted = new Set(vs.map((v) => v.user_id));
+  const not = activeMembers().filter((x) => !isBot(x.user_id) && !voted.has(x.user_id));
+  openSheet(`${sheetHead('Oylar')}<p class="pq" style="margin:-4px 0 10px">${esc(pl.q)}</p>
+    ${pl.opts.map((o, i) => { const us = vs.filter((v) => v.opt === i); return `<p class="si-h">${esc(o)} · ${us.length}</p>${us.map((v) => `<div class="si-row">${avatar(nameOf(v.user_id), v.user_id)}<span class="grow">${esc(nameOf(v.user_id))}</span></div>`).join('') || '<p class="small si-empty">Oy yok</p>'}`; }).join('')}
+    ${not.length ? `<p class="si-h">Oy vermedi · ${not.length}</p>${not.map((x) => `<div class="si-row dim">${avatar(x.display_name, x.user_id)}<span class="grow">${esc(x.display_name)}</span></div>`).join('')}` : ''}`);
 }
 
 async function decrypt(m) {
@@ -433,6 +625,9 @@ function subscribe() {
       if (!ids.length) return;
       const r = await sb.from('message_reactions').select('*').in('message_id', ids);
       C.reactions = r.data || []; drawList(false);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, async () => {
+      await loadVotes(C.list); drawList(false);
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reads' }, async () => {
       const rd = await sb.from('chat_reads').select('*').eq('group_id', S.ctx.group_id);
@@ -524,6 +719,8 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
   if (p.err === 'locked') body = `<span class="locked">${svg('lock')}Bu mesaj, bu cihaz kaydedilmeden önce gönderilmiş.</span>`;
   else if (p.err) body = `<span class="locked">${svg('lock')}Mesaj çözülemedi.</span>`;
   else if (m.kind === 'snap') body = snapBody(m);
+  else if (m.kind === 'location') body = locBody(m, p);
+  else if (m.kind === 'poll') body = pollBody(m, p);
   else if (m.kind === 'voice') body = `<div class="voice" data-voice="${m.id}"><button class="voice-play" aria-label="Oynat">${svg('play')}</button>
       <div class="voice-bar"><i></i></div><span class="voice-t">${fmtDur(m.duration_ms)}</span><button class="voice-speed" aria-label="Hız">${voiceSpeed()}</button></div>`;
   else body = `<div class="msg-text">${linkify(esc(p.t || ''))}</div>`;
@@ -531,7 +728,7 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
   if (m.reply_to) {
     const q = C.list.find((x) => x.id === m.reply_to);
     const qp = q ? C.plain.get(q.id) : null;
-    const qt = !q ? 'Silinmiş mesaj' : q.kind === 'voice' ? '🎤 Sesli mesaj' : q.kind === 'snap' ? '📸 Anlık' : qp?.t ? qp.t.slice(0, 90) : '🔒';
+    const qt = !q ? 'Silinmiş mesaj' : kindText(q) || (qp?.t ? qp.t.slice(0, 90) : '🔒');
     quote = `<div class="quote"><b>${esc(q ? nameOf(q.sender) : '')}</b>${esc(qt)}</div>`;
   }
   const rs = C.reactions.filter((r) => r.message_id === m.id);
@@ -539,18 +736,18 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
   rs.forEach((r) => { groups[r.emoji] = (groups[r.emoji] || 0) + 1; });
   const rx = Object.keys(groups).length ? `<div class="rx">${Object.entries(groups).map(([e, n]) => `<span data-rx="${e}" class="${rs.some((r) => r.user_id === me() && r.emoji === e) ? 'on' : ''}">${e}${n > 1 ? ' ' + n : ''}</span>`).join('')}</div>` : '';
   let seen = '';
-  if (mine && isMyLast) {
-    const n = C.reads.filter((r) => r.user_id !== me() && new Date(r.last_read_at) >= new Date(m.created_at)).length;
-    seen = ` · ${n ? n + ' kişi gördü' : 'gönderildi'}`;
-  }
-  const showTime = grp.last || seen || rx || m.edited_at;
-  const edited = m.edited_at ? ' · düzenlendi' : '';
+  const nRead = mine ? C.reads.filter((r) => r.user_id !== me() && new Date(r.last_read_at) >= new Date(m.created_at)).length : 0;
+  if (mine && isMyLast) seen = nRead ? `${nRead} kişi gördü` : 'gönderildi';
+  const edited = m.edited_at ? 'düzenlendi · ' : '';
+  const tick = mine ? `<i class="tk ${nRead ? 'read' : ''}">${nRead ? '✓✓' : '✓'}</i>` : '';
+  const stamp = `<span class="in-time">${edited}${time}${tick}</span>`;
+  const card = m.kind === 'location' || m.kind === 'poll';
   return `<div class="msg ${mine ? 'mine' : ''} ${grp.first ? 'g-first' : 'g-cont'} ${grp.last ? 'g-last' : 'g-more'}" data-msg="${m.id}">
     ${mine ? '' : grp.last ? avatar(nameOf(m.sender), m.sender) : '<span class="av-sp"></span>'}
     <div class="msg-col">
       ${mine || !grp.first ? '' : `<span class="msg-name">${esc(nameOf(m.sender).split(' ')[0])}</span>`}
-      <div class="bubble">${quote}${body}</div>${rx}
-      ${showTime ? `<span class="msg-time">${time}${edited}${seen}</span>` : ''}
+      <div class="bubble ${card ? 'b-card' : ''} ${m.kind === 'voice' ? 'b-voice' : ''}">${quote}${body}${card ? `<div class="card-time">${stamp}</div>` : stamp}</div>${rx}
+      ${seen ? `<span class="msg-time seen-t">${seen}</span>` : ''}
     </div></div>`;
 }
 const voiceSpeed = () => { try { return localStorage.getItem('tayfa-ses-hizi') || '1x'; } catch (_) { return '1x'; } };
@@ -563,6 +760,15 @@ function startReply(id) {
   document.getElementById('msg-in')?.focus();
 }
 function bindList(l) {
+  paintMaps(l);
+  l.querySelectorAll('[data-poll] [data-po]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); votePoll(b.closest('[data-poll]').dataset.poll, +b.dataset.po); });
+  l.querySelectorAll('[data-pwho]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); pollWho(b.dataset.pwho); });
+  l.querySelectorAll('[data-pend]').forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    if (!confirm('Anket bitirilsin mi? Bundan sonra oy verilemez.')) return;
+    try { await rpc('close_poll', { p_msg: b.dataset.pend }); const m = C.list.find((x) => x.id === b.dataset.pend); if (m) m.poll_closed_at = new Date().toISOString(); drawList(false); }
+    catch (er) { toast(errText(er)); }
+  });
   l.querySelectorAll('[data-msg]').forEach((el) => {
     let t = null, x0 = null, y0 = 0, dx = 0, swiping = false, ic = null;
     const cancel = () => { if (t) { clearTimeout(t); t = null; } };
@@ -667,7 +873,7 @@ function drawPin() {
   const el = document.getElementById('pin-bar'); if (!el) return;
   if (!C.pin) { el.innerHTML = ''; return; }
   const m = C.pin.m; const p = C.plain.get(m.id) || {};
-  const t = m.kind === 'voice' ? '🎤 Sesli mesaj' : m.kind === 'snap' ? '📸 Anlık' : p.t || '🔒 Şifreli mesaj';
+  const t = kindText(m) || p.t || '🔒 Şifreli mesaj';
   el.innerHTML = `<span class="ic">${svg('pinIt')}</span><span class="grow"><small>SABİT MESAJ · ${esc(nameOf(m.sender))}</small><span class="t">${esc(t)}</span></span>`;
   el.onclick = () => {
     const row = document.querySelector(`[data-msg="${m.id}"]`);
@@ -758,7 +964,7 @@ function drawReply() {
   if (!C.replyTo) { el.innerHTML = ''; return; }
   const q = C.list.find((x) => x.id === C.replyTo); const qp = q && C.plain.get(q.id);
   el.innerHTML = `<div class="reply-bar">${svg('reply', 'style="width:16px;height:16px;color:var(--accent);flex-shrink:0"')}<div style="flex:1;min-width:0"><b>Yanıtlanıyor: ${esc(q?.sender === me() ? 'kendi mesajın' : nameOf(q?.sender))}</b>
-    <span>${esc(q?.kind === 'voice' ? '🎤 Sesli mesaj' : q?.kind === 'snap' ? '📸 Anlık' : (qp?.t || '').slice(0, 80))}</span></div>
+    <span>${esc((q && kindText(q)) || (qp?.t || '').slice(0, 80))}</span></div>
     <button class="icon-btn" style="width:34px;height:34px;border:none" id="reply-x" aria-label="Yanıtı iptal et">${svg('x')}</button></div>`;
   document.getElementById('reply-x').onclick = () => { C.replyTo = null; drawReply(); };
 }
@@ -767,7 +973,7 @@ function drawReply() {
 let typingSent = 0;
 function bindComposer() {
   const sf = document.getElementById('snap-file');
-  document.getElementById('snap-btn').onclick = () => { sf.value = ''; sf.click(); };
+  document.getElementById('snap-btn').onclick = () => openAttach();
   sf.onchange = () => { const f = sf.files?.[0]; if (f) snapPreview(f); };
   const inp = document.getElementById('msg-in');
   const btn = document.getElementById('send-btn');
@@ -1362,7 +1568,7 @@ async function seenInfo(id) {
   const sameDay = (d) => new Date(d).toDateString() === new Date().toDateString();
   const when = (t) => (!t ? 'gördü' : sameDay(t) ? fmt.time(new Date(t)) : fmt.short(new Date(t)));
   const row = (u, right, dim) => `<div class="si-row ${dim ? 'dim' : ''}">${avatar(nameOf(u), u)}<span class="grow">${esc(nameOf(u))}</span><small>${right}</small></div>`;
-  const pv = m.kind === 'voice' ? '🎤 Sesli mesaj' : m.kind === 'snap' ? '📸 Anlık' : (C.plain.get(m.id)?.t || '').slice(0, 120);
+  const pv = kindText(m) || (C.plain.get(m.id)?.t || '').slice(0, 120);
   openSheet(`${sheetHead('Mesaj bilgisi')}
     <div class="si-msg">${esc(pv)}<small>${fmt.short(new Date(m.created_at))}</small></div>
     <p class="si-h ok">${svg('eye', 'class="ui-ic"')} Gördü · ${seen.length}</p>

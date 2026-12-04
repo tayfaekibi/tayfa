@@ -1766,3 +1766,105 @@ body.kb-open .chat-sub { display: none; }
 #chat-list.loading-older::before { content: ''; display: block; width: 20px; height: 20px; margin: 10px auto; border-radius: 50%;
   border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* ================= Sohbet: yeni görünüm (balonlar, saat, ✓✓, kartlar, yazma alanı) ================= */
+.msg .bubble { position: relative; padding: 7px 11px 6px; border-radius: 18px; font-size: 15px; line-height: 1.38; box-shadow: 0 1px 1.5px rgba(19,50,75,.08); }
+.msg.mine .bubble { background: var(--navy); border-color: var(--navy); color: #FFF; }
+.msg.mine .bubble a, .msg.mine .mention { color: #FFE1A6; }
+.msg:not(.mine).g-first .bubble { border-top-left-radius: 6px; }
+.msg.mine.g-last .bubble { border-bottom-right-radius: 6px; }
+.msg.mine.g-first:not(.g-last) .bubble { border-bottom-right-radius: 6px; }
+.in-time { float: right; display: inline-flex; align-items: center; gap: 3px; margin: 7px 0 -3px 10px; font-size: 10.5px; line-height: 1; color: #9A9088; white-space: nowrap; }
+.msg.mine .in-time { color: rgba(255,255,255,.62); }
+.tk { font-style: normal; font-size: 11px; letter-spacing: -2px; margin-right: 2px; }
+.tk.read { color: #7FC4FF; }
+.msg-text { display: inline; }
+.bubble.b-voice .in-time { float: none; display: flex; justify-content: flex-end; margin: 3px 0 0; }
+.seen-t { font-size: 10.5px; color: var(--sub); margin: 1px 4px 0; }
+.msg .quote { border-left: 3px solid var(--accent); background: rgba(201,69,42,.07); border-radius: 8px; padding: 4px 8px; }
+.msg .quote b { color: var(--accent); font-size: 12px; }
+.msg.mine .quote { border-left-color: #F4C542; background: rgba(255,255,255,.12); }
+.msg.mine .quote b { color: #F4C542; }
+.msg .voice-play { background: var(--accent); color: #FFF; }
+.msg.mine .voice-bar i { background: #F4C542; }
+.rx { margin-top: -8px; margin-left: 8px; position: relative; z-index: 1; }
+.msg.mine .rx { margin-left: 0; margin-right: 8px; }
+.rx span { box-shadow: 0 1px 2px rgba(0,0,0,.08); font-size: 12.5px; }
+/* kart mesajlar (konum, anket) */
+.bubble.b-card { padding: 0; overflow: hidden; width: 250px; max-width: 100%; }
+.card-time { display: flex; justify-content: flex-end; padding: 0 10px 6px; }
+.card-time .in-time { float: none; margin: 0; }
+.loc-card { display: flex; flex-direction: column; }
+.lmap { position: relative; height: 112px; overflow: hidden; background: #E3EAE4; }
+.lmap img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; -webkit-user-drag: none; }
+.lpin { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -28px 0 0 -15px; z-index: 2; color: #D65A31; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+.lpin svg { width: 30px; height: 30px; fill: #D65A31; stroke: #FFF; stroke-width: 1.5; }
+.loc-card.prev .lmap { height: 150px; border-radius: 14px; }
+.loc-i { padding: 8px 11px 2px; display: flex; flex-direction: column; }
+.loc-i b { font-size: 14px; font-weight: 700; }
+.loc-i small { font-size: 12px; color: var(--sub); }
+.msg.mine .loc-i small { color: rgba(255,255,255,.65); }
+.loc-b { display: flex; border-top: 1px solid var(--line); margin-top: 6px; }
+.msg.mine .loc-b { border-top-color: rgba(255,255,255,.14); }
+.loc-b a { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 0; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
+.msg.mine .loc-b a { color: #F4C542; }
+.loc-b a + a { border-left: 1px solid var(--line); }
+.msg.mine .loc-b a + a { border-left-color: rgba(255,255,255,.14); }
+.loc-b svg { width: 15px; height: 15px; }
+.msg.mine .bubble.b-card .loc-b { margin-bottom: 0; }
+/* anket */
+.poll { padding: 10px 11px 4px; display: flex; flex-direction: column; gap: 6px; }
+.pq { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.pm { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--sub); margin-top: -3px; }
+.msg.mine .pm { color: rgba(255,255,255,.6); }
+.pm svg { width: 13px; height: 13px; }
+.po { display: flex; flex-direction: column; gap: 5px; width: 100%; border: none; background: none; padding: 4px 0; text-align: left; color: inherit; }
+.po-r { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.po-c { width: 20px; height: 20px; border-radius: 50%; border: 1.8px solid #C9BFB4; flex-shrink: 0; display: grid; place-items: center; font-style: normal; }
+.po-c.sq { border-radius: 6px; }
+.po-c svg { width: 13px; height: 13px; stroke-width: 3; }
+.msg.mine .po-c { border-color: rgba(255,255,255,.45); }
+.po.on .po-c { background: var(--accent); border-color: var(--accent); color: #FFF; }
+.msg.mine .po.on .po-c { background: #F4C542; border-color: #F4C542; color: var(--navy); }
+.po-t { flex: 1; min-width: 0; }
+.po-w { display: flex; }
+.po-w .av { width: 18px; height: 18px; font-size: 8.5px; margin-left: -5px; border: 1.5px solid var(--card); }
+.msg.mine .po-w .av { border-color: var(--navy); }
+.po-r b { font-size: 13px; min-width: 14px; text-align: right; }
+.po-bar { display: block; height: 5px; border-radius: 3px; background: rgba(19,50,75,.08); margin-left: 28px; overflow: hidden; }
+.msg.mine .po-bar { background: rgba(255,255,255,.14); }
+.po-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .3s; }
+.msg.mine .po-bar i { background: #F4C542; }
+.po.win .po-t { font-weight: 700; }
+.po:disabled { opacity: 1; }
+.pf { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
+.msg.mine .pf { border-top-color: rgba(255,255,255,.14); }
+.pf button { border: none; background: none; padding: 2px 0; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.msg.mine .pf button { color: #F4C542; }
+.pf-end { color: var(--sub) !important; }
+/* ekleme menüsü */
+.att-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 0 8px; }
+.att-grid button { display: flex; flex-direction: column; align-items: center; gap: 7px; border: none; background: none; font-size: 13px; font-weight: 600; color: var(--ink); padding: 6px 0; }
+.att-grid button span { width: 58px; height: 58px; border-radius: 19px; display: grid; place-items: center; color: #FFF; }
+.att-grid button span svg { width: 27px; height: 27px; }
+/* anket formu */
+.pl-opt { display: flex; gap: 6px; margin-bottom: 6px; }
+.pl-opt .icon-btn { width: 42px; height: 42px; flex-shrink: 0; }
+.pl-add { margin-top: 2px; }
+.pl-tg { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 14.5px; font-weight: 600; }
+.pl-tg input { position: absolute; opacity: 0; pointer-events: none; }
+.pl-tg i { width: 46px; height: 28px; border-radius: 14px; background: #D9D1C8; position: relative; transition: background .2s; }
+.pl-tg i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFF; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.pl-tg input:checked + i { background: var(--accent); }
+.pl-tg input:checked + i::after { transform: translateX(18px); }
+.seg.pl-ends { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* yazma alanı */
+.composer-row { align-items: flex-end; gap: 8px; }
+.composer-row .att-btn { width: 42px; height: 42px; background: var(--card); border: 1px solid var(--line); color: var(--ink); margin-bottom: 1px; }
+.composer-row .att-btn svg { width: 22px; height: 22px; }
+.composer-row textarea { border-radius: 21px; background: var(--card); border-color: var(--line); padding: 10px 15px; }
+.composer-row #send-btn { width: 42px; height: 42px; background: var(--accent); color: #FFF; margin-bottom: 1px; }
+:root[data-theme="dark"] .msg.mine .bubble { background: #2A577D; border-color: #2A577D; }
+:root[data-theme="dark"] .msg.mine .po-w .av { border-color: #2A577D; }
+:root[data-theme="dark"] .po-bar { background: rgba(255,255,255,.1); }
+:root[data-theme="dark"] .lmap { background: #2A3A48; }
+:root[data-theme="dark"] .pl-tg i { background: #3A4A58; }

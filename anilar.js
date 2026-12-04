@@ -842,14 +842,14 @@ async function knownPlaces() {
   return places;
 }
 
-export async function pickLocation(album, onPick) {
+export async function pickLocation(album, onPick, opts = {}) {
   // album: konumu seçilecek albüm ya da fotoğraf (lat/lng alanları olan herhangi bir kayıt)
-  openSheet(`${sheetHead('Konum seç')}
+  openSheet(`${sheetHead(opts.title || 'Konum seç')}
     <div id="pick-known"></div>
     <p class="sub" id="pick-hint">Haritada yerine dokun ya da daha önce kullanılan bir yeri seç.</p>
     <div class="map-wrap" style="height:46vh"><div id="pick-map" class="map"></div></div>
     <button class="btn block hidden" id="pick-here">${svg('pin', 'class="ui-ic"')} Bulunduğum yeri seç</button>
-    <button class="btn primary block" id="pick-ok" disabled>Bu konumu kullan</button>`, async () => {
+    <button class="btn primary block" id="pick-ok" disabled>${opts.ok || 'Bu konumu kullan'}</button>`, async () => {
     let ml; try { ml = await loadMapLibre(); } catch (e) { toast(errText(e)); return; }
     const center = album.lat != null ? [album.lng, album.lat] : TR_CENTER;
     const m = new ml.Map({ container: 'pick-map', style: styleFor(mapKind()), center, zoom: album.lat != null ? 10 : 4.6, attributionControl: { compact: true } }); attribI(m);
@@ -867,7 +867,8 @@ export async function pickLocation(album, onPick) {
     };
     let here = null;
     addLiveLocation(ml, m, document.getElementById('pick-map').parentElement, (fix) => {
-      here = fix; document.getElementById('pick-here')?.classList.remove('hidden');
+      const first = !here; here = fix; document.getElementById('pick-here')?.classList.remove('hidden');
+      if (first && opts.autoHere && !ll) choose(here, 'Bulunduğun yer', true);
     });
     document.getElementById('pick-here').onclick = () => {
       if (!here) return;
