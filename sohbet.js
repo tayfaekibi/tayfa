@@ -25,7 +25,60 @@ const C = {
 let dev = null;
 
 const MAX_VOICE_MS = 120000;
-const EMOJIS = ['👍', '😂', '❤️', '😮', '😢', '🎉'];
+const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '🎉', '🙏'];
+// Tam emoji listesi (uygulamanın içinde, ek yükleme yok)
+const EMOJI_CATS = [
+  ['Yüzler', '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😮‍💨 🤥 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 💩 🤡 👻 👽 🤖 😺 😹 😻 🙈 🙉 🙊'],
+  ['Eller', '👍 👎 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💪 🦾 🫶 👀 👁️ 👅 👄 🧠 🫡 🫠 🤷 🤦 🙋 🙆 🙅 💁 🙇 🕺 💃 🏃 🚶'],
+  ['Kalpler', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 💕 💞 💓 💗 💖 💘 💝 💟 ♥️ 💋 💌 💯 💢 💥 💫 💦 💨 🕳️ 💬 💭 💤'],
+  ['Yiyecek', '🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🍆 🥔 🥕 🌽 🌶️ 🥒 🥦 🧄 🧅 🍄 🥜 🍞 🥐 🥖 🧀 🥚 🍳 🥞 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🥪 🌮 🌯 🥙 🧆 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍰 🎂 🧁 🍮 🍭 🍬 🍫 🍿 🍩 🍪 ☕ 🍵 🧃 🥤 🧋 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🧉 🧊'],
+  ['Aktivite', '⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥅 🏒 🏑 🏏 ⛳ 🏹 🎣 🥊 🥋 ⛸️ 🎿 🏂 🏋️ 🤸 🚴 🏊 🧗 🏆 🥇 🥈 🥉 🏅 🎖️ 🎗️ 🎫 🎟️ 🎪 🎭 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🎻 🎲 ♟️ 🎯 🎳 🎮 🎰 🧩 🎉 🎊 🎈 🎁 🎀 🪅'],
+  ['Yerler', '🚗 🚕 🚙 🚌 🏎️ 🚓 🚑 🚒 🚚 🚜 🏍️ 🛵 🚲 🛴 ✈️ 🚀 🛳️ ⛵ 🚤 🚂 🚇 🏠 🏡 🏢 🏥 🏦 🏨 🏫 ⛪ 🕌 🏰 🏟️ 🗼 🌉 🏖️ 🏝️ ⛰️ 🏔️ 🏕️ 🌋 🗺️ 🌍 🌙 ⭐ 🌟 ☀️ 🌤️ ⛅ 🌧️ ⛈️ 🌩️ ❄️ ☃️ ⛄ 🌈 🌊 🔥 🌸 🌹 🌻 🌲 🍀 🍁 🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦅 🦉 🐴 🦄 🐝 🦋 🐢 🐍 🐙 🐬 🐳 🦈'],
+  ['Nesneler', '📱 💻 ⌨️ 🖥️ 📷 📸 🎥 📺 📻 ⏰ ⌛ 💡 🔦 🕯️ 💸 💵 💰 💳 💎 ⚖️ 🔧 🔨 🛠️ ⚙️ 🧲 🔫 💣 🔪 🛡️ 🚬 🔮 💊 💉 🩹 🧻 🧼 🛁 🚿 🔑 🗝️ 🚪 🛋️ 🛏️ 🧸 🎒 👓 🕶️ 👔 👕 👖 🧣 🧤 🧥 👗 👟 👠 👑 🎩 🧢 💄 💍 📚 📖 ✏️ 📝 📌 📎 ✂️ 📦 📫 📅 📈 📉 📊'],
+  ['Semboller', '✅ ☑️ ✔️ ❌ ❎ ➕ ➖ ❓ ❗ ‼️ ⁉️ 💲 ♻️ ⚠️ 🚫 ⛔ 🔞 📵 🆗 🆕 🆒 🆓 🔝 🔜 🔙 ▶️ ⏸️ ⏹️ ⏺️ ⏩ ⏪ 🔀 🔁 🔂 🔊 🔇 🔔 🔕 📣 🏁 🚩 🏳️ 🏴 🇹🇷 ⭕ 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟥 🟩 🟦 ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🔢 #️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 🔟 💤 ♾️ 〰️ ➰ ©️ ®️ ™️'],
+];
+const EMO_REC = 'tayfa-emoji-son', EMO_CNT = 'tayfa-emoji-sayac';
+function emoRecent() { try { return JSON.parse(localStorage.getItem(EMO_REC) || '[]'); } catch (_) { return []; } }
+function emoUsed(e) {
+  try {
+    const r = [e, ...emoRecent().filter((x) => x !== e)].slice(0, 24); localStorage.setItem(EMO_REC, JSON.stringify(r));
+    const c = JSON.parse(localStorage.getItem(EMO_CNT) || '{}'); c[e] = (c[e] || 0) + 1; localStorage.setItem(EMO_CNT, JSON.stringify(c));
+  } catch (_) { /* */ }
+}
+// Hızlı sıra: en çok kullandıkların önce, kalan yerler varsayılanlarla dolar (8 emoji)
+function quickEmojis() {
+  let c = {}; try { c = JSON.parse(localStorage.getItem(EMO_CNT) || '{}'); } catch (_) { /* */ }
+  const top = Object.entries(c).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([e]) => e).slice(0, 4);
+  return [...new Set([...top, ...EMOJIS])].slice(0, 8);
+}
+function emojiPicker(onPick, current) {
+  let tab = emoRecent().length ? -1 : 0;
+  const draw = () => {
+    const list = tab === -1 ? emoRecent() : EMOJI_CATS[tab][1].split(' ');
+    return `${sheetHead('Emoji seç')}
+      <div class="ep-tabs">${emoRecent().length ? `<button data-et="-1" class="${tab === -1 ? 'on' : ''}">Son</button>` : ''}${EMOJI_CATS.map(([n], i) => `<button data-et="${i}" class="${tab === i ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="ep-grid">${list.map((e) => `<button data-ep="${e}" class="${current === e ? 'on' : ''}">${e}</button>`).join('')}</div>`;
+  };
+  const bind = () => {
+    const sh = document.querySelector('.sheet');
+    sh.querySelectorAll('[data-et]').forEach((b) => b.onclick = () => { tab = +b.dataset.et; sh.innerHTML = '<div class="grab"></div>' + draw(); sh.querySelectorAll('[data-close]').forEach((x) => x.onclick = closeSheet); bind(); });
+    sh.querySelectorAll('[data-ep]').forEach((b) => b.onclick = () => { closeSheet(); emoUsed(b.dataset.ep); onPick(b.dataset.ep); });
+    sh.querySelector('.ep-tabs .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  };
+  openSheet(draw(), bind);
+}
+async function setReaction(id, emo) {
+  const mine = C.reactions.find((r) => r.message_id === id && r.user_id === me());
+  const val = mine?.emoji === emo ? null : emo;
+  C.reactions = C.reactions.filter((r) => !(r.message_id === id && r.user_id === me()));
+  if (val) C.reactions.push({ message_id: id, user_id: me(), emoji: val });
+  drawList(false);
+  try { await rpc('react', { p_message: id, p_emoji: val }); saveCache(); } catch (e) { toast(errText(e)); }
+}
+function reactWho(id) {
+  const rs = C.reactions.filter((r) => r.message_id === id); if (!rs.length) return;
+  openSheet(`${sheetHead('Tepkiler')}${rs.map((r) => `<div class="si-row">${avatar(nameOf(r.user_id), r.user_id)}<span class="grow">${esc(nameOf(r.user_id))}</span><span class="rw-e">${r.emoji}</span></div>`).join('')}`);
+}
 
 // ------------------------------------------------------------------ okunmamış nokta
 export async function loadUnread() {
@@ -734,7 +787,7 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
   const rs = C.reactions.filter((r) => r.message_id === m.id);
   const groups = {};
   rs.forEach((r) => { groups[r.emoji] = (groups[r.emoji] || 0) + 1; });
-  const rx = Object.keys(groups).length ? `<div class="rx">${Object.entries(groups).map(([e, n]) => `<span data-rx="${e}" class="${rs.some((r) => r.user_id === me() && r.emoji === e) ? 'on' : ''}">${e}${n > 1 ? ' ' + n : ''}</span>`).join('')}</div>` : '';
+  const rx = Object.keys(groups).length ? `<div class="rx" data-rxm="${m.id}">${Object.entries(groups).map(([e, n]) => ((on) => `<span data-rx="${e}" class="${on ? 'on' : ''}">${e}${n > 1 || on ? `<b>${n}</b>` : ''}</span>`)(rs.some((r) => r.user_id === me() && r.emoji === e))).join('')}</div>` : '';
   let seen = '';
   const nRead = mine ? C.reads.filter((r) => r.user_id !== me() && new Date(r.last_read_at) >= new Date(m.created_at)).length : 0;
   if (mine && isMyLast) seen = nRead ? `${nRead} kişi gördü` : 'gönderildi';
@@ -761,6 +814,12 @@ function startReply(id) {
 }
 function bindList(l) {
   paintMaps(l);
+  l.querySelectorAll('[data-rxm]').forEach((box) => {
+    let t = null, long = false;
+    box.addEventListener('touchstart', (e) => { e.stopPropagation(); long = false; t = setTimeout(() => { long = true; navigator.vibrate?.(10); reactWho(box.dataset.rxm); }, 450); }, { passive: true });
+    box.addEventListener('touchend', () => clearTimeout(t)); box.addEventListener('touchmove', () => clearTimeout(t), { passive: true });
+    box.querySelectorAll('[data-rx]').forEach((sp) => sp.onclick = (e) => { e.stopPropagation(); if (long) return; setReaction(box.dataset.rxm, sp.dataset.rx); });
+  });
   l.querySelectorAll('[data-poll] [data-po]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); votePoll(b.closest('[data-poll]').dataset.poll, +b.dataset.po); });
   l.querySelectorAll('[data-pwho]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); pollWho(b.dataset.pwho); });
   l.querySelectorAll('[data-pend]').forEach((b) => b.onclick = async (e) => {
@@ -896,17 +955,15 @@ function msgMenu(id) {
   const p = C.plain.get(id) || {};
   const myR = C.reactions.find((r) => r.message_id === id && r.user_id === me())?.emoji;
   const who = C.reactions.filter((r) => r.message_id === id).map((r) => `${r.emoji} ${esc(nameOf(r.user_id))}`).join(' · ');
-  openSheet(`<div class="emoji-row">${EMOJIS.map((e) => `<button class="${myR === e ? 'on' : ''}" data-emo="${e}">${e}</button>`).join('')}</div>
+  openSheet(`<div class="emoji-row">${quickEmojis().map((e) => `<button class="${myR === e ? 'on' : ''}" data-emo="${e}">${e}</button>`).join('')}<button class="emo-more" id="emo-more" aria-label="Daha fazla emoji">${svg('plus')}</button></div>
     ${who ? `<p class="small" style="text-align:center">${who}</p>` : ''}
     <button class="btn block" id="mm-reply">${svg('reply')}Yanıtla</button>
     <button class="btn block" id="mm-pin">${svg('pinIt')}${C.pin?.m?.id === id ? 'Sabitlemeyi kaldır' : 'Sabitle'}</button>
     ${p.t ? `<button class="btn block" id="mm-copy">${svg('copy')}Kopyala</button>` : ''}
     ${canEdit(m) ? `<button class="btn block" id="mm-edit">${svg('edit')}Düzenle <small style="font-weight:500;color:var(--sub)">· ${editLeft(m)} dk içinde, bir kez</small></button>` : ''}
     ${m.sender === me() || isAdmin() ? `<button class="btn block danger" id="mm-del">${svg('trash')}Herkesten sil</button>` : ''}`, () => {
-    document.querySelectorAll('[data-emo]').forEach((b) => b.onclick = async () => {
-      closeSheet();
-      try { await rpc('react', { p_message: id, p_emoji: myR === b.dataset.emo ? null : b.dataset.emo }); } catch (e) { toast(errText(e)); }
-    });
+    document.querySelectorAll('[data-emo]').forEach((b) => b.onclick = () => { closeSheet(); emoUsed(b.dataset.emo); setReaction(id, b.dataset.emo); });
+    document.getElementById('emo-more').onclick = () => emojiPicker((e) => setReaction(id, e), myR);
     document.getElementById('mm-reply').onclick = () => { closeSheet(); startReply(id); };
     document.getElementById('mm-pin').onclick = () => { closeSheet(); setPin(C.pin?.m?.id === id ? null : id); };
     document.getElementById('mm-edit')?.addEventListener('click', () => { closeSheet(); startEdit(id); });
@@ -1331,7 +1388,7 @@ function gcPicker(el) {
   document.querySelector('.rx-pick')?.remove();
   const r = el.querySelector('.bubble').getBoundingClientRect();
   const d = document.createElement('div'); d.className = 'rx-pick emoji-row';
-  d.innerHTML = EMOJIS.map((e) => `<button data-pe="${e}">${e}</button>`).join('');
+  d.innerHTML = quickEmojis().map((e) => `<button data-pe="${e}">${e}</button>`).join('');
   document.body.appendChild(d);
   const w = d.offsetWidth;
   d.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;

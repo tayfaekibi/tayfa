@@ -1868,3 +1868,26 @@ body.kb-open .chat-sub { display: none; }
 :root[data-theme="dark"] .po-bar { background: rgba(255,255,255,.1); }
 :root[data-theme="dark"] .lmap { background: #2A3A48; }
 :root[data-theme="dark"] .pl-tg i { background: #3A4A58; }
+/* Tepkiler: çerçevesiz sade emoji + sayı; benimki turuncu sayı */
+.rx { gap: 8px; margin-top: 1px; margin-left: 6px; }
+.msg.mine .rx { margin-right: 6px; }
+.rx span, .rx span.on, :root[data-theme="dark"] .rx span { border: none !important; background: none !important; box-shadow: none !important; padding: 0 !important;
+  font-size: 17px; line-height: 1.1; display: inline-flex; align-items: center; gap: 2px; }
+.rx span b { font-size: 11.5px; font-weight: 700; color: var(--sub); }
+.rx span.on b { color: var(--accent); }
+/* hızlı emoji sırası ve tam emoji penceresi */
+.emoji-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.emoji-row::-webkit-scrollbar { display: none; }
+.emoji-row .emo-more { display: grid; place-items: center; color: var(--sub); }
+.emoji-row .emo-more svg { width: 22px; height: 22px; }
+.ep-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px -4px 10px; padding: 2px 4px; }
+.ep-tabs::-webkit-scrollbar { display: none; }
+.ep-tabs button { flex-shrink: 0; height: 32px; padding: 0 13px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); font-size: 13px; font-weight: 600; color: var(--sub); }
+.ep-tabs button.on { background: var(--navy); border-color: var(--navy); color: #FFF; }
+.ep-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; max-height: 46vh; overflow-y: auto; }
+.ep-grid button { height: 42px; border: none; background: none; font-size: 26px; border-radius: 10px; line-height: 1; }
+.ep-grid button:active, .ep-grid button.on { background: var(--accent-soft, #FBE9E2); }
+.rw-e { font-size: 22px; }
+:root[data-theme="dark"] .ep-tabs button { background: var(--card); }
+:root[data-theme="dark"] .ep-tabs button.on { background: #2A577D; border-color: #2A577D; }
+.emoji-row button { width: 38px; height: 44px; font-size: 25px; flex-shrink: 0; padding: 0; }
