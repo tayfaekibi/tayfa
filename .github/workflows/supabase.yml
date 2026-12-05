@@ -58,6 +58,15 @@ jobs:
             q /tmp/m.sql
             echo "Tamam: $name"
           done
+      - name: Şifre sıfırlama e-postası (Türkçe, 6 haneli kod)
+        if: steps.chk.outputs.ok == 'true'
+        continue-on-error: true
+        run: |
+          jq -n --arg s "Tayfa şifre kodun" --arg t '<h2>Tayfa</h2><p>Şifreni yenilemek için kodun:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p><p>Uygulamada "Şifremi unuttum" ekranına bu kodu ve yeni şifreni yaz. Bu isteği sen yapmadıysan e-postayı yok say.</p>' \
+            '{mailer_subjects_recovery: $s, mailer_templates_recovery_content: $t}' > /tmp/auth.json
+          code=$(curl -sS -o /tmp/auth_out.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/auth.json)
+          echo "Auth ayarı: $code"
       - name: Sunucu fonksiyonlarını yükle
         if: steps.chk.outputs.ok == 'true'
         run: supabase functions deploy push tavla king batak okey --project-ref "$PROJECT_REF" --no-verify-jwt --yes

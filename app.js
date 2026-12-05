@@ -148,6 +148,9 @@ function errText(e) {
   if (/already registered|already exists/i.test(m)) return 'Bu e-posta ile zaten bir hesap var.';
   if (/Password should be at least/i.test(m)) return 'Şifre en az 8 karakter olmalı.';
   if (/Email not confirmed/i.test(m)) return 'E-posta adresi henüz onaylanmamış.';
+  if (/rate limit|too many|security purposes/i.test(m)) return 'Çok sık denendi, birkaç dakika sonra tekrar dene.';
+  if (/Token has expired|otp.*(invalid|expired)|invalid.*otp/i.test(m)) return 'Kod hatalı ya da süresi dolmuş.';
+  if (/New password should be different/i.test(m)) return 'Yeni şifre eskisiyle aynı olamaz.';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'İnternet bağlantısı yok gibi görünüyor.';
   return m;
 }
@@ -823,13 +826,105 @@ function renderAuth() {
       <p class="err" id="auth-err"></p>
       <button class="btn primary block" style="height:52px" type="submit" id="auth-btn">${mode === 'login' ? 'Giriş yap' : mode === 'setup' ? 'Grubu kur' : 'Kayıt ol'}</button>
       ${mode === 'signup' ? '<p class="small" style="text-align:center">Kayıttan sonra yönetici onayı beklenir.</p>' : ''}
-      ${mode === 'login' ? '<p class="small" style="text-align:center">Şifreni unuttuysan grup yöneticisine yaz.</p>' : ''}
+      ${mode === 'login' ? '<button class="btn ghost-link" type="button" id="forgot">Şifremi unuttum</button>' : ''}
     </form>
     <p class="small" style="text-align:center;margin-top:8px">Sürüm ${APP_VERSION}</p>
   </div>`;
   $app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.authMode = b.dataset.mode; renderAuth(); });
   document.getElementById('install-hint')?.addEventListener('click', showInstallSheet);
   document.getElementById('auth-form').onsubmit = (ev) => { ev.preventDefault(); submitAuth(mode); };
+  document.getElementById('forgot')?.addEventListener('click', () => showForgotSheet(val('eposta')));
+}
+
+// ------------------------------------------------------------------ şifre sıfırlama
+// İki yol: yöneticinin verdiği kod (XXXX-XXXX) ya da e-postaya gelen 6 haneli kod.
+function pwFields(prefix) {
+  return `<div class="field"><label for="${prefix}-p1">Yeni şifre</label><input class="input" id="${prefix}-p1" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></div>
+    <div class="field"><label for="${prefix}-p2">Yeni şifre (tekrar)</label><input class="input" id="${prefix}-p2" type="password" autocomplete="new-password" minlength="8" placeholder="Aynısını yaz"></div>`;
+}
+function readPw(prefix, errEl) {
+  const a = document.getElementById(prefix + '-p1').value, b = document.getElementById(prefix + '-p2').value;
+  if (a.length < 8) { errEl.textContent = 'Şifre en az 8 karakter olmalı.'; return null; }
+  if (a !== b) { errEl.textContent = 'İki şifre aynı değil.'; return null; }
+  return a;
+}
+function showForgotSheet(email = '') {
+  openSheet(`${sheetHead('Şifremi unuttum')}
+    <p class="sub" style="margin:0">Grup yöneticinden <b>şifre kodu</b> iste ya da e-postana kod gönder. Kodu ve yeni şifreni yazınca giriş yaparsın.</p>
+    <div class="field"><label for="fg-mail">E-posta</label><input class="input" id="fg-mail" type="email" autocapitalize="off" autocomplete="email" placeholder="ornek@mail.com" value="${esc(email)}"></div>
+    <div class="field"><label for="fg-code">Kod</label><input class="input" id="fg-code" type="text" autocapitalize="characters" autocomplete="one-time-code" placeholder="ABCD-1234 ya da 6 rakam"></div>
+    ${pwFields('fg')}
+    <p class="err" id="fg-err"></p>
+    <button class="btn primary block" id="fg-go" style="height:50px">Şifremi yenile ve giriş yap</button>
+    <button class="btn block" id="fg-mailcode">${svg('send')}E-postama kod gönder</button>
+    <p class="small" id="fg-note" style="text-align:center;margin:0">Yöneticinin verdiği kod 30 dakika geçerlidir ve bir kez kullanılır.</p>`, () => {
+    const err = document.getElementById('fg-err');
+    const mail = () => document.getElementById('fg-mail').value.trim().toLowerCase();
+    document.getElementById('fg-mailcode').onclick = async (ev) => {
+      err.textContent = ''; const b = ev.currentTarget;
+      if (!mail().includes('@')) { err.textContent = 'Önce e-postanı yaz.'; return; }
+      b.disabled = true;
+      try {
+        const { error } = await sb.auth.resetPasswordForEmail(mail());
+        if (error) throw error;
+        document.getElementById('fg-note').textContent = 'E-postana 6 haneli kod gönderildi (gereksiz klasörüne de bak). Gelmezse yöneticiden kod iste.';
+      } catch (e) { err.textContent = errText(e); }
+      b.disabled = false;
+    };
+    document.getElementById('fg-go').onclick = async (ev) => {
+      err.textContent = ''; const b = ev.currentTarget;
+      const email = mail(); const code = document.getElementById('fg-code').value.trim();
+      if (!email.includes('@')) { err.textContent = 'E-postanı yaz.'; return; }
+      if (!code) { err.textContent = 'Kodu yaz.'; return; }
+      const pw = readPw('fg', err); if (!pw) return;
+      b.disabled = true;
+      try {
+        if (/^\d{6,8}$/.test(code.replace(/\s/g, ''))) {
+          const { error } = await sb.auth.verifyOtp({ email, token: code.replace(/\s/g, ''), type: 'recovery' });
+          if (error) throw error;
+          const r = await sb.auth.updateUser({ password: pw });
+          if (r.error) throw r.error;
+        } else {
+          const st = await rpc('reset_password_with_code', { p_email: email, p_code: code, p_new: pw });
+          const msg = { kisa: 'Şifre en az 8 karakter olmalı.', gecersiz: 'E-posta ya da kod hatalı, ya da kodun süresi dolmuş.', cok: 'Çok fazla yanlış deneme oldu. Yöneticiden yeni kod iste.' }[st];
+          if (msg) throw new Error('TAYFA: ' + msg);
+          const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+          if (error) throw error;
+        }
+        closeSheet(); toast('Şifren yenilendi');
+      } catch (e) { err.textContent = errText(e); b.disabled = false; }
+    };
+  });
+}
+function showChangePasswordSheet() {
+  openSheet(`${sheetHead('Şifremi değiştir')}
+    ${pwFields('cp')}
+    <p class="err" id="cp-err"></p>
+    <button class="btn primary block" id="cp-go" style="height:50px">Kaydet</button>`, () => {
+    document.getElementById('cp-go').onclick = async (ev) => {
+      const err = document.getElementById('cp-err'); err.textContent = '';
+      const pw = readPw('cp', err); if (!pw) return;
+      const b = ev.currentTarget; b.disabled = true;
+      try { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; closeSheet(); toast('Şifren değişti'); }
+      catch (e) { err.textContent = errText(e); b.disabled = false; }
+    };
+  });
+}
+async function showResetCode(m) {
+  try {
+    const code = await rpc('create_reset_code', { p_user: m.user_id });
+    const self = m.user_id === me();
+    const text = `Tayfa şifre kodun: ${code}\nGiriş ekranında "Şifremi unuttum"a bas, e-postanı, bu kodu ve yeni şifreni yaz. Kod 30 dakika geçerli, bir kez kullanılır.`;
+    openSheet(`${sheetHead(self ? 'Senin şifre kodun' : `${esc(m.display_name)} için şifre kodu`)}
+      <div class="code-box" style="font-size:28px;letter-spacing:3px;text-align:center;font-weight:800;padding:16px">${esc(code)}</div>
+      <p class="sub" style="margin:0">${self ? 'Giriş ekranında "Şifremi unuttum"a basıp e-postanı, bu kodu ve yeni şifreni yaz.' : 'Bu kodu arkadaşına ilet. Giriş ekranında "Şifremi unuttum"a basıp e-postasını, kodu ve yeni şifresini yazacak.'} Kod 30 dakika geçerli, bir kez kullanılır.</p>
+      <button class="btn primary block" id="rc-share">${svg('send')}Paylaş</button>
+      <button class="btn block" data-close>Kapat</button>`, () => {
+      document.getElementById('rc-share').onclick = async () => {
+        try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Kopyalandı'); } } catch (_) { /* vazgeçti */ }
+      };
+    });
+  } catch (e) { toast(errText(e)); }
 }
 function field(id, label, type, ph, attrs = '', value = '') {
   return `<div class="field"><label for="f-${id}">${label}</label><input class="input" id="f-${id}" type="${type}" placeholder="${esc(ph)}" value="${esc(value)}" ${attrs}></div>`;
@@ -1313,6 +1408,7 @@ function renderAdmin() {
 
     <section class="card"><h2>Üyeler · ${act.length}</h2>
       ${act.map((m) => `<div class="list-row">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow"><div class="name">${esc(m.display_name)}${m.user_id === me() ? ' (sen)' : ''}</div><div class="small">${m.role === 'admin' ? 'Yönetici' : 'Üye'}</div></div>
+        <button class="btn small" data-pwc="${m.user_id}">Şifre kodu</button>
         ${m.user_id !== me() ? `<button class="btn small danger" data-rm="${m.user_id}">Çıkar</button>` : ''}</div>`).join('')}
     </section>
   </main></div>`;
@@ -1334,6 +1430,7 @@ function renderAdmin() {
   act2('[data-ev-no]', (b) => rpc('decide_event', { p_event: b.dataset.evNo, p_ok: false }), 'Etkinlik reddedildi', 'Bu etkinliği reddetmek istiyor musun?');
   act2('[data-m-ok]', (b) => rpc('decide_member', { p_user: b.dataset.mOk, p_ok: true }), 'Üye onaylandı');
   act2('[data-m-no]', (b) => rpc('decide_member', { p_user: b.dataset.mNo, p_ok: false }), 'Kayıt reddedildi', 'Bu kaydı reddetmek istiyor musun?');
+  $app.querySelectorAll('[data-pwc]').forEach((b) => b.onclick = () => showResetCode(activeMembers().find((x) => x.user_id === b.dataset.pwc) || { user_id: b.dataset.pwc, display_name: '' }));
   act2('[data-rm]', (b) => rpc('remove_member', { p_user: b.dataset.rm }), 'Üye çıkarıldı', 'Bu kişiyi gruptan çıkarmak istiyor musun? Erişimi hemen kesilir.');
   act2('[data-inv-del]', (b) => rpc('cancel_invite', { p_code: b.dataset.invDel }).then(() => { if (S.lastInvite?.code === b.dataset.invDel) S.lastInvite = null; }), 'Davet iptal edildi');
   $app.querySelectorAll('[data-inv-share]').forEach((b) => b.onclick = () => shareInvite(S.invites.find((i) => i.code === b.dataset.invShare) || { code: b.dataset.invShare }));
@@ -1496,6 +1593,7 @@ function showProfileSheet() {
       <div class="small">${esc(S.session.user.email)} · ${isAdmin() ? 'Yönetici' : 'Üye'} · ${esc(S.ctx.group_name)}</div></div></div>
     <a class="btn block" href="aydinlatma.html" target="_blank" style="text-decoration:none">${svg('shield')}Aydınlatma metni</a>
     <button class="btn block" id="p-notify">${svg('bell')}Bildirim ayarı</button>
+    <button class="btn block" id="p-pw">${svg('lock')}Şifremi değiştir</button>
     <label class="sw-row" for="p-dark"><span class="grow"><b>Koyu tema</b><span>Gece gözü yormayan koyu renkler</span></span>
       <span class="switch"><input type="checkbox" id="p-dark" ${getTheme() === 'koyu' ? 'checked' : ''}><i></i></span></label>
     <label class="sw-row" for="p-season"><span class="grow"><b>Hava efekti</b><span>Ana sayfanın üstünde Samsun'un havası: güneş, bulut, yağmur, kar</span></span>
@@ -1506,6 +1604,7 @@ function showProfileSheet() {
     <p class="small" style="text-align:center">Tayfa · Sürüm ${APP_VERSION}</p>`, () => {
     diagLine().then((t) => { const el = document.getElementById('p-diag'); if (el) el.innerHTML = t; });
     document.getElementById('p-notify').onclick = () => { closeSheet(); showNotifySheet(); };
+    document.getElementById('p-pw').onclick = () => { closeSheet(); setTimeout(showChangePasswordSheet, 250); };
     document.getElementById('p-dark').onchange = (e) => {
       const t = e.target.checked ? 'koyu' : 'acik';
       try { localStorage.setItem(THEME_KEY, t); } catch (_) { /* */ }

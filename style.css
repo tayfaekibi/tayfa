@@ -2251,3 +2251,4 @@ body.kb-open .chat-sub { display: none; }
 .screen:has(.sky-scope) .tab.on { background: rgba(246,167,127,.16); color: #F6A77F; }
 
 .home-sky > .wx-fx.dim::after { content: ''; position: absolute; inset: 0; background: rgba(4,9,16,.5); pointer-events: none; }
+.btn.ghost-link { background: none; border: none; box-shadow: none; color: var(--accent); font-weight: 700; font-size: 14.5px; padding: 6px 10px; align-self: center; height: auto; }
