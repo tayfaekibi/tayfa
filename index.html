@@ -64,6 +64,14 @@
     <svg class="sp-wave w2" viewBox="0 0 800 60" preserveAspectRatio="none"><path d="M0 30 Q50 50 100 30 T200 30 T300 30 T400 30 T500 30 T600 30 T700 30 T800 30 V60 H0Z" fill="#24557D"/></svg>
   </div>
 </div>
+<script>
+/* iPhone'un açılış resmi ekranın tamamına göre çizili (yazı ekran boyunun %32'sinde). Uygulamaya üstteki saat alanı
+   verilmediği için sayfa d piksel aşağıdan başlıyor; yazı aynı yerde dursun diye d kadar yukarı alınır. */
+(function () { try {
+  var d = screen.height - window.innerHeight;
+  if (navigator.standalone && d > 0 && d < 90) document.querySelector('#splash .sp-title').style.top = (screen.height * 0.32 - d) + 'px';
+} catch (e) {} })();
+</script>
 <div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
