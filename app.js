@@ -39,15 +39,20 @@ applyTheme(getTheme());
 
 // ------------------------------------------------------------------ yardımcılar
 const $app = document.getElementById('app');
-// Telefonun üst çubuğu: iPhone o alanı ya sayfanın arkasına bırakır ya da bu renkle boyar.
-// Her ekranda rengi, o ekranın en üstteki rengine eşitlenir; ikisinde de şerit görünmez.
+// Telefonun üst çubuğu: iOS 26 bu alanı kendisi boyuyor; rengi sayfanın arka planından ya da
+// en üste sabitlenmiş öğeden alıyor (theme-color artık yok sayılıyor). Üçü de o ekranın en üstteki
+// rengine eşitlenir; iPhone hangisini kullanırsa kullansın şerit gökyüzüyle aynı renkte görünür.
+const topTint = document.createElement('div'); topTint.id = 'top-tint'; topTint.setAttribute('aria-hidden', 'true');
+document.body.appendChild(topTint);
 function syncTop() {
-  const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
-  const c = document.querySelector('.content.home-sky') ? (Hava.topColor?.() || '#2E5477')
-    : document.querySelector('.content.sky-scope') ? '#2E5477'
+  const c = document.querySelector('.content.home-sky, .content.sky-scope') ? '#2E5477'
     : document.querySelector('.content.al-full-c') ? '#1A2A3C'
     : '#13324B';
-  if (m.getAttribute('content') !== c) m.setAttribute('content', c);
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m && m.getAttribute('content') !== c) m.setAttribute('content', c);
+  if (document.documentElement.style.backgroundColor !== c) {
+    document.documentElement.style.backgroundColor = c; document.body.style.backgroundColor = c; topTint.style.backgroundColor = c;
+  }
 }
 let topRaf = 0;
 new MutationObserver(() => { if (!topRaf) topRaf = requestAnimationFrame(() => { topRaf = 0; syncTop(); }); })
@@ -1624,6 +1629,11 @@ function showProfileSheet() {
 }
 
 // Bildirim tanılama: telefona en son ne zaman bildirim geldi, dokununca uygulamaya haber ulaştı mı
+// iPhone'un uygulamaya üstte bıraktığı boşluk (üst çubuk teşhisi için)
+function safeTopPx() {
+  const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top)';
+  document.body.appendChild(d); const v = parseFloat(getComputedStyle(d).paddingTop) || 0; d.remove(); return Math.round(v);
+}
 async function diagLine() {
   const push = await readNote('last-push'); const click = await readNote('last-click');
   const t = (x) => x ? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(new Date(x.at)) : '—';
@@ -1631,7 +1641,8 @@ async function diagLine() {
   if (click) tap = `dokunma algılandı (${t(click)})`;
   if (push && (!click || click.at < push.at)) tap += ' · son bildirime dokunma algılanmadı';
   const appMsg = S.lastOpenMsg ? ` · uygulamaya ulaştı (${t({ at: S.lastOpenMsg })})` : '';
-  return `<b>Son bildirim:</b> ${push ? `${esc(push.title)} · ${t(push)}` : 'bu cihazda kayıt yok'}<br><b>Dokunma:</b> ${tap}${appMsg}<br><b>İzin:</b> ${esc({ granted: 'açık', default: 'sorulmadı', denied: 'kapalı', 'needs-install': 'ana ekrana eklenmeli', unsupported: 'desteklenmiyor' }[pushState()])}`;
+  const scr = `<br><b>Üst boşluk:</b> ${safeTopPx()} px · ekran ${window.innerHeight}/${screen.height} · ${navigator.standalone ? 'ana ekrandan' : 'tarayıcıda'}`;
+  return scr.slice(4) + '<br>' + `<b>Son bildirim:</b> ${push ? `${esc(push.title)} · ${t(push)}` : 'bu cihazda kayıt yok'}<br><b>Dokunma:</b> ${tap}${appMsg}<br><b>İzin:</b> ${esc({ granted: 'açık', default: 'sorulmadı', denied: 'kapalı', 'needs-install': 'ana ekrana eklenmeli', unsupported: 'desteklenmiyor' }[pushState()])}`;
 }
 
 async function logout() {
