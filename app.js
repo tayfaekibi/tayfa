@@ -39,14 +39,19 @@ applyTheme(getTheme());
 
 // ------------------------------------------------------------------ yardımcılar
 const $app = document.getElementById('app');
-// Telefonun üst çubuğu: koyu (gökyüzü/harita) ekranlarda arka plan saatin altına kadar uzanır;
-// açık ekranlarda saat okunsun diye lacivert şerit çizilir. iPhone'da stil kuralı (:has) güvenilir değil, kodla belirlenir.
-const DARK_TOP = '.home-sky, .al-full-c, .sky-scope, .ol-screen, .yr-ov';
-function syncTop() { document.body.classList.toggle('sky-top', !!document.querySelector(DARK_TOP)); }
+// Telefonun üst çubuğu: iPhone o alanı ya sayfanın arkasına bırakır ya da bu renkle boyar.
+// Her ekranda rengi, o ekranın en üstteki rengine eşitlenir; ikisinde de şerit görünmez.
+function syncTop() {
+  const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
+  const c = document.querySelector('.content.home-sky') ? (Hava.topColor?.() || '#2E5477')
+    : document.querySelector('.content.sky-scope') ? '#2E5477'
+    : document.querySelector('.content.al-full-c') ? '#1A2A3C'
+    : '#13324B';
+  if (m.getAttribute('content') !== c) m.setAttribute('content', c);
+}
 let topRaf = 0;
 new MutationObserver(() => { if (!topRaf) topRaf = requestAnimationFrame(() => { topRaf = 0; syncTop(); }); })
-  .observe(document.body, { childList: true, subtree: true });
-syncTop();
+  .observe(document.getElementById('app'), { childList: true, subtree: true });
 const $sheet = document.getElementById('sheet-root');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

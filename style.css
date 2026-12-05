@@ -1390,7 +1390,7 @@ html { overscroll-behavior: none; }
 /* 10 günlük tahmin */
 .wx-now { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: linear-gradient(135deg, #13324B, #2C6592); color: #FFF; }
 .wx-now.k-sun, .wx-now.k-partly { background: linear-gradient(135deg, #1E5C8E, #4C9AD6 70%, #F5B94C); }
-.wx-now.k-rain, .wx-now.k-storm { background: linear-gradient(135deg, #2A3B4C, #4E6478); }
+.wx-now.k-rain, .wx-now.k-storm, .wx-now.k-heavy { background: linear-gradient(135deg, #2A3B4C, #4E6478); }
 .wx-now.k-snow { background: linear-gradient(135deg, #3E5B78, #9DB8D2); } .wx-now.k-night, .wx-now.k-night-cloud { background: linear-gradient(135deg, #0B1626, #22385A); }
 .wx-big { font-size: 46px; } .wx-now b { font-size: 40px; font-weight: 800; display: block; line-height: 1; } .wx-now span { font-size: 13px; opacity: .9; }
 .wx-hours { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0; scrollbar-width: none; } .wx-hours::-webkit-scrollbar { display: none; }
@@ -1669,7 +1669,7 @@ html, body { height: 100%; overflow: hidden; }
 .wx-fx .wx-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .wx-fx.k-cloud { background: linear-gradient(180deg, rgba(40,62,86,.55), rgba(27,47,69,0)); }
 .wx-fx.k-rain { background: linear-gradient(180deg, rgba(14,24,36,.45), rgba(23,38,54,0)); }
-.wx-fx.k-storm { background: linear-gradient(180deg, rgba(8,14,22,.55), rgba(21,35,49,0)); }
+.wx-fx.k-storm, .wx-fx.k-heavy { background: linear-gradient(180deg, rgba(8,14,22,.55), rgba(21,35,49,0)); }
 .wx-fx.k-snow { background: linear-gradient(180deg, rgba(52,76,102,.5), rgba(30,50,72,0)); }
 .wx-fx.k-sun, .wx-fx.k-partly { background: linear-gradient(160deg, rgba(52,88,126,.55), rgba(27,47,69,0) 70%); }
 .wx-fx.k-night, .wx-fx.k-night-cloud { background: linear-gradient(180deg, rgba(6,12,22,.5), rgba(22,38,58,0)); }
@@ -2096,7 +2096,15 @@ body.kb-open .chat-sub { display: none; }
 .home-sky .cine-none{margin:6px 4px 2px;font-size:14px;color:rgba(255,255,255,.6);text-align:center}
 
 /* =================== 3.23: büyük yelken, küçük derece, tam ekran hava efekti =================== */
-.home-sky > .wx-fx { position: fixed; inset: 0; z-index: 0; -webkit-mask-image: none; mask-image: none; background: none !important; }
+.home-sky > .wx-fx { position: fixed; inset: 0; z-index: 0; -webkit-mask-image: none; mask-image: none; }
+.home-sky > .wx-fx.k-cloud { background: linear-gradient(180deg, #5A6F86, #3D5269 40%, #26374B 75%, #1A2636); }
+.home-sky > .wx-fx.k-rain { background: linear-gradient(180deg, #4A5D72, #33465B 40%, #1F2E40 75%, #141F2C); }
+.home-sky > .wx-fx.k-storm, .home-sky > .wx-fx.k-heavy { background: linear-gradient(180deg, #2F3C4C, #222D3A 40%, #161F2A 75%, #0E151E); }
+.home-sky > .wx-fx.k-snow { background: linear-gradient(180deg, #7D8FA3, #5C7088 40%, #3C4F66 75%, #27364A); }
+.home-sky > .wx-fx.k-fog { background: linear-gradient(180deg, #66788B, #4D5F73 40%, #33455A 75%, #223142); }
+.home-sky > .wx-fx.k-sun, .home-sky > .wx-fx.k-partly { background: radial-gradient(90% 45% at 90% 4%, #8FC0E8 0%, rgba(143,192,232,0) 60%), linear-gradient(180deg, #3D79B0, #2C5F91 40%, #1D4470 75%, #152F50); }
+.home-sky > .wx-fx.k-night { background: linear-gradient(180deg, #0D1A2E, #0B1626 50%, #080F1A); }
+.home-sky > .wx-fx.k-night-cloud { background: linear-gradient(180deg, #1D2A3C, #16212F 50%, #0D141E); }
 .home-sky > *:not(.wx-fx) { position: relative; z-index: 1; }
 .hx-logo { width: 72px; height: 72px; margin: -10px 0 -10px -10px; border-radius: 0; background: none; box-shadow: none; display: grid; place-items: center; }
 .hx-logo svg { width: 72px; height: 72px; filter: drop-shadow(0 4px 9px rgba(0,0,0,.45)); }
@@ -2107,8 +2115,9 @@ body.kb-open .chat-sub { display: none; }
 .hx-wx .hx-c { font-size: 12.5px; white-space: nowrap; }
 .hx-wx .hx-e { font-size: 14px; }
 /* Telefonun üst çubuğu: koyu sayfalarda gökyüzü altına uzanır, açık sayfalarda saat okunsun diye lacivert şerit */
-body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: var(--safe-top); background: var(--navy, #13324B); z-index: 85; pointer-events: none; }
-body.sky-top::before { display: none; }
+/* açık renkli ekranlarda (giriş, yönetim, oyun masası, albüm listesi) saat okunsun diye ekranın kendi üst bandı */
+.content::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: var(--safe-top); background: var(--navy, #13324B); z-index: 85; pointer-events: none; }
+.content.home-sky::before, .content.sky-scope::before, .content.al-full-c::before, .content.chat-content::before { content: none; }
 
 /* =================== 3.23: Sohbet ve Oyunlar — gece gökyüzü + cam (A) =================== */
 .content.sky-scope {
@@ -2240,3 +2249,5 @@ body.sky-top::before { display: none; }
   -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); }
 .screen:has(.sky-scope) .tab { color: rgba(255,255,255,.55); }
 .screen:has(.sky-scope) .tab.on { background: rgba(246,167,127,.16); color: #F6A77F; }
+
+.home-sky > .wx-fx.dim::after { content: ''; position: absolute; inset: 0; background: rgba(4,9,16,.5); pointer-events: none; }

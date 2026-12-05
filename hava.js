@@ -16,9 +16,10 @@ export function kindOf(code, day = true) {
   if (c === 3) return { k: 'cloud', t: 'Bulutlu', e: '☁️' };
   if (c <= 48) return { k: 'fog', t: 'Sisli', e: '🌫️' };
   if (c <= 57) return { k: 'rain', t: 'Çisenti', e: '🌦️' };
+  if (c === 65 || c === 67) return { k: 'heavy', t: 'Şiddetli yağmur', e: '🌧️' };
   if (c <= 67) return { k: 'rain', t: 'Yağmurlu', e: '🌧️' };
   if (c <= 77) return { k: 'snow', t: 'Karlı', e: '❄️' };
-  if (c <= 82) return { k: 'rain', t: 'Sağanak', e: '🌧️' };
+  if (c <= 82) return { k: 'heavy', t: 'Sağanak', e: '🌧️' };
   if (c <= 86) return { k: 'snow', t: 'Kar sağanağı', e: '🌨️' };
   return { k: 'storm', t: 'Fırtına', e: '⛈️' };
 }
@@ -60,11 +61,21 @@ export function condHtml() {
 }
 
 // Arkadaki canlı efekt: tek bir canvas, katmanlı ve yumuşak (bulut, yağmur, kar, güneş, gece, fırtına, sis)
+// Ekranın en üstündeki gökyüzü rengi (telefonun üst çubuğu bununla boyanır)
+const TOPC = { sun: '#3D79B0', partly: '#3D79B0', cloud: '#5A6F86', rain: '#4A5D72', storm: '#2F3C4C', heavy: '#2F3C4C', snow: '#7D8FA3', fog: '#66788B', night: '#0D1A2E', 'night-cloud': '#1D2A3C' };
+export function topColor() {
+  const c = now(); if (!c || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const k = kindOf(c.weather_code, !!c.is_day).k, col = TOPC[k]; if (!col) return null;
+  if (c.is_day || /^night/.test(k)) return col;
+  const n = parseInt(col.slice(1), 16), h = (v) => Math.round(v * 0.5).toString(16).padStart(2, '0');
+  return '#' + h(n >> 16) + h((n >> 8) & 255) + h(n & 255);
+}
 export function fxHtml() {
   const c = now();
   if (!c || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return '';
   const k = kindOf(c.weather_code, !!c.is_day).k;
-  return `<div class="wx-fx k-${k}" aria-hidden="true"><canvas class="wx-cv" data-k="${k}"></canvas></div>`;
+  const dim = !c.is_day && !/^night/.test(k);
+  return `<div class="wx-fx k-${k}${dim ? ' dim' : ''}" aria-hidden="true"><canvas class="wx-cv" data-k="${k}"></canvas></div>`;
 }
 
 const FX = { cv: null, x: null, k: '', W: 0, H: 0, D: 1, L: [], P: [], S: [], B: [], flash: 0, nextF: 0, bolt: null, t0: 0, raf: 0 };
@@ -94,90 +105,71 @@ function drip(px, y, z, big) {
   }
   if (FX.B.length > 260) FX.B.splice(0, FX.B.length - 260);
 }
-function makeCloud(w, h, tone, soft, shade = '40,60,85') {
-  const D = FX.D, c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
-  const g = c.getContext('2d'); g.scale(D, D);
-  try { g.filter = `blur(${soft}px)`; } catch (_) { /* */ }
-  // gövde: ortası kabarık, altı düz büyük yumaklar
-  const n = 34 + Math.floor(R() * 14);
-  for (let i = 0; i < n; i++) {
-    const t = R(), pk = Math.sin(t * Math.PI), px = w * (0.12 + 0.76 * t), r = h * (0.1 + 0.2 * pk * (0.55 + R() * 0.45));
-    const py = h * 0.66 - r * (0.35 + R() * 0.5) * pk - R() * h * 0.04;
-    const gr = g.createRadialGradient(px, py - r * 0.2, r * 0.05, px, py, r);
-    gr.addColorStop(0, `rgba(${tone},.6)`); gr.addColorStop(0.6, `rgba(${tone},.35)`); gr.addColorStop(1, `rgba(${tone},0)`);
-    g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
+// Bulut örtüsü: yumuşak gürültü dokusu (tek tek yumak değil, gökyüzünü eşit kaplayan örtü).
+// Doku yatayda kendi içinde döner; iki kopya yan yana çizilir, kenarda kesik görünmez.
+function noiseTex(tw, th, cell, oct, seed) {
+  let s = seed; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const grids = [];
+  for (let o = 0; o < oct; o++) {
+    const gx = Math.round((tw / cell) * Math.pow(2, o)), gy = Math.ceil((th / cell) * Math.pow(2, o)) + 2;
+    const g = new Float32Array(gx * gy); for (let i = 0; i < g.length; i++) g[i] = rnd(); grids.push({ g, gx, gy });
   }
-  // üst kenarda küçük kıvrımlar
-  for (let i = 0; i < 46; i++) {
-    const t = R(), pk = Math.sin(t * Math.PI), px = w * (0.1 + 0.8 * t), r = h * (0.06 + 0.07 * R());
-    const py = h * 0.66 - h * (0.18 + 0.34 * pk) * (0.8 + R() * 0.3) + r * (0.2 + R() * 1.2);
-    const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, `rgba(${tone},.4)`); gr.addColorStop(1, `rgba(${tone},0)`);
-    g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
+  const out = new Float32Array(tw * th); const sm = (t) => t * t * (3 - 2 * t);
+  for (let y = 0; y < th; y++) for (let xx = 0; xx < tw; xx++) {
+    let v = 0, a = 0.5, tot = 0;
+    for (let o = 0; o < oct; o++) {
+      const { g, gx, gy } = grids[o]; const fx = (xx / tw) * gx, fy = (y / th) * (gy - 2);
+      const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = sm(fx - x0), ty = sm(fy - y0), xa = x0 % gx, x1 = (x0 + 1) % gx;
+      const v00 = g[y0 * gx + xa], v10 = g[y0 * gx + x1], v01 = g[(y0 + 1) * gx + xa], v11 = g[(y0 + 1) * gx + x1];
+      v += a * ((v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty); tot += a; a *= 0.5;
+    }
+    out[y * tw + xx] = v / tot;
   }
-  // ışık üstten, gölge alttan
-  g.filter = 'none'; g.globalCompositeOperation = 'source-atop';
-  const sh = g.createLinearGradient(0, h * 0.15, 0, h * 0.75);
-  sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(0.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, `rgba(${shade},.75)`);
-  g.fillStyle = sh; g.fillRect(0, 0, w, h);
+  return out;
+}
+// cov: kaplama, soft: kenar yumuşaklığı, c1/c2: açık/koyu ton, fs: aşağıda solmaya başladığı yer (1 = solmaz), fe: en altta kalan oran
+function cloudSheet(cell, cov, soft, c1, c2, alpha, fs, fe, seed) {
+  const tw = 220, th = Math.max(300, Math.round(tw * FX.H / FX.W)), n = noiseTex(tw, th, cell, 5, seed);
+  const c = document.createElement('canvas'); c.width = tw; c.height = th;
+  const g = c.getContext('2d'), im = g.createImageData(tw, th), d = im.data;
+  for (let y = 0; y < th; y++) {
+    const f = y / (th - 1); let q = f <= fs ? 0 : (f - fs) / (1 - fs); q = q * q * (3 - 2 * q);
+    const fa = 1 - (1 - fe) * q;
+    for (let xx = 0; xx < tw; xx++) {
+      const v = n[y * tw + xx]; let t = (v - (1 - cov)) / soft; t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t);
+      const k = Math.min(1, Math.max(0, (v - 0.35) * 1.6)), i = (y * tw + xx) * 4;
+      d[i] = c2[0] + (c1[0] - c2[0]) * k; d[i + 1] = c2[1] + (c1[1] - c2[1]) * k; d[i + 2] = c2[2] + (c1[2] - c2[2]) * k; d[i + 3] = 255 * t * alpha * fa;
+    }
+  }
+  g.putImageData(im, 0, 0);
   return c;
 }
-// Yağmurlu/kapalı havada gökyüzünü kaplayan yumuşak bulut tavanı
-function makeDeck(w, h, tone, shade) {
-  const D = FX.D, c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
-  const g = c.getContext('2d'); g.scale(D, D);
-  try { g.filter = 'blur(10px)'; } catch (_) { /* */ }
-  for (let i = 0; i < 110; i++) {
-    const px = R() * w, py = h * (0.1 + R() * 0.6), rx = 30 + R() * 80, ry = rx * (0.18 + R() * 0.16);
-    g.fillStyle = `rgba(${R() < 0.55 ? tone : shade},${0.18 + R() * 0.22})`; g.beginPath(); g.ellipse(px, py, rx, ry, 0, 0, 7); g.fill();
-  }
-  g.filter = 'none'; g.globalCompositeOperation = 'destination-in';
-  const m = g.createLinearGradient(0, 0, 0, h); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(0.55, 'rgba(0,0,0,.85)'); m.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = m; g.fillRect(0, 0, w, h);
-  return c;
-}
-function deck(tone, shade, a, v) {
-  const w = Math.max(FX.W * 1.3, 420), h = 210, img = makeDeck(w, h, tone, shade), x0 = -R() * (w - FX.W);
-  FX.L.push({ img, w, h, x: x0, y: -30, a, v, deck: w * 2 }, { img, w, h, x: x0 - w, y: -30, a, v, deck: w * 2 });
-}
-function layer(n, scale, alpha, speed, tone, soft, yMin, yMax, shade) {
-  for (let i = 0; i < n; i++) {
-    const w = (170 + R() * 120) * scale, h = w * 0.45, y = yMin + R() * (yMax - yMin);
-    FX.L.push({ img: makeCloud(w, h, tone, soft, shade), w, h, x: R() * (FX.W + w) - w, y, y0: y, a: alpha * (0.75 + R() * 0.5), v: speed * (0.7 + R() * 0.6) });
-  }
-}
-// Bulutları ekranın tamamına eşit yay: her biri kendi yükseklik bandında, yatayda dengeli dağılmış;
-// aşağı indikçe küçülür ve soluklaşır. Soldan ekran dışından girip sağdan çıkarlar (kenarda kesik görünmez).
-function spread(n, scale, alpha, speed, tone, soft, shade, from = 0.12, to = 0.92) {
-  const { W, H } = FX;
-  for (let i = 0; i < n; i++) {
-    const f = (i + 0.2 + R() * 0.6) / n, yy = H * (from + (to - from) * f);
-    const sc = scale * (1 - 0.3 * f), w = (170 + R() * 110) * sc, h = w * 0.45, y = yy - h / 2;
-    const x = (((i * 0.618) + R() * 0.15) % 1) * (W + w) - w;
-    FX.L.push({ img: makeCloud(w, h, tone, soft, shade), w, h, x, y, y0: y, a: alpha * (1 - 0.5 * f) * (0.85 + R() * 0.3), v: speed * (0.7 + R() * 0.6) * (1 - 0.3 * f) });
-  }
-}
-const dens = () => Math.min(2.2, Math.max(1, FX.H / 320));
+function sheet(v, ...a) { FX.L.push({ nz: 1, img: cloudSheet(...a), x: 0, v }); }
+const area = () => (FX.W * FX.H) / (330 * 690);
 // Damlalar rüzgârla sola kayar: sağ alt köşe de dolsun diye kayma payı kadar sağdan başlarlar
-const windOf = () => (FX.k === 'storm' ? 0.32 : 0.18);
+const HEAVY = (k) => k === 'storm' || k === 'heavy';
+const RAINY = (k) => k === 'rain' || HEAVY(k);
+const windOf = () => (HEAVY(FX.k) ? 0.34 : 0.16);
 const spanX = () => FX.W + FX.H * windOf() + 20;
 function fxInit() {
   const { k, W, H } = FX; FX.L = []; FX.P = []; FX.S = []; FX.bolt = null; FX.flash = 0;
-  if (k === 'cloud') { deck('150,166,186', '96,112,134', 0.5, 0.04); layer(3, 1, 0.7, 0.06, '200,214,230', 3, -10, 60, '70,88,110'); spread(7, 1, 0.75, 0.09, '222,232,244', 3, '100,118,140'); }
-  if (k === 'partly') { layer(1, 1, 0.85, 0.06, '235,241,248', 2, 10, 70, '120,136,156'); spread(5, 0.9, 0.85, 0.07, '235,241,248', 2, '120,136,156'); }
-  if (k === 'night-cloud') { layer(2, 1, 0.45, 0.06, '150,166,190', 3, -10, 60, '30,42,60'); spread(5, 1, 0.42, 0.06, '150,166,190', 3, '30,42,60'); }
-  if (k === 'rain') { deck('120,138,160', '70,86,108', 0.9, 0.05); layer(2, 1.2, 0.7, 0.08, '150,166,186', 4, -20, 40, '40,54,74'); layer(2, 1, 0.65, 0.13, '138,154,176', 4, 10, 70, '36,50,70'); spread(4, 1.1, 0.42, 0.1, '138,154,176', 4, '36,50,70', 0.2, 0.9); }
-  if (k === 'storm') { deck('95,110,132', '48,60,80', 1, 0.08); layer(3, 1.3, 0.75, 0.12, '120,136,158', 4, -20, 50, '26,36,52'); layer(2, 1.1, 0.7, 0.2, '105,120,142', 4, 10, 80, '22,30,46'); spread(4, 1.2, 0.45, 0.16, '105,120,142', 4, '22,30,46', 0.2, 0.9); }
-  if (k === 'snow') { deck('190,202,218', '130,146,166', 0.6, 0.04); layer(2, 1.1, 0.6, 0.05, '215,225,238', 4, -10, 50, '90,106,128'); spread(4, 1, 0.38, 0.05, '215,225,238', 4, '90,106,128', 0.2, 0.9); }
+  if (k === 'cloud') { sheet(0.12, 44, 0.78, 0.5, [214, 224, 236], [120, 136, 156], 0.95, 0, 0.55, 7); sheet(0.22, 30, 0.5, 0.35, [236, 242, 248], [150, 166, 186], 0.6, 0, 0.4, 19); }
+  if (k === 'partly') { sheet(0.1, 52, 0.42, 0.45, [244, 248, 252], [178, 196, 216], 0.85, 0, 0.6, 23); }
+  if (k === 'night-cloud') { sheet(0.1, 44, 0.66, 0.5, [120, 136, 160], [40, 52, 72], 0.7, 0, 0.5, 29); }
+  if (k === 'rain') { sheet(0.14, 40, 0.85, 0.5, [170, 184, 200], [86, 100, 120], 0.95, 0.25, 0, 3); sheet(0.25, 28, 0.55, 0.4, [150, 164, 182], [70, 84, 104], 0.55, 0.2, 0, 11); }
+  if (HEAVY(k)) { sheet(0.22, 40, 0.92, 0.45, [120, 134, 152], [44, 56, 72], 1, 0.3, 0, 5); sheet(0.4, 26, 0.6, 0.35, [100, 114, 134], [36, 46, 62], 0.7, 0.25, 0, 13); }
+  if (k === 'snow') { sheet(0.08, 40, 0.85, 0.55, [226, 232, 240], [150, 164, 182], 0.9, 0.25, 0, 9); }
+  if (k === 'sun') { sheet(0.1, 60, 0.28, 0.5, [255, 255, 255], [210, 226, 242], 0.35, 0.1, 0, 21); }
   if (k === 'fog') { const n = Math.max(5, Math.round(H / 110)); for (let i = 0; i < n; i++) FX.L.push({ fog: 1, y: 30 + (i + 0.5) * (H - 40) / n, x: R() * W, a: 0.06 + R() * 0.06, v: 0.06 + R() * 0.08, h: 70 + R() * 50 }); }
-  if (k === 'rain' || k === 'storm') {
-    const n = Math.round((k === 'storm' ? 140 : 100) * Math.min(1.8, dens()));
-    for (let i = 0; i < n; i++) { const z = Math.pow(R(), 1.6); FX.P.push({ x: R() * spanX(), y: R() * H, z, l: 6 + z * 16, v: 5 + z * 7 }); }
+  if (RAINY(k)) {
+    const st = HEAVY(k), n = Math.round((st ? 320 : 190) * area());
+    for (let i = 0; i < n; i++) { const z = Math.pow(R(), 1.5); FX.P.push({ x: R() * spanX(), y: R() * H, z, l: (st ? 14 : 9) + z * (st ? 22 : 15), v: (st ? 9 : 6) + z * 7 }); }
   }
-  if (k === 'snow') for (let i = 0, n = Math.round(90 * Math.min(1.8, dens())); i < n; i++) { const z = Math.pow(R(), 1.4); FX.P.push({ x: R() * (W + 30) - 15, y: R() * H, z, r: 0.8 + z * 2.6, v: 0.2 + z * 0.55, p: R() * 6.28, w: 4 + R() * 10, f: 0.6 + R() * 0.8 }); }
+  if (k === 'snow') for (let i = 0, n = Math.round(150 * area()); i < n; i++) { const z = Math.pow(R(), 1.4); FX.P.push({ x: R() * (W + 30) - 15, y: R() * H, z, r: 0.8 + z * 2.6, v: 0.2 + z * 0.55, p: R() * 6.28, w: 4 + R() * 10, f: 0.6 + R() * 0.8 }); }
   if (k === 'night' || k === 'night-cloud') {
-    for (let i = 0, n = Math.round((k === 'night' ? 70 : 35) * dens()); i < n; i++) FX.S.push({ x: R() * W, y: R() * H * 0.96, r: R() < 0.9 ? 0.35 + R() * 0.6 : 1 + R() * 0.6, p: R() * 6.28, s: 0.3 + R() * 1.4, b: 0.3 + R() * 0.6 });
+    for (let i = 0, n = Math.round((k === 'night' ? 140 : 70) * area()); i < n; i++) FX.S.push({ x: R() * W, y: R() * H * 0.96, r: R() < 0.9 ? 0.35 + R() * 0.6 : 1 + R() * 0.6, p: R() * 6.28, s: 0.3 + R() * 1.4, b: 0.3 + R() * 0.6 });
   }
-  if (k === 'sun' || k === 'partly') for (let i = 0, n = Math.round(14 * dens()); i < n; i++) FX.S.push({ x: R() * W, y: R() * H, r: 1 + R() * 2.5, v: 0.05 + R() * 0.12, p: R() * 6.28 });
+  if (k === 'sun' || k === 'partly') for (let i = 0, n = Math.round(26 * area()); i < n; i++) FX.S.push({ x: R() * W, y: R() * H, r: 1 + R() * 2.5, v: 0.05 + R() * 0.12, p: R() * 6.28 });
   FX.nextF = performance.now() + 2500;
 }
 function mkBolt() {
@@ -195,15 +187,15 @@ function fxFrame(t) {
   const SX = W - 44, SY = Math.min(100, H * 0.4); // güneş/ay: selamlamanın sağındaki boşluk
   x.clearRect(0, 0, W, H);
   if (k === 'sun' || k === 'partly') {
-    const kk = 1 + 0.05 * Math.sin(t / 2600);
-    const g = x.createRadialGradient(SX, SY, 0, SX, SY, 230 * kk);
-    g.addColorStop(0, 'rgba(255,224,170,.42)'); g.addColorStop(0.18, 'rgba(255,205,140,.2)'); g.addColorStop(0.5, 'rgba(255,190,120,.06)'); g.addColorStop(1, 'rgba(255,190,120,0)');
+    const kk = 1 + 0.05 * Math.sin(t / 2600), GX = W - 40, GY = 40;
+    const g = x.createRadialGradient(GX, GY, 0, GX, GY, 300 * kk);
+    g.addColorStop(0, 'rgba(255,236,190,.55)'); g.addColorStop(0.25, 'rgba(255,214,150,.18)'); g.addColorStop(1, 'rgba(255,200,130,0)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.save(); x.globalCompositeOperation = 'lighter'; x.translate(SX, SY); x.rotate(t / 45000);
+    x.save(); x.globalCompositeOperation = 'lighter'; x.translate(GX, GY); x.rotate(t / 50000);
     for (let i = 0; i < 12; i++) {
       x.rotate(Math.PI / 6);
-      const rg = x.createLinearGradient(0, 0, 260, 0); rg.addColorStop(0, 'rgba(255,225,170,.07)'); rg.addColorStop(1, 'rgba(255,225,170,0)');
-      x.fillStyle = rg; x.beginPath(); x.moveTo(0, 0); x.lineTo(260, -9 - (i % 3) * 5); x.lineTo(260, 9 + (i % 3) * 5); x.fill();
+      const rg = x.createLinearGradient(0, 0, 340, 0); rg.addColorStop(0, 'rgba(255,230,180,.08)'); rg.addColorStop(1, 'rgba(255,230,180,0)');
+      x.fillStyle = rg; x.beginPath(); x.moveTo(0, 0); x.lineTo(340, -10 - (i % 3) * 6); x.lineTo(340, 10 + (i % 3) * 6); x.fill();
     }
     x.restore();
     FX.S.forEach((s) => {
@@ -230,24 +222,22 @@ function fxFrame(t) {
       x.fillStyle = g; c.x = (c.x + c.v * dt) % (W * 2); x.translate(c.x - W, 0); x.fillRect(-W, c.y - c.h / 2, W * 3, c.h); x.restore();
       return;
     }
-    x.globalAlpha = c.a; x.drawImage(c.img, c.x, c.y, c.w, c.h); x.globalAlpha = 1;
-    c.x += c.v * dt;
-    if (c.deck) { if (c.x > W) c.x -= c.deck; } else if (c.x > W + 10) { c.x = -c.w - R() * 40; c.y = c.y0 + (R() - 0.5) * 16; }
+    c.x = (c.x + c.v * dt) % W; x.drawImage(c.img, c.x, 0, W, H); x.drawImage(c.img, c.x - W, 0, W, H);
   });
-  if (k === 'rain' || k === 'storm') {
+  if (RAINY(k)) {
     const wind = windOf(); x.lineCap = 'round';
     if (t - FX.oAt > 1000) { FX.O = surfaces(); FX.oAt = t; }
     FX.P.forEach((p) => {
       if (p.z > 0.2) {
-        const tipX = p.x - p.l * wind, ny = p.y + p.v * dt * 0.55;
+        const tipX = p.x - p.l * wind, ny = p.y + p.v * dt * 0.6;
         const hit = surfaceHit(tipX, p.y + p.l, ny + p.l);
-        if (hit) { drip(tipX, hit.y, p.z, k === 'storm'); p.y = -20 - R() * 60; p.x = R() * spanX(); return; }
+        if (hit) { drip(tipX, hit.y, p.z, HEAVY(k)); p.y = -20 - R() * 60; p.x = R() * spanX(); return; }
       }
-      const a = 0.06 + p.z * 0.3;
+      const a = (HEAVY(k) ? 0.1 : 0.07) + p.z * 0.32;
       const g = x.createLinearGradient(p.x, p.y, p.x - p.l * wind, p.y + p.l);
       g.addColorStop(0, 'rgba(200,222,245,0)'); g.addColorStop(1, `rgba(200,222,245,${a})`);
-      x.strokeStyle = g; x.lineWidth = 0.5 + p.z * 0.9; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.l * wind, p.y + p.l); x.stroke();
-      p.y += p.v * dt * 0.55; p.x -= p.v * wind * dt * 0.55; if (p.y > H) { p.y = -20 - R() * 40; p.x = R() * spanX(); }
+      x.strokeStyle = g; x.lineWidth = 0.5 + p.z * (HEAVY(k) ? 1.2 : 0.9); x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.l * wind, p.y + p.l); x.stroke();
+      p.y += p.v * dt * 0.6; p.x -= p.v * wind * dt * 0.6; if (p.y > H) { p.y = -20 - R() * 40; p.x = R() * spanX(); }
     });
   }
   if (k === 'snow') {
@@ -263,10 +253,10 @@ function fxFrame(t) {
     });
   }
   if (k === 'storm') {
-    if (t > FX.nextF) { FX.flash = 1; FX.bolt = R() < 0.6 ? mkBolt() : null; FX.nextF = t + 8000 + R() * 10000; }
+    if (t > FX.nextF) { FX.flash = 1; FX.bolt = R() < 0.6 ? mkBolt() : null; FX.nextF = t + 5000 + R() * 6000; }
     if (FX.flash > 0) {
       const f = FX.flash > 0.7 ? FX.flash : FX.flash * 0.6;
-      x.fillStyle = `rgba(210,225,255,${f * 0.16})`; x.fillRect(0, 0, W, H);
+      x.fillStyle = `rgba(215,228,255,${f * 0.2})`; x.fillRect(0, 0, W, H);
       if (FX.bolt && FX.flash > 0.55) {
         x.strokeStyle = `rgba(235,242,255,${(FX.flash - 0.5) * 1.4})`; x.lineWidth = 1.4; x.shadowColor = 'rgba(200,220,255,.9)'; x.shadowBlur = 12;
         x.beginPath(); FX.bolt.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.stroke(); x.shadowBlur = 0;
@@ -282,8 +272,8 @@ function fxFrame(t) {
 function burst(x, y, small) {
   const k = FX.k, B = FX.B, n = small ? 0.5 : 1;
   const add = (o) => B.push(Object.assign({ x, y, vx: 0, vy: 0, g: 0, life: 0, max: 40, r: 2 }, o));
-  if (k === 'rain' || k === 'storm') {
-    drip(x, y, 0.9, k === 'storm'); if (!small) drip(x, y, 0.7, k === 'storm');
+  if (RAINY(k)) {
+    drip(x, y, 0.9, HEAVY(k)); if (!small) drip(x, y, 0.7, HEAVY(k));
   } else if (k === 'snow') {
     for (let i = 0; i < Math.round(12 * n); i++) add({ t: 'flake', vx: (R() - 0.5) * 2.4, vy: -0.6 - R() * 2, g: 0.025, max: 70 + R() * 40, r: 1 + R() * 2.2, p: R() * 6.28 });
   } else if (k === 'sun' || k === 'partly') {
