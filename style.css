@@ -2254,8 +2254,6 @@ body.kb-open .chat-sub { display: none; }
 
 .home-sky > .wx-fx.dim::after { content: ''; position: absolute; inset: 0; background: rgba(4,9,16,.5); pointer-events: none; }
 .btn.ghost-link { background: none; border: none; box-shadow: none; color: var(--accent); font-weight: 700; font-size: 14.5px; padding: 6px 10px; align-self: center; height: auto; }
-/* iOS 26 üst çubuğu: en üstte, ekranın tepe rengiyle aynı renkte ince sabit katman (syncTop boyar) */
-#top-tint { position: fixed; left: 0; right: 0; top: 0; height: calc(var(--safe-top) + 1px); z-index: 90; pointer-events: none; }
 /* ana sayfanın tepesi, telefonun kayıtlı zemin rengiyle (#2E5477) başlayıp yumuşakça o anki gökyüzüne geçer
    (bulutların üstünde, kartların ve yazıların arkasında) */
 .home-sky > .wx-fx::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--safe-top) + 72px); z-index: 1;

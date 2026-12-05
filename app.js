@@ -39,12 +39,10 @@ applyTheme(getTheme());
 
 // ------------------------------------------------------------------ yardımcılar
 const $app = document.getElementById('app');
-// Telefonun üst ve alt çubuğu: iOS 26 bu alanları uygulamaya vermiyor, kayıtlı zemin rengiyle
-// (manifest background_color = #13324B) kendisi boyuyor. Sayfanın arka planı ve en üstteki ince katman
-// aynı renge eşitlenir; ekranların üst kenarı da bu renkten başlayıp yumuşakça kendi rengine geçer (style.css).
+// Telefonun üst çubuğu (iOS 26, "default" ayar): iPhone o alanı kendisi boyuyor; rengini sayfanın
+// arka planından almasını sağlamak için arka plan lacivert. Ekranların üst kenarı da lacivertten başlar (style.css).
+// Alt alan uygulamanındır, gökyüzü en alta kadar iner.
 const TOP_C = '#13324B';
-const topTint = document.createElement('div'); topTint.id = 'top-tint'; topTint.setAttribute('aria-hidden', 'true');
-topTint.style.backgroundColor = TOP_C; document.body.appendChild(topTint);
 document.documentElement.style.backgroundColor = TOP_C; document.body.style.backgroundColor = TOP_C;
 const $sheet = document.getElementById('sheet-root');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
