@@ -58,6 +58,32 @@ export function fxHtml() {
 
 const FX = { cv: null, x: null, k: '', W: 0, H: 0, D: 1, L: [], P: [], S: [], B: [], flash: 0, nextF: 0, bolt: null, t0: 0, raf: 0 };
 const R = Math.random;
+// Yağmurun çarpacağı yüzeyler (canvas'a göre): üst düğmeler, hava/soru kutuları, alttaki kartların üst kenarı
+FX.O = []; FX.oAt = 0;
+function surfaces() {
+  const cv = FX.cv, top = cv?.closest('.home-top'); if (!top) return [];
+  const c = cv.getBoundingClientRect(); const out = [];
+  const add = (el) => {
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const rad = Math.min(r.height / 2, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
+    out.push({ x1: r.left - c.left + rad * 0.4, x2: r.right - c.left - rad * 0.4, y: r.top - c.top });
+  };
+  top.querySelectorAll('.top-bar .icon-btn, .top-bar .me-btn, .top-chips > *').forEach(add);
+  const over = top.nextElementSibling?.firstElementChild; if (over) add(over);
+  return out;
+}
+function surfaceHit(px, y0, y1) {
+  for (const o of FX.O) if (px >= o.x1 && px <= o.x2 && y0 < o.y && y1 >= o.y) return o;
+  return null;
+}
+function drip(px, y, z, big) {
+  const n = Math.round((2 + z * 2.5) * (big ? 1.3 : 1));
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (R() - 0.5) * 1.9, sp = (0.55 + R() * 1.1) * (0.5 + z * 0.6) * (big ? 1.2 : 1);
+    FX.B.push({ t: 'drip', x: px + (R() - 0.5) * 2, y: y - 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.2, life: 0, max: 11 + R() * 8, r: 0.35 + z * 0.45 });
+  }
+  if (FX.B.length > 260) FX.B.splice(0, FX.B.length - 260);
+}
 function makeCloud(w, h, tone, soft) {
   const D = FX.D, c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
   const g = c.getContext('2d'); g.scale(D, D);
@@ -155,7 +181,13 @@ function fxFrame(t) {
   });
   if (k === 'rain' || k === 'storm') {
     const wind = k === 'storm' ? 0.32 : 0.18; x.lineCap = 'round';
+    if (t - FX.oAt > 1000) { FX.O = surfaces(); FX.oAt = t; }
     FX.P.forEach((p) => {
+      if (p.z > 0.2) {
+        const tipX = p.x - p.l * wind, ny = p.y + p.v * dt * 0.55;
+        const hit = surfaceHit(tipX, p.y + p.l, ny + p.l);
+        if (hit) { drip(tipX, hit.y, p.z, k === 'storm'); p.y = -20 - R() * 60; p.x = R() * W * 1.25; return; }
+      }
       const a = 0.06 + p.z * 0.3;
       const g = x.createLinearGradient(p.x, p.y, p.x - p.l * wind, p.y + p.l);
       g.addColorStop(0, 'rgba(200,222,245,0)'); g.addColorStop(1, `rgba(200,222,245,${a})`);
@@ -196,14 +228,7 @@ function burst(x, y, small) {
   const k = FX.k, B = FX.B, n = small ? 0.5 : 1;
   const add = (o) => B.push(Object.assign({ x, y, vx: 0, vy: 0, g: 0, life: 0, max: 40, r: 2 }, o));
   if (k === 'rain' || k === 'storm') {
-    const big = k === 'storm' ? 1.4 : 1;
-    for (let i = 0; i < Math.round(10 * n * big); i++) {
-      const a = -Math.PI / 2 + (R() - 0.5) * 2.2;
-      const sp = (1.6 + R() * 2.6) * big;
-      add({ t: 'drop', vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.2, max: 26 + R() * 14, r: 1 + R() * 1.4 });
-    }
-    add({ t: 'ring', max: 34, r: 0, s: 26 * big }); if (!small) add({ t: 'ring', max: 44, r: 0, s: 40 * big, d: 6 });
-    if (k === 'storm' && !small) navigator.vibrate?.(8);
+    drip(x, y, 0.9, k === 'storm'); if (!small) drip(x, y, 0.7, k === 'storm');
   } else if (k === 'snow') {
     for (let i = 0; i < Math.round(12 * n); i++) add({ t: 'flake', vx: (R() - 0.5) * 2.4, vy: -0.6 - R() * 2, g: 0.025, max: 70 + R() * 40, r: 1 + R() * 2.2, p: R() * 6.28 });
   } else if (k === 'sun' || k === 'partly') {
@@ -225,7 +250,9 @@ function drawBursts(dt) {
     b.life += dt; const f = 1 - b.life / b.max;
     if (f <= 0) { B.splice(i, 1); continue; }
     b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
-    if (b.t === 'drop') {
+    if (b.t === 'drip') {
+      x.fillStyle = `rgba(220,236,252,${0.75 * f})`; x.beginPath(); x.arc(b.x, b.y, b.r, 0, 7); x.fill();
+    } else if (b.t === 'drop') {
       x.strokeStyle = `rgba(205,228,250,${0.85 * f})`; x.lineWidth = b.r; x.lineCap = 'round';
       x.beginPath(); x.moveTo(b.x, b.y); x.lineTo(b.x - b.vx * 1.6, b.y - b.vy * 1.6); x.stroke();
     } else if (b.t === 'ring') {
