@@ -1,7 +1,7 @@
 // Oyunlar sekmesi ve tavla masası
 import {
   sb, S, esc, svg, avatar, toast, errText, rpc, openSheet, closeSheet, sheetHead,
-  me, nameOf, activeMembers, header, bindHeader, goMain, updateTabDots, route, ek, openCall,
+  me, nameOf, activeMembers, header, bindHeader, goMain, updateTabDots, route, ek, openCall, isAdmin,
 } from './app.js';
 import { ART } from './cizim.js';
 import { HAND_TAUNTS, MATCH_TAUNTS, TAUNT_SECONDS, tauntText } from './supabase/functions/_shared/taunts.js';
@@ -453,7 +453,12 @@ export async function renderGame() {
   }
   if (G.game) Sohbet.gameChatLoad(G.game, () => drawChatBar(), G.tour ? { tid: G.tour.id, players: G.tour.players } : null).then(drawChatBar).catch((e) => console.warn(e));
   if (G.channel) sb.removeChannel(G.channel);
-  G.channel = sb.channel('oyun-' + S.gameId)
+  G.pres = [];
+  G.channel = sb.channel('oyun-' + S.gameId, { config: { presence: { key: me() } } })
+    .on('presence', { event: 'sync' }, () => {
+      G.pres = Object.keys(G.channel?.presenceState?.() || {});
+      drawWatch();
+    })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `game_id=eq.${S.gameId}` }, ({ new: m }) => Sohbet.gameChatIncoming(m))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'king_hands', filter: `game_id=eq.${S.gameId}` }, async () => {
       if (!isCard(G.game?.kind) && !isTile(G.game?.kind)) return;
@@ -477,7 +482,25 @@ export async function renderGame() {
       G.game = g;
       if (turnChanged) { G.done = []; G.sel = null; }
       if (G.anim && !G.animating) playOppAnim(); else drawGame();
-    }).subscribe();
+    }).subscribe((status) => { if (status === 'SUBSCRIBED') G.channel?.track?.({ at: Date.now() }).catch?.(() => {}); });
+}
+// Masadaki izleyiciler: 👁 isim (oynamayanlar); dokununca liste
+function drawWatch() {
+  let el = document.getElementById('g-watch');
+  const vs = G.game ? (G.pres || []).filter((u) => u && !G.game.players.includes(u)) : [];
+  if (!vs.length || S.view !== 'game') { el?.remove(); return; }
+  // masanın sağ üst köşesi (tavla tahtası, kart masası, okey masası)
+  const host = document.querySelector('#g-watch-slot, #g-body .k-table, .ol-screen') || document.body;
+  if (!el || el.parentElement !== host) {
+    el?.remove(); el = document.createElement('button'); el.id = 'g-watch'; el.className = 'g-watch' + (host === document.body ? ' floating' : ''); host.appendChild(el);
+  }
+  const first = (u) => esc((nameOf(u) || '').split(' ')[0]);
+  const shown = vs.filter((u) => u !== me());
+  const meWatching = vs.includes(me());
+  const names = shown.slice(0, 2).map(first).join(', ') + (shown.length > 2 ? ` +${shown.length - 2}` : '');
+  el.innerHTML = `${svg('eye')}<span>${shown.length ? `${names} izliyor` : 'İzliyorsun'}</span>`;
+  el.classList.toggle('me-only', !shown.length && meWatching);
+  el.onclick = () => openSheet(`${sheetHead('İzleyenler')}${vs.map((u) => `<div class="si-row">${avatar(nameOf(u), u)}<span class="grow">${esc(nameOf(u))}${u === me() ? ' <small>(sen)</small>' : ''}</span>${svg('eye', 'class="ui-ic"')}</div>`).join('')}`);
 }
 // Canlı bağlantı koparsa (iPhone arka plandan dönünce sık olur) oyunu düzenli olarak sunucudan tazele
 let pollT = null;
@@ -505,6 +528,7 @@ export function closeGame() {
   stopPoll();
   KU.stopVoice();
   if (G.channel) { sb.removeChannel(G.channel); G.channel = null; }
+  G.pres = []; document.getElementById('g-watch')?.remove();
   stopPresence();
 }
 // Oyun ekranındayken genel sohbete gelen mesaj sayısı (bildirim yerine)
@@ -689,7 +713,8 @@ function kickBot(g) {
 }
 setInterval(() => { if (S.view === 'game' && G.game && document.visibilityState === 'visible') kickBot(G.game); }, 5000);
 
-function drawGame() {
+function drawGame() { drawGame0(); drawWatch(); }
+function drawGame0() {
   const box = document.getElementById('g-body'); const g = G.game;
   if (!box || !g) return;
   // 24 saati dolan maç kazanansız kapandı: ekrandan çık
@@ -839,7 +864,7 @@ function drawGame() {
       <b>${st.score[oppIdx]} <i>–</i> ${st.score[meIdx]}</b>
       <span class="nm r">${p === -1 ? esc(nameOf(g.players[0])) : 'Sen'}</span>${avatar(nameOf(g.players[meIdx]), g.players[meIdx]).replace('class="av ', `class="av ${turnAv(meIdx)} `)}
     </div>
-    ${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? (G.sel != null ? 'Gideceği yere dokun' : 'Taşını seç') : 'Sıra sende · zar at'}</span>` : ''}
+    <div class="g-trow">${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? (G.sel != null ? 'Gideceği yere dokun' : 'Taşını seç') : 'Sıra sende · zar at'}</span>` : ''}<span id="g-watch-slot"></span></div>
     <div class="board ${G.busy ? 'busy' : ''}">
       <div class="row">${half(TOP.slice(0, 6), true)}<div class="bar-col"><div class="bar-slot">${barStack(oppIdx)}</div></div>${half(TOP.slice(6), true)}
         <div class="off-col"><div class="off-slot">${base.off[oppIdx] ? `<span class="off-n c${oppIdx}">${base.off[oppIdx]}</span>` : ''}</div></div></div>
@@ -1150,7 +1175,7 @@ export async function openTournament(id) {
       <p class="small t-sub">${n} kişi · ${t.format === 'lig' ? 'Lig' : 'Eleme'} · ${lenText(t.match_to)} · ${t.status === 'cancelled' ? 'kapatıldı' : t.status === 'finished' ? 'bitti' : 'devam ediyor'}</p>
       ${t.status === 'cancelled' ? `<div class="t-closed">Bu turnuva ${esc(nameOf(t.created_by))} tarafından kapatıldı · şampiyon yok</div>` : ''}
       ${champ}
-      ${inIt ? `<button class="gc-bar t-chat" id="t-chat">${svg('chat')}<span class="grow">Turnuva sohbeti</span><small>sadece katılanlar</small></button>` : '<p class="t-note">Maçlara dokunarak izleyebilirsin · sohbet katılanlara özel</p>'}
+      ${inIt || isAdmin() ? `<button class="gc-bar t-chat" id="t-chat">${svg('chat')}<span class="grow">Turnuva sohbeti</span><small>sadece katılanlar</small></button>` : '<p class="t-note">Maçlara dokunarak izleyebilirsin · sohbet katılanlara özel</p>'}
       ${body}
       ${t.status === 'active' && t.created_by === me() ? '<button class="btn block t-cancel" id="t-cancel">Turnuvayı kapat</button>' : ''}`;
   };

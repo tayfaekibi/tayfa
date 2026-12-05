@@ -1891,3 +1891,19 @@ body.kb-open .chat-sub { display: none; }
 :root[data-theme="dark"] .ep-tabs button { background: var(--card); }
 :root[data-theme="dark"] .ep-tabs button.on { background: #2A577D; border-color: #2A577D; }
 .emoji-row button { width: 38px; height: 44px; font-size: 25px; flex-shrink: 0; padding: 0; }
+/* Masadaki izleyiciler: masanın sağ üst köşesinde */
+.g-watch { position: absolute; right: 8px; top: 8px; z-index: 30; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
+  border-radius: 13px; border: none; background: rgba(19,50,75,.78); color: #FFF; font-size: 12px; font-weight: 600; box-shadow: 0 3px 10px rgba(0,0,0,.2);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: gwIn .3s ease; max-width: 62%; }
+.g-watch.floating { position: fixed; top: auto; bottom: calc(var(--safe-bottom) + 90px); right: 12px; }
+.g-watch svg { width: 14px; height: 14px; flex-shrink: 0; }
+.g-watch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-watch.me-only { background: rgba(19,50,75,.5); }
+.ol-screen .g-watch { top: calc(var(--safe-top, 0px) + 6px); right: calc(var(--safe-right, 0px) + 60px); }
+#g-body .board, #g-body .k-table { position: relative; }
+@keyframes gwIn { from { opacity: 0; transform: translateY(-4px); } }
+#g-body .board > .g-watch { top: -36px; right: 0; }
+.g-trow { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; align-self: stretch; }
+.g-trow:not(:has(.g-turn)):not(:has(.g-watch)) { display: none; }
+#g-watch-slot { display: contents; }
+.g-trow .g-watch { position: static; animation: none; }

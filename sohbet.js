@@ -1294,12 +1294,15 @@ function bindVoice(el) {
 // Turnuva maçlarında masa sohbeti yerine turnuvanın ortak sohbeti açılır (sadece katılanlar)
 const GC = { gameId: null, tid: null, players: [], list: [], reactions: [], seenAt: 0, onChange: null, ch: null };
 const gcKey = () => (GC.tid ? 'tayfa-turnuva-okundu-' + GC.tid : 'tayfa-oyun-okundu-' + GC.gameId);
-export const gameChatCan = () => GC.players.includes(me());
+// Oyuncular (turnuvada katılanlar) ve yönetici masa sohbetine katılabilir
+const gcCan = () => GC.players.includes(me()) || isAdmin();
+export const gameChatCan = gcCan;
+const adminIds = () => activeMembers().filter((m) => m.role === 'admin').map((m) => m.user_id);
 const QUICK = ['Hadi oyna! ⏰', 'Güzel hamle 👏', 'Şansa bak 🎲', 'Olmaz böyle 😅', 'İyi oyundu 🤝'];
 
 export async function gameChatLoad(game, onChange, room = null) {
   GC.gameId = game.id; GC.tid = room?.tid || null; GC.players = room?.players || game.players; GC.onChange = onChange; GC.list = [];
-  if (!GC.players.includes(me())) return;
+  if (!gcCan()) return;
   dev = await E.ensureDevice(me(), rpc);
   const q = sb.from('messages').select('*');
   const { data } = await (GC.tid ? q.eq('tournament_id', GC.tid) : q.eq('game_id', game.id)).order('created_at', { ascending: false }).limit(100);
@@ -1422,7 +1425,7 @@ function drawGC(scroll) {
 }
 
 async function postGame({ text, blob, dur }) {
-  const devs = await devicesFor(GC.players);
+  const devs = await devicesFor([...new Set([...GC.players, ...adminIds()])]);
   const row = GC.tid ? { group_id: S.ctx.group_id, sender: me(), tournament_id: GC.tid, mentions: [] }
     : { group_id: S.ctx.group_id, sender: me(), game_id: GC.gameId, mentions: [] };
   let plain;
@@ -1450,17 +1453,17 @@ async function postGame({ text, blob, dur }) {
 
 // Turnuva sohbeti (turnuva ekranından): sadece katılanlar
 export async function openTournamentChat(t) {
-  if (!t.players.includes(me())) return;
+  if (!t.players.includes(me()) && !isAdmin()) return;
   if (GC.tid !== t.id) await gameChatLoad({ id: null, players: t.players }, GC.onChange, { tid: t.id, players: t.players });
   openGameChat();
 }
 
 export function openGameChat() {
-  if (!GC.players.includes(me())) return;
+  if (!gcCan()) return;
   const opp = GC.players.find((u) => u !== me());
-  const many = GC.players.length > 2;
+  const many = GC.players.length > 2 || !GC.players.includes(me());
   openSheet(`${sheetHead(GC.tid ? 'Turnuva sohbeti' : many ? 'Masa sohbeti' : `${esc(nameOf(opp))} ile sohbet`)}
-    <span class="e2e-line" style="margin-top:-8px">${svg('lock')}Uçtan uca şifreli · ${GC.tid ? 'sadece turnuvadakiler görür' : many ? 'sadece masadakiler görür' : 'sadece siz ikiniz görürsünüz'}</span>
+    <span class="e2e-line" style="margin-top:-8px">${svg('lock')}Uçtan uca şifreli · ${GC.tid ? 'katılanlar ve yönetici görür' : 'oyuncular ve yönetici görür'}</span>
     <div class="gc-list chat-list" id="gc-list"></div>
     <div class="mention-bar">${QUICK.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div class="composer-row">
