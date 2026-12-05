@@ -1128,7 +1128,7 @@ function homeView() {
   let h = topBlock();
   let o = `<div data-rd-slot>${Radio.miniHtml()}</div>`;
   if (!upcoming.length) {
-    o += `<button class="next cine-empty" id="cine-new"><span class="ce-ic">${svg('calendar')}</span><span class="grow"><b>Bir plan yap</b><small>${isAdmin() ? 'Yeni etkinlik ekle, herkese haber gitsin' : 'Etkinlik öner, yönetici onaylayınca duyurulsun'}</small></span>${svg('plus')}</button>`;
+    o += `<p class="cine-none">Yaklaşan plan yok</p>`;
   } else o += heroCard(upcoming[0]);
   o += miniCards();
   if (isAdmin() && waitCount) {
@@ -1215,7 +1215,6 @@ function bindHome() {
   document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast());
   document.getElementById('wx-cond')?.addEventListener('click', () => Hava.openForecast());
   $app.querySelectorAll('[data-go-chat]').forEach((b) => b.onclick = () => goMain('chat'));
-  document.getElementById('cine-new')?.addEventListener('click', () => document.getElementById('fab')?.click());
   document.getElementById('top-people')?.addEventListener('click', () => {
     const act = activeMembers().filter((m) => m.user_id !== me()).sort((x, y) => isOnline(y.user_id) - isOnline(x.user_id));
     openSheet(`${sheetHead('Tayfa')}${act.map((m) => `<div class="si-row">${avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')}<span class="grow">${esc(m.display_name)}</span><small>${isOnline(m.user_id) ? 'çevrimiçi' : ''}</small></div>`).join('')}`);

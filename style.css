@@ -2093,3 +2093,4 @@ body.kb-open .chat-sub { display: none; }
   -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); }
 .screen:has(.al-full-c) .tab { color: rgba(255,255,255,.55); }
 .screen:has(.al-full-c) .tab.on { background: rgba(246,167,127,.16); color: #F6A77F; }
+.home-sky .cine-none{margin:6px 4px 2px;font-size:14px;color:rgba(255,255,255,.6);text-align:center}
