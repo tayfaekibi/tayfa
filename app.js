@@ -39,6 +39,14 @@ applyTheme(getTheme());
 
 // ------------------------------------------------------------------ yardımcılar
 const $app = document.getElementById('app');
+// Telefonun üst çubuğu: koyu (gökyüzü/harita) ekranlarda arka plan saatin altına kadar uzanır;
+// açık ekranlarda saat okunsun diye lacivert şerit çizilir. iPhone'da stil kuralı (:has) güvenilir değil, kodla belirlenir.
+const DARK_TOP = '.home-sky, .al-full-c, .sky-scope, .ol-screen, .yr-ov';
+function syncTop() { document.body.classList.toggle('sky-top', !!document.querySelector(DARK_TOP)); }
+let topRaf = 0;
+new MutationObserver(() => { if (!topRaf) topRaf = requestAnimationFrame(() => { topRaf = 0; syncTop(); }); })
+  .observe(document.body, { childList: true, subtree: true });
+syncTop();
 const $sheet = document.getElementById('sheet-root');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

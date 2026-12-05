@@ -2108,7 +2108,7 @@ body.kb-open .chat-sub { display: none; }
 .hx-wx .hx-e { font-size: 14px; }
 /* Telefonun üst çubuğu: koyu sayfalarda gökyüzü altına uzanır, açık sayfalarda saat okunsun diye lacivert şerit */
 body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: var(--safe-top); background: var(--navy, #13324B); z-index: 85; pointer-events: none; }
-body:has(.home-sky, .al-full-c, .sky-scope, .ol-screen, .yr-ov)::before { display: none; }
+body.sky-top::before { display: none; }
 
 /* =================== 3.23: Sohbet ve Oyunlar — gece gökyüzü + cam (A) =================== */
 .content.sky-scope {
