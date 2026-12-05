@@ -2094,3 +2094,149 @@ body.kb-open .chat-sub { display: none; }
 .screen:has(.al-full-c) .tab { color: rgba(255,255,255,.55); }
 .screen:has(.al-full-c) .tab.on { background: rgba(246,167,127,.16); color: #F6A77F; }
 .home-sky .cine-none{margin:6px 4px 2px;font-size:14px;color:rgba(255,255,255,.6);text-align:center}
+
+/* =================== 3.23: büyük yelken, küçük derece, tam ekran hava efekti =================== */
+.home-sky > .wx-fx { position: fixed; inset: 0; z-index: 0; -webkit-mask-image: none; mask-image: none; background: none !important; }
+.home-sky > *:not(.wx-fx) { position: relative; z-index: 1; }
+.hx-logo { width: 72px; height: 72px; margin: -10px 0 -10px -10px; border-radius: 0; background: none; box-shadow: none; display: grid; place-items: center; }
+.hx-logo svg { width: 72px; height: 72px; filter: drop-shadow(0 4px 9px rgba(0,0,0,.45)); }
+.home-sky .hx-row { margin-top: 12px; }
+.hx-wx { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.hx-t { font-size: 45px; letter-spacing: -2px; line-height: .9; }
+.hx-t sup { font-size: 21px; vertical-align: 21px; }
+.hx-wx .hx-c { font-size: 12.5px; white-space: nowrap; }
+.hx-wx .hx-e { font-size: 14px; }
+/* Telefonun üst çubuğu: koyu sayfalarda gökyüzü altına uzanır, açık sayfalarda saat okunsun diye lacivert şerit */
+body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: var(--safe-top); background: var(--navy, #13324B); z-index: 85; pointer-events: none; }
+body:has(.home-sky, .al-full-c, .sky-scope, .ol-screen, .yr-ov)::before { display: none; }
+
+/* =================== 3.23: Sohbet ve Oyunlar — gece gökyüzü + cam (A) =================== */
+.content.sky-scope {
+  --accent: #E8875F; --accent-dark: #D06A44; --accent-soft: rgba(232,135,95,.18); --accent-ink: #FFD3B4;
+  --ink: #FFFFFF; --sub: rgba(255,255,255,.62); --bg: transparent; --card: rgba(255,255,255,.11); --line: rgba(255,255,255,.14); --field: rgba(255,255,255,.18);
+  --ok: #7FD3A0; --ok-soft: rgba(127,211,160,.16); --warn-bg: rgba(250,199,117,.14); --warn-line: rgba(250,199,117,.3); --warn-ink: #FAD9A0; --danger: #FF9C84;
+  --shadow: 0 10px 26px rgba(0,0,0,.22);
+  color-scheme: dark; color: #FFF;
+}
+.content.sky-scope, .sky-scope .chat-wrap {
+  background: radial-gradient(120% 45% at 95% -4%, #5F89B1 0%, rgba(95,137,177,0) 58%),
+              linear-gradient(180deg, #2E5477 0%, #1E3B58 26%, #152940 52%, #0E1B2B 82%, #0B1622 100%);
+  background-attachment: fixed;
+}
+.sky-scope .btn, .sky-scope .icon-btn, .sky-scope .input, .sky-scope .bubble, .sky-scope .strip, .sky-scope .inbox, .sky-scope .pin-bar, .sky-scope .reply-bar, .sky-scope .g-score, .sky-scope .g-status, .sky-scope .album-card, .sky-scope .known, .sky-scope .choice, .sky-scope .mention-bar button, .sky-scope .emoji-row, .sky-scope .rx span, .sky-scope .sys-card, .sky-scope .kvkk, .sky-scope .gc-bar, .sky-scope .composer textarea, .sky-scope .composer-row textarea, .sky-scope .composer, .sky-scope .seg button.on, .sky-scope .seg3 button.on, .sky-scope .swipe-ic, .sky-scope .sw-row { background-color: var(--card); color: var(--ink); border-color: var(--line); }
+.sky-scope .composer { background: var(--bg); }
+.sky-scope .btn.primary { background: var(--accent); color: #FFF; }
+.sky-scope .btn.danger { color: var(--danger); }
+.sky-scope .btn.ok-on { background: var(--ok-soft); color: var(--ok); }
+.sky-scope .msg.mine .bubble { background: var(--accent); color: #FFF; }
+.sky-scope .seg, .sky-scope .seg3, .sky-scope .day-sep span, .sky-scope .round-btn, .sky-scope .progress, .sky-scope .grab { background: #223444; color: var(--ink); }
+.sky-scope .round-btn.send { background: var(--accent); color: #FFF; }
+.sky-scope .ib { border-top-color: var(--line); }
+.sky-scope .ib.new { background: #22303C; }
+.sky-scope .top-people .av { border-color: #1B3A55; }
+.sky-scope .next .wx, .sky-scope .card .wx { background: #223444; color: var(--ink); }
+.sky-scope .next .datebox { background: #1B3A55; }
+.sky-scope .next .row2 .btn:not(.primary):not(.ok-on):not(.no-on) { background: #223444; }
+.sky-scope .next .links .btn.small { background: none; }
+.sky-scope .datebox { background: var(--accent-soft); color: var(--accent-ink); }
+.sky-scope .brand b { color: var(--ink); }
+.sky-scope .me-btn { background: #2B4F70; }
+.sky-scope .quote { background: rgba(255,255,255,.07); }
+.sky-scope .banner { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.sky-scope .info, .sky-scope .code-box { background: var(--accent-soft); color: var(--accent-ink); }
+.sky-scope .diag { background: #182734; }
+.sky-scope .switch i { background: #3A4D5E; }
+.sky-scope .ic.chat { background: #1F3346; color: #9CC3EA; }
+.sky-scope .ic.plan { background: #3A3016; color: #F2D58A; }
+.sky-scope .ic.photo { background: #1E3324; color: #8FD08C; }
+.sky-scope .ic.other { background: #223444; color: var(--sub); }
+.sky-scope .game-ic.king { background: #3A3016; color: #F2D58A; }
+.sky-scope .g-turn { background: var(--ok-soft); color: var(--ok); }
+.sky-scope .g-turn.wait { background: #223444; color: var(--sub); }
+.sky-scope .msg-text a { color: #FFB59F; }
+.sky-scope .map-kind { background: rgba(24,39,52,.95); color: var(--ink); }
+.sky-scope .icon-btn.x-btn { background: #223444; }
+.sky-scope .k-opt, .sky-scope .k-suit { background: #223444; }
+.sky-scope .k-suit:not(.red) { color: var(--ink); }
+.sky-scope .k-suit.red { color: #FF8A80; }
+.sky-scope .k-ct { background: #3A3016; color: #F2D58A; }
+.sky-scope .k-ct .grow span { color: #D9BE76; }
+.sky-scope .k-ct.koz { background: #1F3346; color: #CFE0F0; }
+.sky-scope .k-ct.koz .grow span { color: #9CB6CE; }
+.sky-scope .rx span.on { background: rgba(255,122,89,.18); }
+.sky-scope .best-col { background: rgba(255,255,255,.05); }
+.sky-scope .champ { background: #0F2638; }
+.sky-scope .qz-opt.right { background: rgba(46,139,94,.22); }
+.sky-scope .qz-opt.wrong { background: rgba(201,69,42,.22); }
+.sky-scope .map-me { background: rgba(24,39,52,.95); color: var(--ink); }
+.sky-scope .av.online::after { box-shadow: 0 0 0 2px #1B3A55; }
+.sky-scope .k-ct, .sky-scope .k-ct.koz { color: #FFF; }
+.sky-scope .k-ct, .sky-scope .k-ct.koz { color: #FFF; }
+.sky-scope .rs-sep { background: rgba(255,255,255,.16); }
+.sky-scope .rs-t-ok, .sky-scope .si-h.ok, .sky-scope .tm-p.w b::after { color: var(--ok); }
+.sky-scope .rs-t-x { color: var(--danger); }
+.sky-scope .rs-b.ok { background: #3E9A5E; }
+.sky-scope .rs-b.x { background: #D9533F; }
+.sky-scope .tm-p em { color: #F2C94C; background: rgba(242,201,76,.14); }
+.sky-scope .t-info { color: var(--ok); background: var(--ok-soft); }
+.sky-scope .t-info.bad, .sky-scope .t-closed { color: var(--danger); background: rgba(255,138,110,.1); }
+.sky-scope .tt-h { background: rgba(255,255,255,.04); }
+.sky-scope .tt-r.champ { background: rgba(242,201,76,.1); }
+.sky-scope .tm.my { box-shadow: 0 0 0 2px rgba(224,96,63,.22); }
+.sky-scope .t-pp .t-ck { border-color: #4A5E70; }
+.sky-scope .call-open.tour-open { background: linear-gradient(135deg, #1F3E5A, #2A5677); }
+.sky-scope .si-msg { background: #223444; }
+.sky-scope .len-pick > span, .sky-scope .t-note { color: var(--sub); }
+.sky-scope .sr-t mark { background: rgba(242,201,76,.35); }
+.sky-scope .chat-tool { background: var(--card); border-color: var(--line); color: var(--ink); }
+.sky-scope .mr-st.live { background: rgba(123,201,122,.12); color: var(--ok); }
+.sky-scope .mr-st.win { background: rgba(242,201,76,.14); color: #F2C94C; }
+.sky-scope .mr-st.wait { background: #223444; }
+.sky-scope .mrow.my { border-color: rgba(224,96,63,.55); box-shadow: 0 0 0 3px rgba(224,96,63,.1); }
+.sky-scope .msg.mine .bubble { background: #2A577D; border-color: #2A577D; }
+.sky-scope .msg.mine .po-w .av { border-color: #2A577D; }
+.sky-scope .po-bar { background: rgba(255,255,255,.1); }
+.sky-scope .lmap { background: #2A3A48; }
+.sky-scope .pl-tg i { background: #3A4A58; }
+.sky-scope .rx span { border: none !important; background: none !important; box-shadow: none !important; padding: 0 !important;
+  font-size: 17px; line-height: 1.1; display: inline-flex; align-items: center; gap: 2px; }
+.sky-scope .ep-tabs button { background: var(--card); }
+.sky-scope .ep-tabs button.on { background: #2A577D; border-color: #2A577D; }
+/* sohbet */
+.sky-scope .chat-head { background: none; margin: 0 10px; padding-left: 12px; padding-right: 12px; }
+.sky-scope .msg:not(.mine) .bubble { background: rgba(255,255,255,.13); color: #FFF; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.16); }
+.sky-scope .msg.mine .bubble { background: #E8875F; color: #FFF; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.sky-scope .msg.mine .bubble a, .sky-scope .msg.mine .mention { color: #FFF3D6; }
+.sky-scope .msg.mine .in-time { color: rgba(255,255,255,.75); }
+.sky-scope .in-time { color: rgba(255,255,255,.5); }
+.sky-scope .tk.read { color: #CDEBFF; }
+.sky-scope .msg-name { color: rgba(255,255,255,.7); }
+.sky-scope .day-sep span { background: rgba(255,255,255,.1); color: rgba(255,255,255,.7); }
+.sky-scope .composer { background: none; }
+.sky-scope .composer-row textarea, .sky-scope .composer textarea { background: rgba(255,255,255,.12); color: #FFF; border: none; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.22); }
+.sky-scope .composer-row textarea::placeholder { color: rgba(255,255,255,.5); }
+.sky-scope .composer-row .att-btn { background: rgba(255,255,255,.12); border: none; color: #FFF; }
+.sky-scope .chat-tool { background: rgba(255,255,255,.1); border: none; color: #FFF; box-shadow: inset 0 0.5px 0 rgba(255,255,255,.3); }
+.sky-scope .e2e-line, .sky-scope .chat-hint { color: rgba(255,255,255,.5); }
+.sky-scope .bubble.b-card { background: rgba(255,255,255,.13); }
+/* oyunlar */
+.sky-scope .gm-fix { background: none; }
+.sky-scope .champ2 { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.07)); box-shadow: inset 0 0.5px 0 rgba(255,255,255,.4), 0 10px 28px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.sky-scope .gm-card { color: #FFF; box-shadow: inset 0 0.5px 0 rgba(255,255,255,.35), 0 10px 24px rgba(0,0,0,.25); }
+.sky-scope .gm-card.g-tavla { background: linear-gradient(140deg, #9A6A3F, #5C3A1E); }
+.sky-scope .gm-card.g-kart { background: linear-gradient(140deg, #22A27A, #0A5543); }
+.sky-scope .gm-card.g-tas { background: linear-gradient(140deg, #6158C4, #2A2466); }
+.sky-scope .gm-card .small, .sky-scope .gm-card .gm-go { color: rgba(255,255,255,.8); }
+.sky-scope .gm-sec { color: rgba(255,255,255,.55); }
+.gm-turn { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 10px; padding: 12px; border: none; border-radius: 20px; text-align: left; color: #FFF; font: inherit;
+  background: linear-gradient(135deg, #EE8E64, #C4452B); box-shadow: 0 10px 26px rgba(196,69,43,.35); }
+.gm-turn .gt-ic { width: 42px; height: 42px; border-radius: 13px; background: rgba(255,255,255,.2); display: grid; place-items: center; flex-shrink: 0; }
+.gm-turn .gt-ic svg { width: 23px; height: 23px; }
+.gm-turn b { display: block; font-size: 15px; } .gm-turn small { font-size: 12px; opacity: .88; }
+.gm-turn .grow { flex: 1; min-width: 0; }
+.gm-turn .gt-go { background: #FFF; color: #A23A22; font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 13px; }
+.screen:has(.sky-scope) .tabbar { background: rgba(10,19,31,.72); box-shadow: inset 0 0.5px 0 rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); }
+.screen:has(.sky-scope) .tab { color: rgba(255,255,255,.55); }
+.screen:has(.sky-scope) .tab.on { background: rgba(246,167,127,.16); color: #F6A77F; }

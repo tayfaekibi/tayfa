@@ -72,15 +72,14 @@ const R = Math.random;
 // Yağmurun çarpacağı yüzeyler (canvas'a göre): üst düğmeler, hava/soru kutuları, alttaki kartların üst kenarı
 FX.O = []; FX.oAt = 0;
 function surfaces() {
-  const cv = FX.cv, top = cv?.closest('.home-top'); if (!top) return [];
+  const cv = FX.cv, root = cv?.closest('.home-sky') || cv?.parentElement?.parentElement; if (!root) return [];
   const c = cv.getBoundingClientRect(); const out = [];
   const add = (el) => {
-    const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < c.top || r.top > c.bottom) return;
     const rad = Math.min(r.height / 2, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
     out.push({ x1: r.left - c.left + rad * 0.4, x2: r.right - c.left - rad * 0.4, y: r.top - c.top });
   };
-  top.querySelectorAll('.top-bar .icon-btn, .top-bar .me-btn, .top-chips > *').forEach(add);
-  const over = top.nextElementSibling?.firstElementChild; if (over) add(over);
+  root.querySelectorAll('.top-bar .icon-btn, .top-bar .me-btn, .hx-line .q-chip, .hx-line .quiz-chip, .over > section, .over > button, .over > .minis > *, .over > div.cine-more:not(:empty), :scope > section.card').forEach(add);
   return out;
 }
 function surfaceHit(px, y0, y1) {
@@ -95,42 +94,74 @@ function drip(px, y, z, big) {
   }
   if (FX.B.length > 260) FX.B.splice(0, FX.B.length - 260);
 }
-function makeCloud(w, h, tone, soft) {
+function makeCloud(w, h, tone, soft, shade = '40,60,85') {
   const D = FX.D, c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
   const g = c.getContext('2d'); g.scale(D, D);
   try { g.filter = `blur(${soft}px)`; } catch (_) { /* */ }
-  const n = 14 + Math.floor(R() * 8);
+  // gövde: ortası kabarık, altı düz büyük yumaklar
+  const n = 34 + Math.floor(R() * 14);
   for (let i = 0; i < n; i++) {
-    const px = w * 0.18 + R() * w * 0.64, py = h * 0.42 - Math.sin((px / w) * Math.PI) * h * 0.18 + R() * h * 0.18, r = h * (0.16 + R() * 0.2);
-    const gr = g.createRadialGradient(px, py - r * 0.25, r * 0.1, px, py, r);
-    gr.addColorStop(0, `rgba(${tone},.95)`); gr.addColorStop(1, `rgba(${tone},0)`);
+    const t = R(), pk = Math.sin(t * Math.PI), px = w * (0.12 + 0.76 * t), r = h * (0.1 + 0.2 * pk * (0.55 + R() * 0.45));
+    const py = h * 0.66 - r * (0.35 + R() * 0.5) * pk - R() * h * 0.04;
+    const gr = g.createRadialGradient(px, py - r * 0.2, r * 0.05, px, py, r);
+    gr.addColorStop(0, `rgba(${tone},.6)`); gr.addColorStop(0.6, `rgba(${tone},.35)`); gr.addColorStop(1, `rgba(${tone},0)`);
     g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
   }
+  // üst kenarda küçük kıvrımlar
+  for (let i = 0; i < 46; i++) {
+    const t = R(), pk = Math.sin(t * Math.PI), px = w * (0.1 + 0.8 * t), r = h * (0.06 + 0.07 * R());
+    const py = h * 0.66 - h * (0.18 + 0.34 * pk) * (0.8 + R() * 0.3) + r * (0.2 + R() * 1.2);
+    const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, `rgba(${tone},.4)`); gr.addColorStop(1, `rgba(${tone},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
+  }
+  // ışık üstten, gölge alttan
   g.filter = 'none'; g.globalCompositeOperation = 'source-atop';
-  const sh = g.createLinearGradient(0, 0, 0, h); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(40,60,85,.55)');
+  const sh = g.createLinearGradient(0, h * 0.15, 0, h * 0.75);
+  sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(0.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, `rgba(${shade},.75)`);
   g.fillStyle = sh; g.fillRect(0, 0, w, h);
   return c;
 }
-function layer(n, scale, alpha, speed, tone, soft, yMin, yMax) {
+// Yağmurlu/kapalı havada gökyüzünü kaplayan yumuşak bulut tavanı
+function makeDeck(w, h, tone, shade) {
+  const D = FX.D, c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
+  const g = c.getContext('2d'); g.scale(D, D);
+  try { g.filter = 'blur(10px)'; } catch (_) { /* */ }
+  for (let i = 0; i < 110; i++) {
+    const px = R() * w, py = h * (0.1 + R() * 0.6), rx = 30 + R() * 80, ry = rx * (0.18 + R() * 0.16);
+    g.fillStyle = `rgba(${R() < 0.55 ? tone : shade},${0.18 + R() * 0.22})`; g.beginPath(); g.ellipse(px, py, rx, ry, 0, 0, 7); g.fill();
+  }
+  g.filter = 'none'; g.globalCompositeOperation = 'destination-in';
+  const m = g.createLinearGradient(0, 0, 0, h); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(0.55, 'rgba(0,0,0,.85)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = m; g.fillRect(0, 0, w, h);
+  return c;
+}
+function deck(tone, shade, a, v) {
+  const w = Math.max(FX.W * 1.3, 420), h = 210, img = makeDeck(w, h, tone, shade), x0 = -R() * (w - FX.W);
+  FX.L.push({ img, w, h, x: x0, y: -30, a, v, deck: w * 2 }, { img, w, h, x: x0 - w, y: -30, a, v, deck: w * 2 });
+}
+function layer(n, scale, alpha, speed, tone, soft, yMin, yMax, shade) {
   for (let i = 0; i < n; i++) {
-    const w = (150 + R() * 110) * scale, h = w * 0.45;
-    FX.L.push({ img: makeCloud(w, h, tone, soft), w, h, x: R() * (FX.W + w) - w, y: yMin + R() * (yMax - yMin), a: alpha * (0.75 + R() * 0.5), v: speed * (0.7 + R() * 0.6) });
+    const w = (170 + R() * 120) * scale, h = w * 0.45;
+    FX.L.push({ img: makeCloud(w, h, tone, soft, shade), w, h, x: R() * (FX.W + w) - w, y: yMin + R() * (yMax - yMin), a: alpha * (0.75 + R() * 0.5), v: speed * (0.7 + R() * 0.6) });
   }
 }
+// Damlalar rüzgârla sola kayar: sağ alt köşe de dolsun diye kayma payı kadar sağdan başlarlar
+const windOf = () => (FX.k === 'storm' ? 0.32 : 0.18);
+const spanX = () => FX.W + FX.H * windOf() + 20;
 function fxInit() {
   const { k, W, H } = FX; FX.L = []; FX.P = []; FX.S = []; FX.bolt = null; FX.flash = 0;
-  if (k === 'cloud') { layer(3, 0.7, 0.16, 0.05, '205,220,236', 6, 0, 70); layer(3, 1, 0.22, 0.11, '226,236,246', 4, 20, 120); }
-  if (k === 'partly') { layer(2, 0.8, 0.18, 0.06, '226,236,246', 5, 30, 110); }
-  if (k === 'night-cloud') { layer(3, 0.9, 0.12, 0.06, '170,185,210', 6, 10, 110); }
-  if (k === 'rain') { layer(3, 0.9, 0.2, 0.07, '150,168,188', 5, -10, 60); layer(2, 1.2, 0.24, 0.14, '130,150,172', 4, 0, 80); }
-  if (k === 'storm') { layer(3, 1, 0.26, 0.1, '110,128,150', 5, -15, 60); layer(2, 1.3, 0.3, 0.2, '95,112,135', 4, 0, 70); }
-  if (k === 'snow') layer(3, 1, 0.16, 0.05, '215,225,238', 6, -10, 60);
+  if (k === 'cloud') { deck('150,166,186', '96,112,134', 0.5, 0.04); layer(3, 1, 0.7, 0.06, '200,214,230', 3, -10, 60, '70,88,110'); layer(2, 0.8, 0.85, 0.1, '230,238,246', 2, 30, 120, '110,128,150'); }
+  if (k === 'partly') { layer(2, 0.9, 0.9, 0.06, '235,241,248', 2, 30, 120, '120,136,156'); }
+  if (k === 'night-cloud') { layer(3, 1, 0.45, 0.06, '150,166,190', 3, 10, 110, '30,42,60'); }
+  if (k === 'rain') { deck('120,138,160', '70,86,108', 0.9, 0.05); layer(2, 1.2, 0.7, 0.08, '150,166,186', 4, -20, 40, '40,54,74'); layer(2, 1, 0.65, 0.13, '138,154,176', 4, 10, 70, '36,50,70'); }
+  if (k === 'storm') { deck('95,110,132', '48,60,80', 1, 0.08); layer(3, 1.3, 0.75, 0.12, '120,136,158', 4, -20, 50, '26,36,52'); layer(2, 1.1, 0.7, 0.2, '105,120,142', 4, 10, 80, '22,30,46'); }
+  if (k === 'snow') { deck('190,202,218', '130,146,166', 0.6, 0.04); layer(2, 1.1, 0.6, 0.05, '215,225,238', 4, -10, 50, '90,106,128'); }
   if (k === 'fog') for (let i = 0; i < 5; i++) FX.L.push({ fog: 1, y: 40 + i * (H - 60) / 5, x: R() * W, a: 0.06 + R() * 0.06, v: 0.06 + R() * 0.08, h: 60 + R() * 40 });
   if (k === 'rain' || k === 'storm') {
-    const n = k === 'storm' ? 140 : 100;
-    for (let i = 0; i < n; i++) { const z = Math.pow(R(), 1.6); FX.P.push({ x: R() * W * 1.2, y: R() * H, z, l: 6 + z * 16, v: 5 + z * 7 }); }
+    const n = Math.round((k === 'storm' ? 140 : 100) * Math.min(1.8, Math.max(1, H / 320)));
+    for (let i = 0; i < n; i++) { const z = Math.pow(R(), 1.6); FX.P.push({ x: R() * spanX(), y: R() * H, z, l: 6 + z * 16, v: 5 + z * 7 }); }
   }
-  if (k === 'snow') for (let i = 0; i < 90; i++) { const z = Math.pow(R(), 1.4); FX.P.push({ x: R() * W, y: R() * H, z, r: 0.8 + z * 2.6, v: 0.2 + z * 0.55, p: R() * 6.28, w: 4 + R() * 10, f: 0.6 + R() * 0.8 }); }
+  if (k === 'snow') for (let i = 0, n = Math.round(90 * Math.min(1.8, Math.max(1, H / 320))); i < n; i++) { const z = Math.pow(R(), 1.4); FX.P.push({ x: R() * W, y: R() * H, z, r: 0.8 + z * 2.6, v: 0.2 + z * 0.55, p: R() * 6.28, w: 4 + R() * 10, f: 0.6 + R() * 0.8 }); }
   if (k === 'night' || k === 'night-cloud') {
     for (let i = 0; i < (k === 'night' ? 70 : 35); i++) FX.S.push({ x: R() * W, y: R() * H * 0.8, r: R() < 0.9 ? 0.35 + R() * 0.6 : 1 + R() * 0.6, p: R() * 6.28, s: 0.3 + R() * 1.4, b: 0.3 + R() * 0.6 });
   }
@@ -188,22 +219,23 @@ function fxFrame(t) {
       return;
     }
     x.globalAlpha = c.a; x.drawImage(c.img, c.x, c.y, c.w, c.h); x.globalAlpha = 1;
-    c.x += c.v * dt; if (c.x > W + 10) { c.x = -c.w - R() * 40; c.y = Math.max(-20, c.y + (R() - 0.5) * 20); }
+    c.x += c.v * dt;
+    if (c.deck) { if (c.x > W) c.x -= c.deck; } else if (c.x > W + 10) { c.x = -c.w - R() * 40; c.y = Math.max(-20, c.y + (R() - 0.5) * 20); }
   });
   if (k === 'rain' || k === 'storm') {
-    const wind = k === 'storm' ? 0.32 : 0.18; x.lineCap = 'round';
+    const wind = windOf(); x.lineCap = 'round';
     if (t - FX.oAt > 1000) { FX.O = surfaces(); FX.oAt = t; }
     FX.P.forEach((p) => {
       if (p.z > 0.2) {
         const tipX = p.x - p.l * wind, ny = p.y + p.v * dt * 0.55;
         const hit = surfaceHit(tipX, p.y + p.l, ny + p.l);
-        if (hit) { drip(tipX, hit.y, p.z, k === 'storm'); p.y = -20 - R() * 60; p.x = R() * W * 1.25; return; }
+        if (hit) { drip(tipX, hit.y, p.z, k === 'storm'); p.y = -20 - R() * 60; p.x = R() * spanX(); return; }
       }
       const a = 0.06 + p.z * 0.3;
       const g = x.createLinearGradient(p.x, p.y, p.x - p.l * wind, p.y + p.l);
       g.addColorStop(0, 'rgba(200,222,245,0)'); g.addColorStop(1, `rgba(200,222,245,${a})`);
       x.strokeStyle = g; x.lineWidth = 0.5 + p.z * 0.9; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.l * wind, p.y + p.l); x.stroke();
-      p.y += p.v * dt * 0.55; p.x -= p.v * wind * dt * 0.55; if (p.y > H) { p.y = -20 - R() * 40; p.x = R() * W * 1.25; }
+      p.y += p.v * dt * 0.55; p.x -= p.v * wind * dt * 0.55; if (p.y > H) { p.y = -20 - R() * 40; p.x = R() * spanX(); }
     });
   }
   if (k === 'snow') {
@@ -298,7 +330,7 @@ const NOT_FX = 'button, a, input, textarea, select, label, [role="button"], [dat
 let lastMove = 0;
 function fxPoint(e) {
   const cv = FX.cv; if (!cv || !cv.isConnected) return null;
-  const top = cv.closest('.home-top') || cv.parentElement?.parentElement;
+  const top = cv.closest('.home-sky')?.querySelector('.home-top') || cv.parentElement?.parentElement;
   if (!top || !top.contains(e.target) || e.target.closest(NOT_FX)) return null;
   const r = cv.getBoundingClientRect();
   const x = e.clientX - r.left, y = e.clientY - r.top;

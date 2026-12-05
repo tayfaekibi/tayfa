@@ -134,7 +134,7 @@ export function draw(game, box, call) {
     }).join('')}</div>` : ''}
     ${playing && game.status === 'active' ? meBar(game, st, mine, isB) : ''}
     ${game.status === 'active' && !playing ? '<button class="btn block" id="k-table">Puan tablosu</button>' : ''}
-    ${playing ? '<div id="g-chatbar"></div>' : ''}`;
+    ${playing || S.ctx?.role === 'admin' ? '<div id="g-chatbar"></div>' : ''}`;
 
   const doPlay = async (c) => {
     if (KU.busy) return;

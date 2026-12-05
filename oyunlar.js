@@ -163,11 +163,16 @@ function drawTab() {
   const row = (g) => matchRow(g);
   const top = document.getElementById('games-top');
   if (top) {
-    top.innerHTML = `<section class="champ2"><div class="c2-h"><b>${svg('crown', 'class="ui-ic"')} <span>${MONTH}</span> ŞAMPİYONLARI</b><em>galibiyet</em></div>
+    const tl = G.games.filter((g) => g.status === 'active' && g.turn === me());
+    const t0 = tl[0];
+    const turnCard = t0 ? `<button class="gm-turn" data-game="${t0.id}"><span class="gt-ic">${svg(GICON[t0.kind] || 'game')}</span>
+      <span class="grow"><b>Sıra sende${tl.length > 1 ? ` · ${tl.length} masa` : ''}</b><small>${GNAME[t0.kind] || 'Tavla'} · ${t0.kind === 'tavla' ? first(t0.players.find((p) => p !== me()) || t0.players[1]) : `${t0.state?.hand || 1}. el`}${t0.kind === 'tavla' && t0.state?.score ? ` · ${t0.state.score[t0.players.indexOf(me())]}–${t0.state.score[1 - t0.players.indexOf(me())]}` : ''}</small></span><span class="gt-go">Oyna</span></button>` : '';
+    top.innerHTML = `${turnCard}<section class="champ2"><div class="c2-h"><b>${svg('crown', 'class="ui-ic"')} <span>${MONTH}</span> ŞAMPİYONLARI</b><em>galibiyet</em></div>
       <div class="c2-cols"><span>OYUN</span><span>1.</span><span>2.</span><span>3.</span></div>
       ${best.map(champRow).join('')}</section>
       <div class="gm-grid c${gameCols}">${CARDS.map(gameCard).join('')}</div>`;
     top.querySelectorAll('[data-card]').forEach((b) => b.onclick = () => openCard(b.dataset.card));
+    top.querySelectorAll('[data-game]').forEach((b) => b.onclick = () => openGame(b.dataset.game));
   }
   // Kayan liste: benim maçlarım (sırası bende olanlar önce), gruptaki diğer maçlar, son bitenler
   const mine = mineActive.slice().sort((a, b) => (b.turn === me()) - (a.turn === me()));
@@ -878,7 +883,7 @@ function drawGame0() {
     ${offerCard}
     ${status}
     ${myTurn && rolled && legal.maxLen === 0 ? '<p class="small" style="text-align:center">Oynanacak hamle yok.</p>' : ''}
-    ${p >= 0 ? '<div id="g-chatbar"></div>' : ''}`;
+    ${p >= 0 || isAdmin() ? '<div id="g-chatbar"></div>' : ''}`;
   drawChatBar();
   Radio.paintTags();
   if (animRoll) rollDice(box);

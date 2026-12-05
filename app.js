@@ -455,8 +455,9 @@ function paintWeather() {
   if (chip) { chip.outerHTML = Hava.heroHtml(); document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast()); }
   const cond = document.getElementById('wx-cond');
   if (cond) { cond.outerHTML = Hava.condHtml(); document.getElementById('wx-cond')?.addEventListener('click', () => Hava.openForecast()); }
-  const old = top.querySelector('.wx-fx'); const html = seasonOn() ? Hava.fxHtml() : '';
-  if (old) old.outerHTML = html || ''; else if (html) top.insertAdjacentHTML('afterbegin', html);
+  const root = top.closest('.home-sky') || top.parentElement;
+  const old = root.querySelector(':scope > .wx-fx'); const html = seasonOn() ? Hava.fxHtml() : '';
+  if (old) old.outerHTML = html || ''; else if (html) root.insertAdjacentHTML('afterbegin', html);
 }
 
 // ------------------------------------------------------------------ çevrimiçi ve açık oyun davetleri
@@ -908,7 +909,7 @@ function renderMain() {
   else if (S.tab === 'chat') body = Sohbet.tabView();
   else body = Oyunlar.tabView();
   $app.innerHTML = `<div class="screen">
-    <main class="content ${S.tab === 'chat' ? 'chat-content' : ''} ${S.tab === 'home' ? 'home-sky' : ''} ${S.tab === 'memory' && Anilar.isMapMode() ? 'al-full-c' : ''}">${body}</main>
+    <main class="content ${S.tab === 'chat' ? 'chat-content' : ''} ${S.tab === 'home' ? 'home-sky' : ''} ${S.tab === 'memory' && Anilar.isMapMode() ? 'al-full-c' : ''} ${S.tab === 'chat' || S.tab === 'game' ? 'sky-scope' : ''}">${body}</main>
     ${S.tab === 'home' ? `<button class="fab" id="fab">${svg('plus')}${isAdmin() ? 'Etkinlik' : 'Etkinlik öner'}</button>` : ''}
     <nav class="tabbar" aria-label="Ana menü">${tabs.map(([k, l, i]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${l}">${svg(i)}<span>${l}</span><i class="tab-dot hidden" data-dot="${k}"></i><i class="tab-n hidden" data-n="${k}"></i></button>`).join('')}</nav>
   </div>`;
@@ -1048,13 +1049,12 @@ function miniCards() {
   return cards.length ? `<div class="minis ${cards.length === 1 ? 'one' : ''}">${cards.join('')}</div>` : '';
 }
 const SAIL = '<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="27" fill="#FFFFFF" fill-opacity="0.1"/><path d="M60 22 L60 78 L30 78 Z" fill="#FFFFFF"/><path d="M66 30 L66 78 L90 78 Z" fill="#FF7A59"/><path d="M26 86 H94 L86 96 H34 Z" fill="#FFFFFF"/></svg>';
-const SAIL2 = '<span class="hx-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 3L5 17h6z" fill="#13324B"/><path d="M12.5 6l5.5 11h-5.5z" fill="#E8875F"/><path d="M4 19h16l-2 2H6z" fill="#13324B"/></svg></span>';
+const SAIL2 = '<span class="hx-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 3L5 17h6z" fill="#FFFFFF"/><path d="M12.5 6l5.5 11h-5.5z" fill="#F08A5D"/><path d="M4 19h16l-2 2H6z" fill="#FFFFFF"/></svg></span>';
 function topBlock() {
   const first = (S.ctx.display_name || '').split(' ')[0];
   const today = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   return `<section class="home-top">
-    ${seasonOn() ? Hava.fxHtml() : ''}
     <header class="top-bar">${SAIL2}<span class="grow"></span>
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
@@ -1062,8 +1062,8 @@ function topBlock() {
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
     </header>
     <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}</p>
-      <h1 class="top-hi">${greeting()},<br>${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</h1></div>${Hava.heroHtml()}</div>
-    <div class="hx-line">${Hava.condHtml()}<span class="grow"></span>${topPeople()}${Quiz.chipHtml()}</div>
+      <h1 class="top-hi">${greeting()},<br>${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</h1></div><div class="hx-wx">${Hava.heroHtml()}${Hava.condHtml()}</div></div>
+    <div class="hx-line">${topPeople()}<span class="grow"></span>${Quiz.chipHtml()}</div>
   </section>`;
 }
 // Mevsim süsü: Aralık ve Ocak başında hafif kar, yılbaşında küçük ışıltı (Profil'den kapatılır)
@@ -1125,7 +1125,7 @@ function homeView() {
   const upcoming = S.events.filter((e) => e.status === 'approved');
   const myPending = S.events.filter((e) => e.status === 'pending' && e.created_by === me());
   const waitCount = pendingMembers().length + pendingEvents().length;
-  let h = topBlock();
+  let h = (seasonOn() ? Hava.fxHtml() : '') + topBlock();
   let o = `<div data-rd-slot>${Radio.miniHtml()}</div>`;
   if (!upcoming.length) {
     o += `<p class="cine-none">Yaklaşan plan yok</p>`;
