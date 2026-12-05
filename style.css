@@ -1913,7 +1913,8 @@ body.kb-open .chat-sub { display: none; }
   --card: rgba(255,255,255,.1); --ink: #FFF; --sub: rgba(255,255,255,.66); --line: rgba(255,255,255,.14); --field: rgba(255,255,255,.1);
   --accent-soft: rgba(246,167,127,.18); --accent-ink: #FFD3B4;
   color: #FFF; min-height: 100%;
-  background: radial-gradient(120% 45% at 95% -4%, #6893BC 0%, rgba(104,147,188,0) 58%),
+  background: linear-gradient(180deg, #13324B 0, rgba(19,50,75,0) calc(var(--safe-top) + 80px)),
+              radial-gradient(120% 45% at 95% -4%, #6893BC 0%, rgba(104,147,188,0) 58%),
               radial-gradient(70% 28% at -10% 16%, rgba(82,122,162,.45) 0%, rgba(82,122,162,0) 70%),
               linear-gradient(180deg, #2E5477 0%, #1E3B58 26%, #152940 52%, #0E1B2B 82%, #0B1622 100%);
   background-attachment: local;
@@ -2037,7 +2038,7 @@ body.kb-open .chat-sub { display: none; }
 .al-full .map-wrap { position: absolute; inset: 0; height: auto; min-height: 0; border-radius: 0; border: none; background: #24384A; }
 .al-over { position: absolute; left: 0; right: 0; top: 0; z-index: 6; padding: calc(var(--safe-top) + 14px) 16px 0; pointer-events: none; }
 .al-over::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--safe-top) + 170px); z-index: -1;
-  background: linear-gradient(180deg, rgba(8,16,26,.62) 0%, rgba(8,16,26,.32) 60%, rgba(8,16,26,0) 100%); }
+  background: linear-gradient(180deg, #13324B 0%, rgba(19,50,75,.62) 22%, rgba(8,16,26,.32) 60%, rgba(8,16,26,0) 100%); }
 .al-over > * { pointer-events: auto; }
 .al-over .topbar { margin: 0; }
 .al-over .topbar h1 { color: #FFF; text-shadow: 0 2px 12px rgba(0,0,0,.45); }
@@ -2128,7 +2129,8 @@ body.kb-open .chat-sub { display: none; }
   color-scheme: dark; color: #FFF;
 }
 .content.sky-scope, .sky-scope .chat-wrap {
-  background: radial-gradient(120% 45% at 95% -4%, #5F89B1 0%, rgba(95,137,177,0) 58%),
+  background: linear-gradient(180deg, #13324B 0, rgba(19,50,75,0) calc(var(--safe-top) + 80px)),
+              radial-gradient(120% 45% at 95% -4%, #5F89B1 0%, rgba(95,137,177,0) 58%),
               linear-gradient(180deg, #2E5477 0%, #1E3B58 26%, #152940 52%, #0E1B2B 82%, #0B1622 100%);
   background-attachment: fixed;
 }
@@ -2257,7 +2259,7 @@ body.kb-open .chat-sub { display: none; }
 /* ana sayfanın tepesi, telefonun kayıtlı zemin rengiyle (#2E5477) başlayıp yumuşakça o anki gökyüzüne geçer
    (bulutların üstünde, kartların ve yazıların arkasında) */
 .home-sky > .wx-fx::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--safe-top) + 72px); z-index: 1;
-  background: linear-gradient(180deg, #2E5477 0, #2E5477 var(--safe-top), rgba(46,84,119,0) 100%); pointer-events: none; }
+  background: linear-gradient(180deg, #13324B 0, #13324B var(--safe-top), rgba(19,50,75,0) 100%); pointer-events: none; }
 /* sayfa arka planı artık tepe rengi olduğundan açık ekranların zemini ekranın kendisinde */
 .screen { background: var(--bg); }
 .content::before { content: none !important; }

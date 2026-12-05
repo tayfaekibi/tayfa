@@ -32,31 +32,20 @@ const THEME_KEY = 'tayfa-tema';
 function applyTheme(t) {
   const dark = t === 'koyu';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0F1A24' : '#F4F1EC');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#13324B'); // iPhone üst/alt çubuk rengi sabit (manifest ile aynı)
 }
 const getTheme = () => { try { return localStorage.getItem(THEME_KEY) || 'acik'; } catch (_) { return 'acik'; } };
 applyTheme(getTheme());
 
 // ------------------------------------------------------------------ yardımcılar
 const $app = document.getElementById('app');
-// Telefonun üst çubuğu: iOS 26 bu alanı kendisi boyuyor; rengi sayfanın arka planından ya da
-// en üste sabitlenmiş öğeden alıyor (theme-color artık yok sayılıyor). Üçü de o ekranın en üstteki
-// rengine eşitlenir; iPhone hangisini kullanırsa kullansın şerit gökyüzüyle aynı renkte görünür.
+// Telefonun üst ve alt çubuğu: iOS 26 bu alanları uygulamaya vermiyor, kayıtlı zemin rengiyle
+// (manifest background_color = #13324B) kendisi boyuyor. Sayfanın arka planı ve en üstteki ince katman
+// aynı renge eşitlenir; ekranların üst kenarı da bu renkten başlayıp yumuşakça kendi rengine geçer (style.css).
+const TOP_C = '#13324B';
 const topTint = document.createElement('div'); topTint.id = 'top-tint'; topTint.setAttribute('aria-hidden', 'true');
-document.body.appendChild(topTint);
-function syncTop() {
-  const c = document.querySelector('.content.home-sky, .content.sky-scope') ? '#2E5477'
-    : document.querySelector('.content.al-full-c') ? '#1A2A3C'
-    : '#13324B';
-  const m = document.querySelector('meta[name="theme-color"]');
-  if (m && m.getAttribute('content') !== c) m.setAttribute('content', c);
-  if (document.documentElement.style.backgroundColor !== c) {
-    document.documentElement.style.backgroundColor = c; document.body.style.backgroundColor = c; topTint.style.backgroundColor = c;
-  }
-}
-let topRaf = 0;
-new MutationObserver(() => { if (!topRaf) topRaf = requestAnimationFrame(() => { topRaf = 0; syncTop(); }); })
-  .observe(document.getElementById('app'), { childList: true, subtree: true });
+topTint.style.backgroundColor = TOP_C; document.body.appendChild(topTint);
+document.documentElement.style.backgroundColor = TOP_C; document.body.style.backgroundColor = TOP_C;
 const $sheet = document.getElementById('sheet-root');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
