@@ -48,6 +48,17 @@ export function chipHtml() {
   return `<button class="wx-chip" id="wx-chip" aria-label="Samsun ${Math.round(c.temperature_2m)} derece, ${k.t}"><span>${k.e}</span><b>${Math.round(c.temperature_2m)}°</b><small>${CITY}</small></button>`;
 }
 
+// Ana sayfa üstü: büyük ince sıcaklık (dokununca 10 günlük tahmin) ve durum satırı
+export function heroHtml() {
+  const c = now();
+  return `<button class="hx-t" id="wx-chip" aria-label="${c ? `Samsun ${Math.round(c.temperature_2m)} derece, 10 günlük tahmin` : 'Samsun hava durumu'}">${c ? `${Math.round(c.temperature_2m)}<sup>°</sup>` : '<sup>—</sup>'}</button>`;
+}
+export function condHtml() {
+  const c = now();
+  const k = c ? kindOf(c.weather_code, !!c.is_day) : null;
+  return `<button class="hx-c" id="wx-cond">${k ? `<span class="hx-e">${k.e}</span>${esc(k.t)} · ${CITY}` : `⛅ ${CITY}`}</button>`;
+}
+
 // Arkadaki canlı efekt: tek bir canvas, katmanlı ve yumuşak (bulut, yağmur, kar, güneş, gece, fırtına, sis)
 export function fxHtml() {
   const c = now();

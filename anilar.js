@@ -112,7 +112,14 @@ async function loadAlbums() {
 const dateTr = (d) => d ? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d + 'T12:00:00')) : '';
 
 // ------------------------------------------------------------------ sekme
+export const isMapMode = () => A.mode === 'map';
 export function tabView() {
+  // Harita: tam ekran; başlık, seçim ve Yükle düğmesi haritanın üstünde cam olarak durur
+  if (A.mode === 'map') return `<div class="al-full"><div id="al-body" class="al-body"></div>
+    <div class="al-over">${header('Anılar', '<span id="al-sub">Yükleniyor…</span>')}
+      <div class="al-ctl"><div class="seg al-seg">
+        <button data-am="map" class="on">Harita</button><button data-am="list">Albümler</button></div>
+        ${isAdmin() ? `<button class="btn primary al-up" id="al-new">${svg('upload')}Yükle</button>` : ''}</div></div></div>`;
   return `${header('Anılar', '<span id="al-sub">Yükleniyor…</span>')}
     <div style="display:flex;gap:8px;align-items:center">
       <div class="seg" style="flex:1">
@@ -133,7 +140,8 @@ export async function mount() {
   if (!sub) return;
   const total = A.albums.reduce((n, a) => n + a.photo_count, 0);
   const named = A.albums.filter((a) => !isLoose(a)).length;
-  sub.textContent = total || named ? `${total} fotoğraf · ${named} albüm` : 'Henüz anı yok';
+  const places = A.albums.filter((a) => !isLoose(a) && a.lat != null).length;
+  sub.textContent = total || named ? (A.mode === 'map' && places ? `${total} fotoğraf · ${places} yer` : `${total} fotoğraf · ${named} albüm`) : 'Henüz anı yok';
   if (A.mode === 'map') await drawMap(); else await drawList();
 }
 
@@ -195,10 +203,10 @@ async function drawMap() {
   // Haritadaki noktalar: albümler + yakın albümsüz fotoğraf grupları. Uzaklaştırınca üst üste binenler birleşir.
   const items = groupNearby(A.loose).map((g) => ({
     lng: g.lng, lat: g.lat, n: g.photos.length, thumb: g.photos[0].thumb_path, single: true,
-    open: () => placeSheet({ loose: la, photos: g.photos }),
+    open: () => placeCard({ loose: la, photos: g.photos }),
   })).concat(pts.map((a) => ({
     lng: a.lng, lat: a.lat, n: a.photo_count, thumb: a.cover_thumb, title: a.title,
-    open: () => placeSheet({ album: a }),
+    open: () => placeCard({ album: a }),
   })));
   let markers = [];
   const pin = (cls, thumb, n, label) => {
@@ -224,14 +232,19 @@ async function drawMap() {
         const it = g.items[0];
         el = pin(it.single ? 'single' : '', it.thumb, it.n, it.title || `${it.n} fotoğraf`);
         ll = [it.lng, it.lat];
-        el.onclick = (ev) => { ev.stopPropagation(); map.easeTo({ center: ll, duration: 400 }); it.open(); };
+        el.onclick = (ev) => {
+          ev.stopPropagation();
+          document.querySelectorAll('.map-pin.sel').forEach((x) => x.classList.remove('sel')); el.classList.add('sel');
+          A.selKey = `${it.lng},${it.lat}`;
+          map.easeTo({ center: ll, offset: [0, -90], duration: 450 }); it.open();
+        };
+        if (A.selKey === `${it.lng},${it.lat}`) el.classList.add('sel');
       } else {
         const total = g.items.reduce((t, it) => t + (+it.n || 0), 0);
         const lng = g.items.reduce((t, it) => t + it.lng, 0) / g.items.length;
         const lat = g.items.reduce((t, it) => t + it.lat, 0) / g.items.length;
         ll = [lng, lat];
         el = pin('cluster', g.items[0].thumb, total, `${g.items.length} yer, ${total} fotoğraf`);
-        el.insertAdjacentHTML('beforeend', `<span class="map-pin-k">${g.items.length} yer</span>`);
         el.onclick = (ev) => {
           ev.stopPropagation();
           const b = new ml.LngLatBounds(); g.items.forEach((it) => b.extend([it.lng, it.lat]));
@@ -255,7 +268,7 @@ async function drawMap() {
   const card = document.getElementById('map-card');
   if (!A.albums.some((a) => a.photo_count > 0 || !isLoose(a))) card.innerHTML = emptyState();
   else if (noLoc) card.innerHTML = `<p class="small" style="text-align:center">${noLoc} albümün konumu yok; "Albümler" sekmesinden görebilirsin.</p>`;
-  map.on('click', () => { if (A.albums.length) card.innerHTML = ''; });
+  map.on('click', () => { if (A.albums.length) { card.innerHTML = ''; card.classList.remove('on'); A.selKey = null; document.querySelectorAll('.map-pin.sel').forEach((x) => x.classList.remove('sel')); } });
 }
 
 // ~200 m içindeki fotoğrafları tek iğnede topla
@@ -268,7 +281,46 @@ function groupNearby(list) {
   return groups;
 }
 
-// Haritada bir yere dokununca: o yerdeki fotoğraflar küçük küçük açılır, istenen seçilir
+// Haritada bir yere dokununca alttan cam kart: yer, başlık, tarih, mozaik; fotoğrafa dokununca büyük açılır
+async function placeCard(place) {
+  const card = document.getElementById('map-card'); if (!card) return placeSheet(place);
+  const a = place.album;
+  const title = a ? a.title : (place.photos.length > 1 ? `${place.photos.length} fotoğraf` : 'Fotoğraf');
+  const lat = a ? a.lat : place.photos[0].lat, lng = a ? a.lng : place.photos[0].lng;
+  const dest = `${lat},${lng}`;
+  const nav = /iPad|iPhone|iPod/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${dest}` : `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+  card.innerHTML = `<div class="mc-grab"></div>
+    <div class="mc-head"><div class="mc-t"><span class="mc-k">${svg('pin')}${esc(a?.place || (a ? 'Albüm' : 'Albümsüz fotoğraflar'))}</span>
+      <b>${esc(title)}</b><small>${a ? `${esc(dateTr(a.taken_on))} · ${a.photo_count} fotoğraf` : 'Bu konumdaki fotoğraflar'}</small></div>
+      <a class="mc-nav" href="${nav}" target="_blank" rel="noopener" aria-label="Yol tarifi">${svg('route')}</a></div>
+    <div class="mc-mos"><i></i><i></i><i></i><i></i></div>
+    ${a ? `<button class="mc-open" id="mc-open">${svg('grid')}Albümü aç</button>` : ''}`;
+  card.classList.add('on');
+  document.getElementById('mc-open')?.addEventListener('click', () => openAlbum(a.id));
+  try {
+    let photos = place.photos;
+    if (!photos) {
+      const r = await sb.from('photos').select('*').eq('album_id', a.id).order('taken_at', { ascending: true, nullsFirst: false }).order('created_at');
+      photos = r.data || []; place.photos = photos;
+    }
+    const shown = photos.slice(0, 4);
+    const url = await signed(shown.map((p) => p.thumb_path));
+    const mos = card.querySelector('.mc-mos'); if (!mos) return;
+    const more = photos.length - shown.length;
+    mos.className = `mc-mos n${shown.length}`;
+    mos.innerHTML = shown.map((p, i) => `<button class="nosave" data-mi="${i}" style="background-image:url('${url(p.thumb_path)}')" aria-label="Fotoğraf ${i + 1}"></button>`).join('')
+      + (more > 0 ? `<button class="mc-more" data-mall>+${more}</button>` : '');
+    mos.querySelectorAll('[data-mi]').forEach((b) => b.onclick = async () => {
+      A.photos = photos; A.album = a || place.loose;
+      const l = await sb.from('photo_likes').select('*').in('photo_id', photos.map((p) => p.id)); A.likes = l.data || [];
+      openViewer(+b.dataset.mi, () => {});
+    });
+    mos.querySelector('[data-mall]')?.addEventListener('click', () => (a ? openAlbum(a.id) : placeSheet(place)));
+    signed(photos.slice(0, 8).map((p) => p.path)).catch(() => {});
+  } catch (e) { toast(errText(e)); }
+}
+
+// Bir yerdeki tüm fotoğraflar (albümsüz fotoğraflar için)
 async function placeSheet(place) {
   let photos = place.photos;
   const title = place.album ? place.album.title : (photos.length > 1 ? `${photos.length} fotoğraf` : 'Fotoğraf');

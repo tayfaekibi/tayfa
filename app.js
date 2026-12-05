@@ -452,7 +452,9 @@ function paintWeather() {
   if (!(S.view === 'main' && S.tab === 'home')) return;
   const top = document.querySelector('.home-top'); if (!top) return;
   const chip = document.getElementById('wx-chip');
-  if (chip) { chip.outerHTML = Hava.chipHtml(); document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast()); }
+  if (chip) { chip.outerHTML = Hava.heroHtml(); document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast()); }
+  const cond = document.getElementById('wx-cond');
+  if (cond) { cond.outerHTML = Hava.condHtml(); document.getElementById('wx-cond')?.addEventListener('click', () => Hava.openForecast()); }
   const old = top.querySelector('.wx-fx'); const html = seasonOn() ? Hava.fxHtml() : '';
   if (old) old.outerHTML = html || ''; else if (html) top.insertAdjacentHTML('afterbegin', html);
 }
@@ -485,6 +487,7 @@ function topPeople() {
   const others = act.filter((m) => m.user_id !== me()).sort((a, b) => isOnline(b.user_id) - isOnline(a.user_id));
   if (!others.length) return '<div id="top-people"></div>';
   const n = others.filter((m) => isOnline(m.user_id)).length;
+  if (S.tab === 'home') return `<button class="hx-on" id="top-people"><i class="${n ? 'live' : 'off'}"></i>${n ? `${n} çevrimiçi` : `${act.length} kişi`}</button>`;
   return `<div class="top-people" id="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')).join('')}</span>
       <span>${n ? `<b class="on-n">${n} çevrimiçi</b>` : `${act.length} kişi`}</span></div>`;
 }
@@ -521,7 +524,7 @@ async function loadOnThisDay() {
   const list = (await rpc('on_this_day')) || [];
   S.otdDay = today;
   S.otd = list;
-  S.otdUrls = list.length ? await Anilar.thumbUrls(list.slice(0, 3).map((p) => p.thumb_path)) : null;
+  S.otdUrls = list.length ? await Anilar.thumbUrls(list.slice(0, 4).map((p) => p.thumb_path)) : null;
   if (S.view === 'main' && S.tab === 'home' && list.length && !document.getElementById('sb')) render();
 }
 
@@ -905,7 +908,7 @@ function renderMain() {
   else if (S.tab === 'chat') body = Sohbet.tabView();
   else body = Oyunlar.tabView();
   $app.innerHTML = `<div class="screen">
-    <main class="content ${S.tab === 'chat' ? 'chat-content' : ''}">${body}</main>
+    <main class="content ${S.tab === 'chat' ? 'chat-content' : ''} ${S.tab === 'home' ? 'home-sky' : ''} ${S.tab === 'memory' && Anilar.isMapMode() ? 'al-full-c' : ''}">${body}</main>
     ${S.tab === 'home' ? `<button class="fab" id="fab">${svg('plus')}${isAdmin() ? 'Etkinlik' : 'Etkinlik öner'}</button>` : ''}
     <nav class="tabbar" aria-label="Ana menü">${tabs.map(([k, l, i]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${l}">${svg(i)}<span>${l}</span><i class="tab-dot hidden" data-dot="${k}"></i><i class="tab-n hidden" data-n="${k}"></i></button>`).join('')}</nav>
   </div>`;
@@ -976,47 +979,91 @@ function heroCard(e) {
   const mine = rs.find((r) => r.user_id === me())?.answer;
   const waiting = Math.max(0, activeMembers().length - rs.length);
   const days = Math.round((new Date(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d)) - new Date(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()))) / 864e5);
-  const hrs = Math.round((d - Date.now()) / 36e5);
-  const left = days > 1 ? `${days} gün kaldı` : days === 1 ? 'Yarın' : hrs > 1 ? `${hrs} saat kaldı` : hrs >= 0 ? 'Az kaldı' : 'Başladı';
-  return `<section class="next" id="ev-${e.id}">
-    <div class="next-k"><span>SIRADAKİ ETKİNLİK</span></div>
-    <div class="ev-head">${dateBox(e)}<div style="flex:1;min-width:0"><h2>${esc(e.title)}</h2>
-      <div class="ev-meta"><span>${svgInline('clock')}${esc(fmt.time(d))}</span>${e.place ? `<span>${svgInline('pin')}${esc(e.place)}</span>` : ''}</div></div></div>
+  const mins = Math.round((d - Date.now()) / 6e4);
+  const when = days === 0 ? 'Bugün' : days === 1 ? 'Yarın' : days < 7 && days > 1 ? fmt.wd(d) : esc(fmt.short(d).split(' ').slice(0, 2).join(' '));
+  const left = mins < 0 ? 'başladı' : mins < 60 ? `${mins} dk kaldı` : mins < 48 * 60 ? `${Math.floor(mins / 60)} sa ${mins % 60} dk kaldı` : `${days} gün kaldı`;
+  const hasMap = e.lat != null && e.lng != null;
+  const faces = yes.slice(0, 4).map((r) => avatar(nameOf(r.user_id), r.user_id)).join('') + no.slice(0, 2).map((r) => `<span class="cf-no">${avatar(nameOf(r.user_id), r.user_id)}</span>`).join('');
+  return `<section class="next cine ${hasMap ? 'has-map' : 'no-map'}" id="ev-${e.id}">
+    ${hasMap ? `<div class="cine-map tmap" data-lat="${e.lat}" data-lng="${e.lng}" data-z="15"></div><span class="cine-pulse"></span><span class="cine-pin"></span>` : '<div class="cine-sky"></div>'}
+    <div class="cine-shade"></div>
+    <span class="cine-chip">${svg('calendar')}${when} ${esc(fmt.time(d))} · <b>${left}</b></span>
+    <div class="cine-info">
+      <div class="cine-k">${e.place ? `${svg('pin')}<span>${esc(e.place)}</span>` : ''}<span class="ev-wx" data-wx="${e.id}" data-short="1">${wxChip(WX.get(e.id), true)}</span></div>
+      <h2>${esc(e.title)}</h2>
+      <div class="cine-row">
+        <button class="cine-faces" data-who="${e.id}">${faces ? `<span class="cf">${faces}</span>` : ''}<small>${rsvpText(yes.length, no.length, waiting)}</small></button>
+        <span class="grow"></span>
+        ${mine === 'yes' ? `<button class="cbtn on" data-rsvp="${e.id}" data-a="no" aria-label="Gelemem olarak değiştir">✓ Geliyorum</button>`
+          : `${mine !== 'no' ? `<button class="cbtn gh" data-rsvp="${e.id}" data-a="no">Gelemem</button>` : `<button class="cbtn gh on-no" data-rsvp="${e.id}" data-a="yes" aria-label="Geliyorum olarak değiştir">Gelemem ✓</button>`}<button class="cbtn" data-rsvp="${e.id}" data-a="yes">Geliyorum</button>`}
+      </div>
+    </div>
+  </section>
+  <div class="cine-more">
     ${e.note ? `<p class="ev-note">${esc(e.note)}</p>` : ''}
-    <div class="ev-line">
-      <button class="people" data-who="${e.id}" style="border:none;background:none;padding:0;text-align:left">${rsvpFaces(yes, no)}</button>
-      <span class="ev-wx" data-wx="${e.id}" data-short="1">${wxChip(WX.get(e.id), true)}</span>
-      <span class="ev-left">${svgInline('clock')}${left}</span>
-    </div>
-    <button class="rs-txt" data-who="${e.id}">${rsvpText(yes.length, no.length, waiting)}</button>
-    <div class="row2">
-      <button class="btn ${mine === 'yes' ? 'ok-on' : 'primary'}" data-rsvp="${e.id}" data-a="yes">${mine === 'yes' ? '✓ Geliyorum' : 'Geliyorum'}</button>
-      <button class="btn ${mine === 'no' ? 'no-on' : ''}" data-rsvp="${e.id}" data-a="no">${mine === 'no' ? '✓ Gelemem' : 'Gelemem'}</button>
-    </div>
     ${evDay(e, mine)}
     <div class="links">
       <button class="btn small" data-com="${e.id}">${svg('comment')}Yorumlar${S.commentCounts?.[e.id] ? ' · ' + S.commentCounts[e.id] : ''}</button>
       ${routeBtn(e)}
-      ${isAdmin() ? `<button class="btn small" data-del="${e.id}">Etkinliği sil</button>` : ''}
+      ${isAdmin() ? `<button class="btn small" data-del="${e.id}">Sil</button>` : ''}
     </div>
-  </section>`;
+  </div>`;
+}
+// Uydu karoları: sadece ekranda görününce yüklenir
+const TILE_IO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((en) => {
+  if (en.isIntersecting) { paintTiles(en.target); TILE_IO.unobserve(en.target); }
+}), { rootMargin: '150px' }) : null;
+function paintTiles(el) {
+  if (el.dataset.done) return; el.dataset.done = '1';
+  const lat = +el.dataset.lat, lng = +el.dataset.lng, z = +(el.dataset.z || 15), T = 256;
+  const W = el.clientWidth || 340, H = el.clientHeight || 220;
+  const n = 2 ** z, wx = ((lng + 180) / 360) * T * n;
+  const r = (lat * Math.PI) / 180, wy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * T * n;
+  const x0 = wx - W * 0.6, y0 = wy - H * 0.52;
+  let h = '';
+  for (let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + W) / T); tx++) {
+    for (let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + H) / T); ty++) {
+      h += `<img alt="" loading="lazy" onerror="this.remove()" style="left:${Math.round(tx * T - x0)}px;top:${Math.round(ty * T - y0)}px" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}">`;
+    }
+  }
+  el.innerHTML = h;
+}
+function paintAllTiles(root = $app) { root.querySelectorAll('.tmap:not([data-done])').forEach((el) => (TILE_IO ? TILE_IO.observe(el) : paintTiles(el))); }
+// Küçük kartlar: sıra sende olan maç, okunmamış sohbet
+function miniCards() {
+  const list = S.myTurnList || [];
+  const cards = [];
+  if (list.length) {
+    const g = list[0], k = g.state?.kind || g.kind || 'tavla';
+    const nm = { king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101' }[k] || 'Tavla';
+    let sub = nm;
+    if (k === 'tavla' || !g.state?.kind) { const opp = g.players.find((p) => p !== me()); const pi = g.players.indexOf(me()); sub = `${nm} · ${esc(nameOf(opp).split(' ')[0])}${g.state?.score ? ` · ${g.state.score[pi]}–${g.state.score[1 - pi]}` : ''}`; }
+    cards.push(`<button class="mini g-mini" data-go-game="${g.id}"><span class="mi-ic" style="--c1:#E2694D;--c2:#C4452B">${svg('dice')}</span><span class="mi-t"><b>Sıra sende${list.length > 1 ? ` · ${list.length}` : ''}</b><small>${sub}</small></span></button>`);
+  }
+  const n = S.tab === 'chat' ? 0 : (S.unreadCount || 0);
+  if (n) {
+    const who = [...new Set(S.unreadFrom || [])].slice(0, 2).map((u) => esc(nameOf(u).split(' ')[0])).join(', ');
+    cards.push(`<button class="mini" data-go-chat><span class="mi-ic" style="--c1:#2BB386;--c2:#16855F">${svg('chat')}</span><span class="mi-t"><b>${n} mesaj</b><small>${who || 'Sohbet'}</small></span></button>`);
+  }
+  return cards.length ? `<div class="minis ${cards.length === 1 ? 'one' : ''}">${cards.join('')}</div>` : '';
 }
 const SAIL = '<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="27" fill="#FFFFFF" fill-opacity="0.1"/><path d="M60 22 L60 78 L30 78 Z" fill="#FFFFFF"/><path d="M66 30 L66 78 L90 78 Z" fill="#FF7A59"/><path d="M26 86 H94 L86 96 H34 Z" fill="#FFFFFF"/></svg>';
+const SAIL2 = '<span class="hx-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 3L5 17h6z" fill="#13324B"/><path d="M12.5 6l5.5 11h-5.5z" fill="#E8875F"/><path d="M4 19h16l-2 2H6z" fill="#13324B"/></svg></span>';
 function topBlock() {
   const first = (S.ctx.display_name || '').split(' ')[0];
   const today = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   return `<section class="home-top">
     ${seasonOn() ? Hava.fxHtml() : ''}
-    <header class="top-bar">${SAIL}<b>Tayfa${newYear() ? ' <span class="ny">✨</span>' : ''}</b>
+    <header class="top-bar">${SAIL2}<span class="grow"></span>
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
     </header>
-    <div><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}</p>
-      <h1 class="top-hi">${greeting()}, ${esc(first)}</h1></div>
-    <div class="top-row">${topPeople()}<div class="top-chips">${Hava.chipHtml()}${Quiz.chipHtml()}</div></div>
+    <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}</p>
+      <h1 class="top-hi">${greeting()},<br>${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</h1></div>${Hava.heroHtml()}</div>
+    <div class="hx-line">${Hava.condHtml()}<span class="grow"></span>${topPeople()}${Quiz.chipHtml()}</div>
   </section>`;
 }
 // Mevsim süsü: Aralık ve Ocak başında hafif kar, yılbaşında küçük ışıltı (Profil'den kapatılır)
@@ -1064,12 +1111,13 @@ function otdCard() {
   if (!list.length) return '';
   const p = list[0];
   const years = new Date().getFullYear() - new Date(p.taken_at).getFullYear();
-  const shown = list.slice(0, 3);
+  const shown = list.slice(0, 4);
   const url = S.otdUrls || (() => '');
   const title = p.is_loose ? (p.place || 'Anılar') : p.album;
-  return `<button class="otd nosave" data-otd="${p.album_id}" data-loose="${p.is_loose ? 1 : 0}">
-    <span class="otd-grid ${shown.length === 1 ? 'one' : shown.length === 2 ? 'two' : ''}">${shown.map((x) => `<i style="background-image:url('${url(x.thumb_path)}')"></i>`).join('')}</span>
-    <span class="otd-cap"><span><small>${years <= 1 ? 'GEÇEN YIL BUGÜN' : `${years} YIL ÖNCE BUGÜN`}</small><b>${esc(title)}</b></span><span>${list.length} fotoğraf</span></span>
+  const more = list.length - shown.length;
+  return `<button class="otd2 nosave" data-otd="${p.album_id}" data-loose="${p.is_loose ? 1 : 0}">
+    <span class="o2-h"><span class="o2-k">${svg('img')}${years <= 1 ? 'Geçen yıl bugün' : `${years} yıl önce bugün`}</span><span class="grow"></span><span class="o2-n">${esc(title)}</span>${svg('chev')}</span>
+    <span class="o2-g n${shown.length}">${shown.map((x) => `<i style="background-image:url('${url(x.thumb_path)}')"></i>`).join('')}${more > 0 ? `<i class="o2-more">+${more}</i>` : ''}</span>
   </button>`;
 }
 
@@ -1080,8 +1128,9 @@ function homeView() {
   let h = topBlock();
   let o = `<div data-rd-slot>${Radio.miniHtml()}</div>`;
   if (!upcoming.length) {
-    o += `<div class="next"><div class="empty">${ART.cal}<b style="color:var(--ink)">Henüz etkinlik yok</b><span>${isAdmin() ? 'İlk etkinliği sen ekle.' : 'Bir etkinlik öner, yönetici onaylayınca herkese duyurulsun.'}</span></div></div>`;
+    o += `<button class="next cine-empty" id="cine-new"><span class="ce-ic">${svg('calendar')}</span><span class="grow"><b>Bir plan yap</b><small>${isAdmin() ? 'Yeni etkinlik ekle, herkese haber gitsin' : 'Etkinlik öner, yönetici onaylayınca duyurulsun'}</small></span>${svg('plus')}</button>`;
   } else o += heroCard(upcoming[0]);
+  o += miniCards();
   if (isAdmin() && waitCount) {
     const parts = [];
     if (pendingEvents().length) parts.push(`${pendingEvents().length} etkinlik`);
@@ -1091,7 +1140,6 @@ function homeView() {
   if (pushState() !== 'granted') {
     o += `<button class="banner" id="go-push" style="background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)"><span class="pip" style="background:var(--accent)"></span><span class="grow">${pushState() === 'needs-install' ? 'Bildirim almak için Tayfa\'yı ana ekrana ekle' : 'Yeni etkinliklerden haberdar olmak için bildirimleri aç'}</span><span>Aç</span></button>`;
   }
-  o += turnStrip();
   o += `<div id="calls">${callCards()}</div>`;
   o += Ozet.summaryCard();
   o += otdCard();
@@ -1165,6 +1213,14 @@ function bindHome() {
   Quiz.bindQuizCard($app);
   Ozet.bindSummaryCard($app);
   document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast());
+  document.getElementById('wx-cond')?.addEventListener('click', () => Hava.openForecast());
+  $app.querySelectorAll('[data-go-chat]').forEach((b) => b.onclick = () => goMain('chat'));
+  document.getElementById('cine-new')?.addEventListener('click', () => document.getElementById('fab')?.click());
+  document.getElementById('top-people')?.addEventListener('click', () => {
+    const act = activeMembers().filter((m) => m.user_id !== me()).sort((x, y) => isOnline(y.user_id) - isOnline(x.user_id));
+    openSheet(`${sheetHead('Tayfa')}${act.map((m) => `<div class="si-row">${avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')}<span class="grow">${esc(m.display_name)}</span><small>${isOnline(m.user_id) ? 'çevrimiçi' : ''}</small></div>`).join('')}`);
+  });
+  paintAllTiles();
   Radio.bindAll();
   bindCalls();
   $app.querySelectorAll('[data-evst]').forEach((b) => b.onclick = async () => {

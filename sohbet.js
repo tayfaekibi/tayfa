@@ -89,6 +89,11 @@ export async function loadUnread() {
     .eq('group_id', S.ctx.group_id).is('game_id', null).is('tournament_id', null).neq('kind', 'system').neq('sender', me()).gt('created_at', since);
   S.unreadCount = count || 0;
   S.unreadChat = S.unreadCount > 0;
+  if (S.unreadCount) {
+    const { data } = await sb.from('messages').select('sender').eq('group_id', S.ctx.group_id).is('game_id', null).is('tournament_id', null)
+      .neq('kind', 'system').neq('sender', me()).gt('created_at', since).order('created_at', { ascending: false }).limit(20);
+    S.unreadFrom = [...new Set((data || []).map((x) => x.sender))];
+  } else S.unreadFrom = [];
   updateTabDots();
 }
 
