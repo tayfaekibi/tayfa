@@ -692,6 +692,11 @@ setInterval(() => { if (S.view === 'game' && G.game && document.visibilityState 
 function drawGame() {
   const box = document.getElementById('g-body'); const g = G.game;
   if (!box || !g) return;
+  // 24 saati dolan maç kazanansız kapandı: ekrandan çık
+  if (g.status === 'abandoned') {
+    if (!G.goneShown) { G.goneShown = true; toast('Bu maç 24 saati doldurduğu için kapandı', 3500); setTimeout(() => { G.goneShown = false; goMain('game'); }, 50); }
+    return;
+  }
   // Kartlı/taşlı oyunlarda radyo canlı sesin yanında; tavlada üst çubukta
   document.getElementById('g-radio')?.classList.toggle('hidden', g.kind !== 'tavla' && g.players.includes(me()) && g.status === 'active');
   if (isTile(g.kind)) {

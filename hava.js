@@ -56,7 +56,7 @@ export function fxHtml() {
   return `<div class="wx-fx k-${k}" aria-hidden="true"><canvas class="wx-cv" data-k="${k}"></canvas></div>`;
 }
 
-const FX = { cv: null, x: null, k: '', W: 0, H: 0, D: 1, L: [], P: [], S: [], flash: 0, nextF: 0, bolt: null, t0: 0, raf: 0 };
+const FX = { cv: null, x: null, k: '', W: 0, H: 0, D: 1, L: [], P: [], S: [], B: [], flash: 0, nextF: 0, bolt: null, t0: 0, raf: 0 };
 const R = Math.random;
 function makeCloud(w, h, tone, soft) {
   const D = FX.D, c = document.createElement('canvas'); c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
@@ -187,8 +187,91 @@ function fxFrame(t) {
       FX.flash -= 0.045 * dt;
     }
   }
+  drawBursts(dt);
   FX.raf = requestAnimationFrame(fxFrame);
 }
+
+// ------------------------------------------------------------------ dokununca sıçrama (havaya göre)
+function burst(x, y, small) {
+  const k = FX.k, B = FX.B, n = small ? 0.5 : 1;
+  const add = (o) => B.push(Object.assign({ x, y, vx: 0, vy: 0, g: 0, life: 0, max: 40, r: 2 }, o));
+  if (k === 'rain' || k === 'storm') {
+    const big = k === 'storm' ? 1.4 : 1;
+    for (let i = 0; i < Math.round(10 * n * big); i++) {
+      const a = -Math.PI / 2 + (R() - 0.5) * 2.2;
+      const sp = (1.6 + R() * 2.6) * big;
+      add({ t: 'drop', vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.2, max: 26 + R() * 14, r: 1 + R() * 1.4 });
+    }
+    add({ t: 'ring', max: 34, r: 0, s: 26 * big }); if (!small) add({ t: 'ring', max: 44, r: 0, s: 40 * big, d: 6 });
+    if (k === 'storm' && !small) navigator.vibrate?.(8);
+  } else if (k === 'snow') {
+    for (let i = 0; i < Math.round(12 * n); i++) add({ t: 'flake', vx: (R() - 0.5) * 2.4, vy: -0.6 - R() * 2, g: 0.025, max: 70 + R() * 40, r: 1 + R() * 2.2, p: R() * 6.28 });
+  } else if (k === 'sun' || k === 'partly') {
+    for (let i = 0; i < Math.round(10 * n); i++) { const a = R() * 6.28, sp = 0.8 + R() * 2.2; add({ t: 'spark', vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: -0.01, max: 34 + R() * 20, r: 2 + R() * 2.5 }); }
+    add({ t: 'glow', max: 30, r: 0, s: 34 });
+  } else if (k === 'night' || k === 'night-cloud') {
+    for (let i = 0; i < Math.round(7 * n); i++) add({ t: 'star', x: x + (R() - 0.5) * 60, y: y + (R() - 0.5) * 40, max: 40 + R() * 40, r: 2 + R() * 3, d: R() * 12 });
+  } else {
+    for (let i = 0; i < Math.round(7 * n); i++) { const a = R() * 6.28, sp = 0.5 + R() * 1.2; add({ t: 'puff', vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, max: 50 + R() * 20, r: 8 + R() * 10 }); }
+  }
+  if (B.length > 220) B.splice(0, B.length - 220);
+  if (!FX.raf && FX.cv) { FX.t0 = 0; FX.raf = requestAnimationFrame(fxFrame); }
+}
+function drawBursts(dt) {
+  const { x } = FX, B = FX.B;
+  for (let i = B.length - 1; i >= 0; i--) {
+    const b = B[i];
+    if (b.d > 0) { b.d -= dt; continue; }
+    b.life += dt; const f = 1 - b.life / b.max;
+    if (f <= 0) { B.splice(i, 1); continue; }
+    b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.t === 'drop') {
+      x.strokeStyle = `rgba(205,228,250,${0.85 * f})`; x.lineWidth = b.r; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(b.x, b.y); x.lineTo(b.x - b.vx * 1.6, b.y - b.vy * 1.6); x.stroke();
+    } else if (b.t === 'ring') {
+      const rr = b.s * (1 - f * f);
+      x.strokeStyle = `rgba(205,228,250,${0.55 * f})`; x.lineWidth = 1.3;
+      x.beginPath(); x.ellipse(b.x, b.y, rr, rr * 0.42, 0, 0, 7); x.stroke();
+    } else if (b.t === 'flake') {
+      b.p += 0.05 * dt; b.vx *= 0.985;
+      x.fillStyle = `rgba(255,255,255,${0.9 * f})`; x.beginPath(); x.arc(b.x + Math.sin(b.p) * 3, b.y, b.r, 0, 7); x.fill();
+    } else if (b.t === 'spark') {
+      b.vx *= 0.96; b.vy *= 0.96;
+      x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = `rgba(255,226,160,${0.9 * f})`;
+      const r = b.r * f; x.beginPath(); x.moveTo(b.x, b.y - r * 2); x.lineTo(b.x + r * 0.45, b.y); x.lineTo(b.x, b.y + r * 2); x.lineTo(b.x - r * 0.45, b.y); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(b.x - r * 2, b.y); x.lineTo(b.x, b.y + r * 0.45); x.lineTo(b.x + r * 2, b.y); x.lineTo(b.x, b.y - r * 0.45); x.closePath(); x.fill(); x.restore();
+    } else if (b.t === 'glow') {
+      const rr = b.s * (1.2 - f * 0.6); const g = x.createRadialGradient(b.x, b.y, 0, b.x, b.y, rr);
+      g.addColorStop(0, `rgba(255,224,170,${0.35 * f})`); g.addColorStop(1, 'rgba(255,224,170,0)'); x.fillStyle = g; x.fillRect(b.x - rr, b.y - rr, rr * 2, rr * 2);
+    } else if (b.t === 'star') {
+      const a = Math.sin(Math.PI * (b.life / b.max)); const r = b.r * a;
+      x.fillStyle = `rgba(255,255,255,${0.95 * a})`;
+      x.beginPath(); x.moveTo(b.x, b.y - r * 2.2); x.lineTo(b.x + r * 0.35, b.y); x.lineTo(b.x, b.y + r * 2.2); x.lineTo(b.x - r * 0.35, b.y); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(b.x - r * 2.2, b.y); x.lineTo(b.x, b.y + r * 0.35); x.lineTo(b.x + r * 2.2, b.y); x.lineTo(b.x, b.y - r * 0.35); x.closePath(); x.fill();
+    } else if (b.t === 'puff') {
+      b.vx *= 0.97; b.vy *= 0.97; const rr = b.r * (1.6 - f * 0.6);
+      const g = x.createRadialGradient(b.x, b.y, 0, b.x, b.y, rr);
+      g.addColorStop(0, `rgba(225,235,246,${0.28 * f})`); g.addColorStop(1, 'rgba(225,235,246,0)'); x.fillStyle = g; x.beginPath(); x.arc(b.x, b.y, rr, 0, 7); x.fill();
+    }
+  }
+}
+// Ana sayfanın üst alanında boş bir yere dokununca (düğmeler hariç)
+const NOT_FX = 'button, a, input, textarea, select, label, [role="button"], [data-wx], .chip, .wx-chip, .q-chip, .av, .avatars, .card, .next';
+let lastMove = 0;
+function fxPoint(e) {
+  const cv = FX.cv; if (!cv || !cv.isConnected) return null;
+  const top = cv.closest('.home-top') || cv.parentElement?.parentElement;
+  if (!top || !top.contains(e.target) || e.target.closest(NOT_FX)) return null;
+  const r = cv.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  return x >= 0 && y >= 0 && x <= r.width && y <= r.height ? [x, y] : null;
+}
+document.addEventListener('pointerdown', (e) => { const p = fxPoint(e); if (p) burst(p[0], p[1], false); }, { passive: true });
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' && !e.buttons) return;
+  const now = performance.now(); if (now - lastMove < 70) return;
+  const p = fxPoint(e); if (p) { lastMove = now; burst(p[0], p[1], true); }
+}, { passive: true });
 // Sayfada efekt kutusu belirdiğinde (ana sayfa her çizildiğinde) motoru ona bağla
 function fxAttach() {
   const cv = document.querySelector('.wx-cv');
