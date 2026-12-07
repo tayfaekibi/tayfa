@@ -445,6 +445,9 @@ async function loadData() {
     S.commentCounts = {};
     for (const r of c.data || []) S.commentCounts[r.target_id] = (S.commentCounts[r.target_id] || 0) + 1;
   }
+  // Yöneticiden "bildirimleri aç" hatırlatması: izin verilmemişse kart göster, verilmişse hatırlatmayı sil
+  if (pushState() === 'granted') { if (!S.pushAskCleared) { S.pushAskCleared = true; rpc('clear_push_request').catch(() => {}); } S.pushAsk = null; }
+  else { try { S.pushAsk = await rpc('my_push_request'); } catch (_) { S.pushAsk = null; } }
   if (isAdmin()) {
     S.invites = (await rpc('list_invites')) || [];
     try { S.pushOn = Object.fromEntries(((await rpc('member_push_status')) || []).map((r) => [r.user_id, r.devices])); } catch (_) { S.pushOn = null; }
@@ -1044,7 +1047,6 @@ function header(title, subtitle, opts = {}) {
     : `<div style="flex:1;min-width:0"><h1>${title}</h1>${subtitle ? `<p class="sub" style="margin-top:2px">${subtitle}</p>` : ''}</div>`;
   return `<header class="topbar">${left}
     <div class="topbar-actions">${opts.extra || ''}
-      <button class="icon-btn add-top" id="fab" aria-label="${isAdmin() ? 'Etkinlik ekle' : 'Etkinlik öner'}">${svg('plus')}</button>
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
@@ -1248,6 +1250,11 @@ function homeView() {
   const waitCount = pendingMembers().length + pendingEvents().length;
   let h = (seasonOn() ? Hava.fxHtml() : '') + topBlock();
   let o = `<div data-rd-slot>${Radio.miniHtml()}</div>`;
+  if (S.pushAsk && pushState() !== 'granted') {
+    o += `<section class="push-ask"><span class="pa-ic">${svg('bell')}</span><div class="grow"><b>${esc(String(S.pushAsk).split(' ')[0])} bildirimleri açmanı istiyor</b>
+      <small>Etkinlik, onay ve "sıra sende" haberleri telefonuna gelsin.</small></div>
+      <div class="pa-b"><button class="btn small primary" id="pa-on">Aç</button><button class="btn small" id="pa-x">Kapat</button></div></section>`;
+  }
   if (!upcoming.length) {
     o += `<p class="cine-none">Yaklaşan plan yok</p>`;
   } else o += heroCard(upcoming[0]);
@@ -1325,6 +1332,12 @@ function eventCard(e) {
 const svgInline = (n) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px" aria-hidden="true">${ICON[n]}</svg>`;
 
 function bindHome() {
+  document.getElementById('pa-on')?.addEventListener('click', async () => {
+    const ok = await enablePush();
+    if (!ok && pushState() === 'denied') toast('iPhone Ayarlar → Bildirimler → Tayfa\'dan açabilirsin.');
+    if (ok || pushState() === 'denied') { rpc('clear_push_request').catch(() => {}); S.pushAsk = null; render(); }
+  });
+  document.getElementById('pa-x')?.addEventListener('click', () => { rpc('clear_push_request').catch(() => {}); S.pushAsk = null; render(); });
   bindHeader();
   if (S.tab === 'home' && S.view === 'main') fillWeather();
   $app.querySelectorAll('[data-go-game]').forEach((b) => b.onclick = () => route('#oyun/' + b.dataset.goGame));
@@ -1419,6 +1432,7 @@ function renderAdmin() {
 
     <section class="card"><h2>Üyeler · ${act.length}</h2>
       ${act.map((m) => `<div class="list-row">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow"><div class="name">${esc(m.display_name)}${m.user_id === me() ? ' (sen)' : ''}</div><div class="small">${m.role === 'admin' ? 'Yönetici' : 'Üye'}${S.pushOn ? (S.pushOn[m.user_id] ? ' · <span class="push-on">🔔 Bildirim açık</span>' : ' · <span class="push-off">🔕 Bildirim kapalı</span>') : ''}</div></div>
+        ${S.pushOn && !S.pushOn[m.user_id] && m.user_id !== me() ? `<button class="btn small" data-nudge="${m.user_id}">Hatırlat</button>` : ''}
         <button class="btn small" data-pwc="${m.user_id}">Şifre kodu</button>
         ${m.user_id !== me() ? `<button class="btn small danger" data-rm="${m.user_id}">Çıkar</button>` : ''}</div>`).join('')}
     </section>
@@ -1442,6 +1456,7 @@ function renderAdmin() {
   act2('[data-m-ok]', (b) => rpc('decide_member', { p_user: b.dataset.mOk, p_ok: true }), 'Üye onaylandı');
   act2('[data-m-no]', (b) => rpc('decide_member', { p_user: b.dataset.mNo, p_ok: false }), 'Kayıt reddedildi', 'Bu kaydı reddetmek istiyor musun?');
   $app.querySelectorAll('[data-pwc]').forEach((b) => b.onclick = () => showResetCode(activeMembers().find((x) => x.user_id === b.dataset.pwc) || { user_id: b.dataset.pwc, display_name: '' }));
+  act2('[data-nudge]', (b) => rpc('request_push', { p_user: b.dataset.nudge }), 'Hatırlatma bırakıldı; uygulamayı açınca görecek');
   act2('[data-rm]', (b) => rpc('remove_member', { p_user: b.dataset.rm }), 'Üye çıkarıldı', 'Bu kişiyi gruptan çıkarmak istiyor musun? Erişimi hemen kesilir.');
   act2('[data-inv-del]', (b) => rpc('cancel_invite', { p_code: b.dataset.invDel }).then(() => { if (S.lastInvite?.code === b.dataset.invDel) S.lastInvite = null; }), 'Davet iptal edildi');
   $app.querySelectorAll('[data-inv-share]').forEach((b) => b.onclick = () => shareInvite(S.invites.find((i) => i.code === b.dataset.invShare) || { code: b.dataset.invShare }));

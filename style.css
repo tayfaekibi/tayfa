@@ -2331,3 +2331,27 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .ce-a.ce-del { flex: 0 0 38px; color: #FFB4A3; }
 .ce-n { position: absolute; top: 4px; right: calc(50% - 17px); min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px;
   background: #E0603F; color: #FFF; font-style: normal; font-size: 8.5px; font-weight: 800; line-height: 14px; text-align: center; }
+
+/* ---- 3.29: Aralık şampiyonları küçük (sadece oynanan oyunlar) ---- */
+.champ2.sm { padding: 9px 10px 4px; border-radius: 18px; }
+.champ2.sm .c2-h { margin-bottom: 3px; }
+.champ2.sm .c2-h b { font-size: 11px; letter-spacing: .7px; }
+.champ2.sm .c2-h em { font-size: 9.5px; padding: 2px 7px; }
+.champ2.sm .cr { grid-template-columns: 58px repeat(3, minmax(0, 1fr)); padding: 3px 0; }
+.champ2.sm .cg { font-size: 11px; gap: 5px; }
+.champ2.sm .cg i { width: 18px; height: 18px; border-radius: 6px; font-size: 10px; }
+.champ2.sm .cp { gap: 5px; }
+.champ2.sm .cp-av .av { width: 20px !important; height: 20px !important; font-size: 9px !important; }
+.champ2.sm .cp-av i { width: 11px; height: 11px; font-size: 7px; right: -4px; bottom: -3px; }
+.champ2.sm .cp-t b { font-size: 10.5px; } .champ2.sm .cp-t small { font-size: 9px; }
+
+/* ---- 3.29: yöneticiden "bildirimleri aç" hatırlatması ---- */
+.push-ask { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 18px; color: #FFF;
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.08));
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.18), 0 10px 24px rgba(0,0,0,.22); }
+.push-ask .pa-ic { width: 34px; height: 34px; border-radius: 11px; background: #E0603F; display: grid; place-items: center; flex-shrink: 0; }
+.push-ask .pa-ic svg { width: 18px; height: 18px; color: #FFF; }
+.push-ask b { display: block; font-size: 13px; } .push-ask small { display: block; font-size: 11px; color: rgba(255,255,255,.7); margin-top: 1px; }
+.push-ask .pa-b { display: flex; flex-direction: column; gap: 5px; }
+.push-ask .pa-b .btn { height: 28px; padding: 0 12px; font-size: 12px; }
+.push-ask .pa-b .btn:not(.primary) { background: rgba(255,255,255,.12); color: #FFF; border: none; }

@@ -163,13 +163,10 @@ function drawTab() {
   const row = (g) => matchRow(g);
   const top = document.getElementById('games-top');
   if (top) {
-    const tl = G.games.filter((g) => g.status === 'active' && g.turn === me());
-    const t0 = tl[0];
-    const turnCard = t0 ? `<button class="gm-turn" data-game="${t0.id}"><span class="gt-ic">${svg(GICON[t0.kind] || 'game')}</span>
-      <span class="grow"><b>Sıra sende${tl.length > 1 ? ` · ${tl.length} masa` : ''}</b><small>${GNAME[t0.kind] || 'Tavla'} · ${t0.kind === 'tavla' ? first(t0.players.find((p) => p !== me()) || t0.players[1]) : `${t0.state?.hand || 1}. el`}${t0.kind === 'tavla' && t0.state?.score ? ` · ${t0.state.score[t0.players.indexOf(me())]}–${t0.state.score[1 - t0.players.indexOf(me())]}` : ''}</small></span><span class="gt-go">Oyna</span></button>` : '';
-    top.innerHTML = `${turnCard}<section class="champ2"><div class="c2-h"><b>${svg('crown', 'class="ui-ic"')} <span>${MONTH}</span> ŞAMPİYONLARI</b><em>galibiyet</em></div>
-      <div class="c2-cols"><span>OYUN</span><span>1.</span><span>2.</span><span>3.</span></div>
-      ${best.map(champRow).join('')}</section>
+    // Sadece bu ay maç oynanmış oyunlar görünür; hiç maç yoksa kutu gizli ("Sıra sende" ana sayfada)
+    const played = best.filter((c) => c.top.length);
+    top.innerHTML = `${played.length ? `<section class="champ2 sm"><div class="c2-h"><b>${svg('crown', 'class="ui-ic"')} <span>${MONTH}</span> ŞAMPİYONLARI</b><em>galibiyet</em></div>
+      ${played.map(champRow).join('')}</section>` : ''}
       <div class="gm-grid c${gameCols}">${CARDS.map(gameCard).join('')}</div>`;
     top.querySelectorAll('[data-card]').forEach((b) => b.onclick = () => openCard(b.dataset.card));
     top.querySelectorAll('[data-game]').forEach((b) => b.onclick = () => openGame(b.dataset.game));
