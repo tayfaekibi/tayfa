@@ -15,8 +15,23 @@ const SAT_STYLE = {
     roads: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
     places: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] },
   },
-  layers: [{ id: 'sat', type: 'raster', source: 'sat' }, { id: 'roads', type: 'raster', source: 'roads' }, { id: 'places', type: 'raster', source: 'places' }],
+  // Yollar ve yer adları, uydu görüntüsü tamamlanınca açılır (revealMap); kareler yumuşakça belirir
+  layers: [{ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 250 } },
+    { id: 'roads', type: 'raster', source: 'roads', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250 } },
+    { id: 'places', type: 'raster', source: 'places', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250 } }],
 };
+// Harita, ilk görüntü tamamen inene kadar (en geç 4 sn) gizli bekler, sonra tek parça halinde belirir.
+// Uydu katmanı bitince yol ve yer adı katmanları açılır; stil değişince (Yol/Uydu) aynısı tekrarlanır.
+function revealMap(m) {
+  const c = m.getContainer(); c.classList.add('map-wait');
+  const on = () => c.classList.remove('map-wait');
+  const overlays = () => {
+    if (!m.getLayer('roads')) return;
+    ['roads', 'places'].forEach((id) => { if (m.getLayoutProperty(id, 'visibility') === 'none') m.setLayoutProperty(id, 'visibility', 'visible'); });
+  };
+  m.on('idle', () => { on(); overlays(); });
+  setTimeout(() => { on(); overlays(); }, 4000);
+}
 function mapKind() { try { return localStorage.getItem('tayfa-harita') === 'yol' ? 'yol' : 'uydu'; } catch (_) { return 'uydu'; } } // varsayılan: uydu
 function setMapKind(k) { try { localStorage.setItem('tayfa-harita', k); } catch (_) { /* */ } }
 const styleFor = (k) => (k === 'uydu' ? SAT_STYLE : ROAD_STYLE);
@@ -186,7 +201,7 @@ async function drawMap() {
   try { ml = await loadMapLibre(); } catch (e) { box.innerHTML = `<div class="card"><p class="sub">${esc(e.message)}. İnternet bağlantını kontrol et.</p></div>`; return; }
   if (!document.getElementById('map')) return;
   if (map) { try { map.remove(); } catch (_) { /* */ } }
-  map = new ml.Map({ container: 'map', style: styleFor(mapKind()), center: TR_CENTER, zoom: 4.6, attributionControl: { compact: true } }); attribI(map);
+  map = new ml.Map({ container: 'map', style: styleFor(mapKind()), center: TR_CENTER, zoom: 4.6, attributionControl: { compact: true } }); attribI(map); revealMap(map);
   addKindToggle(box.querySelector('.map-wrap'), map);
   addLiveLocation(ml, map, box.querySelector('.map-wrap'));
   map.touchPitch?.disable?.(); map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
@@ -904,7 +919,7 @@ export async function pickLocation(album, onPick, opts = {}) {
     <button class="btn primary block" id="pick-ok" disabled>${opts.ok || 'Bu konumu kullan'}</button>`, async () => {
     let ml; try { ml = await loadMapLibre(); } catch (e) { toast(errText(e)); return; }
     const center = album.lat != null ? [album.lng, album.lat] : TR_CENTER;
-    const m = new ml.Map({ container: 'pick-map', style: styleFor(mapKind()), center, zoom: album.lat != null ? 10 : 4.6, attributionControl: { compact: true } }); attribI(m);
+    const m = new ml.Map({ container: 'pick-map', style: styleFor(mapKind()), center, zoom: album.lat != null ? 10 : 4.6, attributionControl: { compact: true } }); attribI(m); revealMap(m);
     addKindToggle(document.getElementById('pick-map').parentElement, m);
     m.dragRotate.disable(); m.touchZoomRotate.disableRotation();
     m.on('load', () => m.resize()); setTimeout(() => m.resize(), 300);

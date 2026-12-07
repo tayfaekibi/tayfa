@@ -4,7 +4,7 @@
 //   ve uygulama kendini yeniler.
 // - Fotoğraflar da telefonda saklanır, ikinci açılışta internetten tekrar indirilmez.
 // - Bildirime dokununca ilgili ekran açılır.
-const CACHE = 'tayfa-v3.25.4';
+const CACHE = 'tayfa-v3.26.0';
 const PHOTO_CACHE = 'tayfa-foto-v1';
 const ROUTE_CACHE = 'tayfa-yonlendirme';
 const MAX_PHOTOS = 600;
@@ -27,7 +27,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    const keep = new Set([CACHE, PHOTO_CACHE, ROUTE_CACHE]);
+    const keep = new Set([CACHE, PHOTO_CACHE, ROUTE_CACHE, TILE_CACHE]);
     for (const k of await caches.keys()) if (!keep.has(k)) await caches.delete(k);
     await self.clients.claim();
   })());
@@ -36,6 +36,13 @@ self.addEventListener('activate', (e) => {
 // Fotoğraf bağlantılarındaki geçici anahtarı at: aynı fotoğraf her zaman aynı kayıtla eşleşsin
 function photoKey(url) {
   return url.origin + url.pathname;
+}
+const TILE_CACHE = 'tayfa-harita-1', MAX_TILES = 1500;
+let tileTrim = 0;
+async function trimTiles() {
+  if (++tileTrim % 50) return; // her 50 karede bir temizle
+  const c = await caches.open(TILE_CACHE); const keys = await c.keys();
+  for (let i = 0; i < keys.length - MAX_TILES; i++) await c.delete(keys[i]);
 }
 async function trimPhotos() {
   const c = await caches.open(PHOTO_CACHE);
@@ -56,6 +63,19 @@ self.addEventListener('fetch', (e) => {
       if (hit) return hit;
       const res = await fetch(url.href, { mode: 'cors', credentials: 'omit' });
       if (res.ok) { c.put(key, res.clone()).then(trimPhotos); }
+      return res;
+    })());
+    return;
+  }
+
+  // Harita kareleri (Esri uydu, yol ve yer adları): telefonda saklanır, tekrar açılan yerler anında gelir
+  if (url.hostname === 'server.arcgisonline.com' && url.pathname.includes('/tile/')) {
+    e.respondWith((async () => {
+      const c = await caches.open(TILE_CACHE);
+      const hit = await c.match(url.href);
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      if (res.ok) { c.put(url.href, res.clone()).then(trimTiles); }
       return res;
     })());
     return;

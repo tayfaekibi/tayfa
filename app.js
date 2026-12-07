@@ -638,7 +638,10 @@ try { sessionStorage.removeItem('tayfa-yenilendi'); } catch (_) { /* */ }
 function hideSplash() {
   const sp = document.getElementById('splash'); if (!sp || sp.dataset.out) return;
   sp.dataset.out = '1';
-  setTimeout(() => { sp.style.opacity = '0'; setTimeout(() => sp.remove(), 380); }, Math.max(0, (QUICK ? 250 : 1500) - (performance.now() - T0)));
+  // Stil dosyası artık açılışı bekletmiyor; açılış ekranı, stil uygulanmadan kalkmasın (en fazla 3 sn bekler)
+  const styled = () => !!getComputedStyle(document.documentElement).getPropertyValue('--navy').trim();
+  const fade = (n = 0) => { if (!styled() && n < 60) { setTimeout(() => fade(n + 1), 50); return; } sp.style.opacity = '0'; setTimeout(() => sp.remove(), 380); };
+  setTimeout(fade, Math.max(0, (QUICK ? 250 : 1500) - (performance.now() - T0)));
 }
 // Yeni sürüm için yenilerken açılış ekranı kısa geçsin
 function reloadQuiet() { try { sessionStorage.setItem('tayfa-yenilendi', '1'); } catch (_) { /* */ } location.reload(); }
@@ -1124,10 +1127,16 @@ function paintTiles(el) {
   let h = '';
   for (let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + W) / T); tx++) {
     for (let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + H) / T); ty++) {
-      h += `<img alt="" loading="lazy" onerror="this.remove()" style="left:${Math.round(tx * T - x0)}px;top:${Math.round(ty * T - y0)}px" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}">`;
+      h += `<img alt="" decoding="async" style="left:${Math.round(tx * T - x0)}px;top:${Math.round(ty * T - y0)}px" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}">`;
     }
   }
-  el.innerHTML = h;
+  // Kareler arkada iner; hepsi gelince (en geç 4 sn) harita tek parça halinde yumuşakça belirir
+  el.innerHTML = `<div class="tm-in">${h}</div>`;
+  const box = el.firstElementChild, imgs = [...box.querySelectorAll('img')];
+  let left = imgs.length; const show = () => box.classList.add('on');
+  const one = () => { if (--left <= 0) show(); };
+  imgs.forEach((im) => { if (im.complete) one(); else { im.onload = one; im.onerror = () => { im.remove(); one(); }; } });
+  setTimeout(show, 4000);
 }
 function paintAllTiles(root = $app) { root.querySelectorAll('.tmap:not([data-done])').forEach((el) => (TILE_IO ? TILE_IO.observe(el) : paintTiles(el))); }
 // Küçük kartlar: sıra sende olan maç, okunmamış sohbet
@@ -1668,12 +1677,20 @@ async function onSession(session) {
   checkPendingSoon();
 }
 
+// Stil dosyası açılışı bekletmeden yükleniyor; ekranlar ölçüm yapmadan (harita, hava efekti) önce onu bekler (en fazla 3 sn)
+const cssReady = new Promise((res) => {
+  const ok = () => !!getComputedStyle(document.documentElement).getPropertyValue('--navy').trim();
+  if (ok()) { res(); return; }
+  document.querySelector('link[href="style.css"]')?.addEventListener('load', () => res(), { once: true });
+  const t = setInterval(() => { if (ok()) { clearInterval(t); res(); } }, 40);
+  setTimeout(() => { clearInterval(t); res(); }, 3000);
+});
 let lastUid;
 sb.auth.onAuthStateChange((event, session) => {
   const uid = session?.user?.id;
   if (event === 'TOKEN_REFRESHED' && uid === lastUid) { S.session = session; return; }
   lastUid = uid;
-  setTimeout(() => onSession(session)); // supabase kilidinin dışında çalıştır
+  setTimeout(() => cssReady.then(() => onSession(session))); // supabase kilidinin dışında çalıştır
 });
 
 document.addEventListener('visibilitychange', () => {

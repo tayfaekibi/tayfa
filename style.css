@@ -2259,5 +2259,18 @@ body.kb-open .chat-sub { display: none; }
 .home-sky > .wx-fx::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--safe-top) + 72px); z-index: 1;
   background: linear-gradient(180deg, #13324B 0, #13324B var(--safe-top), rgba(19,50,75,0) 100%); pointer-events: none; }
 /* sayfa arka planı artık tepe rengi olduğundan açık ekranların zemini ekranın kendisinde */
-.screen { background: var(--bg); }
 .content::before { content: none !important; }
+
+/* ---- 3.26: harita kareleri tek parça halinde belirir ---- */
+.cine-map .tm-in { position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; }
+.cine-map .tm-in.on { opacity: 1; }
+.map .maplibregl-canvas { transition: opacity .45s ease; }
+.map.map-wait .maplibregl-canvas { opacity: 0; }
+
+/* ---- 3.26: iPhone üst şeridi her ekranda lacivert ----
+   iPhone şeridi sayfadaki düz zemin renginden boyuyor (renk geçişlerine bakmıyor). Hiçbir tam ekran zeminin
+   düz rengi bej olmasın: bej görünen yerler renk geçişi olarak çizilir, alttaki düz renk laciverttir. */
+html, body { background-color: #13324B; background-image: linear-gradient(var(--bg), var(--bg)); }
+.screen { background-color: #13324B; background-image: linear-gradient(var(--bg), var(--bg)); }
+.content.home-sky, .content.sky-scope, .sky-scope .chat-wrap, .content.al-full-c, .home-sky > .wx-fx { background-color: #13324B; }
+.map, .al-full, .al-full .map-wrap { background-color: #13324B; }
