@@ -2287,3 +2287,47 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 /* Yönetim: üyenin bildirim durumu */
 .push-on { color: var(--ok, #2E9B5F); font-weight: 600; }
 .push-off { color: var(--danger, #C4452B); font-weight: 600; }
+
+/* ---- 3.28: sade ana sayfa (A): küçük yazılar, haritasız kısa etkinlik kartı, "+" üst sırada ---- */
+.hx-logo { width: 58px; height: 58px; margin: -8px 0 -8px -8px; }
+.hx-logo svg { width: 58px; height: 58px; }
+.home-sky .top-bar { gap: 8px; }
+.home-sky .top-bar .icon-btn, .home-sky .top-bar .me-btn { width: 40px; height: 40px; border-radius: 13px; }
+.home-sky .top-bar .me-btn { border-radius: 50%; }
+.home-sky .top-bar .icon-btn svg { width: 19px; height: 19px; }
+.home-sky .top-bar .icon-btn.add-top { background: #E0603F; box-shadow: 0 4px 14px rgba(224,96,63,.38); }
+.home-sky .top-bar .icon-btn.add-top svg { width: 21px; height: 21px; stroke-width: 2.4; }
+.home-sky .hx-row { margin-top: 8px; }
+.home-sky .top-date { font-size: 11.5px; }
+.home-sky .top-hi { font-size: 23px; letter-spacing: -.5px; margin-top: 2px; }
+.hx-t { font-size: 36px; letter-spacing: -1.5px; }
+.hx-t sup { font-size: 17px; vertical-align: 16px; }
+.hx-wx { gap: 4px; }
+.hx-wx .hx-c { font-size: 11.5px; }
+.home-sky .hx-line { margin-top: 8px; }
+
+.next.ce { position: relative; display: block; padding: 12px 14px 12px; border-radius: 22px; color: #FFF;
+  background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.07));
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0.5px 0 rgba(255,255,255,.35), inset 0 0 0 0.5px rgba(255,255,255,.12), 0 12px 28px rgba(0,0,0,.25); }
+.ce-top { display: flex; align-items: center; gap: 8px; }
+.ce .cine-chip { position: static; height: 24px; font-size: 11.5px; }
+.ce-top .ev-wx .wx { background: none; padding: 0; color: #CFE3F7; font-size: 11.5px; }
+.ce-k { display: flex; align-items: center; gap: 4px; margin-top: 9px; font-size: 10.5px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: rgba(255,255,255,.72); }
+.ce-k svg { width: 12px; height: 12px; }
+.ce h2 { margin: 1px 0 0; font-size: 19px; font-weight: 700; letter-spacing: -.3px; color: #FFF; }
+.ce-note { margin: 3px 0 0; font-size: 12px; color: rgba(255,255,255,.72); }
+.ce .cine-row { margin-top: 9px; }
+.ce .cbtn { height: 32px; padding: 0 13px; border-radius: 12px; font-size: 12.5px; }
+.ce .cine-faces small { font-size: 11.5px; }
+.ce-others { margin-top: 8px; }
+.ce-acts { display: flex; gap: 5px; margin-top: 10px; }
+.ce-a { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 46px; padding: 0 2px;
+  border: none; border-radius: 12px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.14); color: #FFF;
+  font: inherit; font-size: 10px; font-weight: 600; letter-spacing: -.1px; text-decoration: none; white-space: nowrap; position: relative; }
+.ce-a span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ce-a svg { width: 16px; height: 16px; }
+.ce-a.on { background: rgba(127,211,160,.25); box-shadow: inset 0 0 0 1px #7FD3A0; }
+.ce-a.ce-del { flex: 0 0 38px; color: #FFB4A3; }
+.ce-n { position: absolute; top: 4px; right: calc(50% - 17px); min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px;
+  background: #E0603F; color: #FFF; font-style: normal; font-size: 8.5px; font-weight: 800; line-height: 14px; text-align: center; }

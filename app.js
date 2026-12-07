@@ -1016,7 +1016,7 @@ function renderMain() {
   else body = Oyunlar.tabView();
   $app.innerHTML = `<div class="screen">
     <main class="content ${S.tab === 'chat' ? 'chat-content' : ''} ${S.tab === 'home' ? 'home-sky' : ''} ${S.tab === 'memory' && Anilar.isMapMode() ? 'al-full-c' : ''} ${S.tab === 'chat' || S.tab === 'game' ? 'sky-scope' : ''}">${body}</main>
-    ${S.tab === 'home' ? `<button class="fab" id="fab">${svg('plus')}${isAdmin() ? 'Etkinlik' : 'Etkinlik öner'}</button>` : ''}
+
     <nav class="tabbar" aria-label="Ana menü">${tabs.map(([k, l, i]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${l}">${svg(i)}<span>${l}</span><i class="tab-dot hidden" data-dot="${k}"></i><i class="tab-n hidden" data-n="${k}"></i></button>`).join('')}</nav>
   </div>`;
   $app.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); $app.scrollTop = 0; });
@@ -1044,6 +1044,7 @@ function header(title, subtitle, opts = {}) {
     : `<div style="flex:1;min-width:0"><h1>${title}</h1>${subtitle ? `<p class="sub" style="margin-top:2px">${subtitle}</p>` : ''}</div>`;
   return `<header class="topbar">${left}
     <div class="topbar-actions">${opts.extra || ''}
+      <button class="icon-btn add-top" id="fab" aria-label="${isAdmin() ? 'Etkinlik ekle' : 'Etkinlik öner'}">${svg('plus')}</button>
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
@@ -1089,32 +1090,39 @@ function heroCard(e) {
   const mins = Math.round((d - Date.now()) / 6e4);
   const when = days === 0 ? 'Bugün' : days === 1 ? 'Yarın' : days < 7 && days > 1 ? fmt.wd(d) : esc(fmt.short(d).split(' ').slice(0, 2).join(' '));
   const left = mins < 0 ? 'başladı' : mins < 60 ? `${mins} dk kaldı` : mins < 48 * 60 ? `${Math.floor(mins / 60)} sa ${mins % 60} dk kaldı` : `${days} gün kaldı`;
-  const hasMap = e.lat != null && e.lng != null;
   const faces = yes.slice(0, 4).map((r) => avatar(nameOf(r.user_id), r.user_id)).join('') + no.slice(0, 2).map((r) => `<span class="cf-no">${avatar(nameOf(r.user_id), r.user_id)}</span>`).join('');
-  return `<section class="next cine ${hasMap ? 'has-map' : 'no-map'}" id="ev-${e.id}">
-    ${hasMap ? `<div class="cine-map tmap" data-lat="${e.lat}" data-lng="${e.lng}" data-z="15"></div><span class="cine-pulse"></span><span class="cine-pin"></span>` : '<div class="cine-sky"></div>'}
-    <div class="cine-shade"></div>
-    <span class="cine-chip">${svg('calendar')}${when} ${esc(fmt.time(d))} · <b>${left}</b></span>
-    <div class="cine-info">
-      <div class="cine-k">${e.place ? `${svg('pin')}<span>${esc(e.place)}</span>` : ''}<span class="ev-wx" data-wx="${e.id}" data-short="1">${wxChip(WX.get(e.id), true)}</span></div>
-      <h2>${esc(e.title)}</h2>
-      <div class="cine-row">
-        <button class="cine-faces" data-who="${e.id}">${faces ? `<span class="cf">${faces}</span>` : ''}<small>${rsvpText(yes.length, no.length, waiting)}</small></button>
-        <span class="grow"></span>
-        ${mine === 'yes' ? `<button class="cbtn on" data-rsvp="${e.id}" data-a="no" aria-label="Gelemem olarak değiştir">✓ Geliyorum</button>`
-          : `${mine !== 'no' ? `<button class="cbtn gh" data-rsvp="${e.id}" data-a="no">Gelemem</button>` : `<button class="cbtn gh on-no" data-rsvp="${e.id}" data-a="yes" aria-label="Geliyorum olarak değiştir">Gelemem ✓</button>`}<button class="cbtn" data-rsvp="${e.id}" data-a="yes">Geliyorum</button>`}
-      </div>
+  // Etkinlik günü: diğerlerinin durumu (Yoldayım…) ve benim durum düğmelerim
+  const t0 = d.getTime(), dayOn = Date.now() >= t0 - 8 * 36e5 && Date.now() <= t0 + 4 * 36e5;
+  const sts = dayOn ? (S.evStatus || []).filter((x) => x.event_id === e.id) : [];
+  const myS = sts.find((x) => x.user_id === me())?.status;
+  const others = sts.filter((x) => x.user_id !== me()).map((x) => `<span class="evs-chip">${avatar(nameOf(x.user_id), x.user_id)}${esc(nameOf(x.user_id).split(' ')[0])} ${EV_ST[x.status][2]}</span>`).join('');
+  const SHORT = { yolda: 'Yoldayım', gec: '10 dk', vardi: 'Vardım' };
+  const stBtns = dayOn && mine === 'yes' ? Object.entries(EV_ST).map(([k, [ic]]) => `<button class="ce-a ${myS === k ? 'on' : ''}" data-evst="${k}" data-ev="${e.id}">${ic}<span>${SHORT[k]}</span></button>`).join('') : '';
+  const nC = S.commentCounts?.[e.id];
+  const acts = `${stBtns}
+    ${routeHref(e) ? `<a class="ce-a" href="${routeHref(e)}" target="_blank" rel="noopener">${svg('pin', 'class="ui-ic"')}<span>Yol</span></a>` : ''}
+    <button class="ce-a" data-com="${e.id}">${svg('comment', 'class="ui-ic"')}${nC ? `<i class="ce-n">${nC}</i>` : ''}<span>Yorum</span></button>
+    ${isAdmin() ? `<button class="ce-a ce-del" data-del="${e.id}" aria-label="Etkinliği sil">${svg('trash', 'class="ui-ic"')}</button>` : ''}`;
+  return `<section class="next ce" id="ev-${e.id}">
+    <div class="ce-top"><span class="cine-chip">${svg('calendar')}${when} ${esc(fmt.time(d))} · <b>${left}</b></span><span class="grow"></span><span class="ev-wx" data-wx="${e.id}" data-short="1">${wxChip(WX.get(e.id), true)}</span></div>
+    ${e.place ? `<div class="ce-k">${svg('pin')}<span>${esc(e.place)}</span></div>` : ''}
+    <h2>${esc(e.title)}</h2>
+    ${e.note ? `<p class="ce-note">${esc(e.note)}</p>` : ''}
+    <div class="cine-row">
+      <button class="cine-faces" data-who="${e.id}">${faces ? `<span class="cf">${faces}</span>` : ''}<small>${rsvpText(yes.length, no.length, waiting)}</small></button>
+      <span class="grow"></span>
+      ${mine === 'yes' ? `<button class="cbtn on" data-rsvp="${e.id}" data-a="no" aria-label="Gelemem olarak değiştir">✓ Geliyorum</button>`
+        : `${mine !== 'no' ? `<button class="cbtn gh" data-rsvp="${e.id}" data-a="no">Gelemem</button>` : `<button class="cbtn gh on-no" data-rsvp="${e.id}" data-a="yes" aria-label="Geliyorum olarak değiştir">Gelemem ✓</button>`}<button class="cbtn" data-rsvp="${e.id}" data-a="yes">Geliyorum</button>`}
     </div>
-  </section>
-  <div class="cine-more">
-    ${e.note ? `<p class="ev-note">${esc(e.note)}</p>` : ''}
-    ${evDay(e, mine)}
-    <div class="links">
-      <button class="btn small" data-com="${e.id}">${svg('comment')}Yorumlar${S.commentCounts?.[e.id] ? ' · ' + S.commentCounts[e.id] : ''}</button>
-      ${routeBtn(e)}
-      ${isAdmin() ? `<button class="btn small" data-del="${e.id}">Sil</button>` : ''}
-    </div>
-  </div>`;
+    ${others ? `<div class="evs-chips ce-others">${others}</div>` : ''}
+    <div class="ce-acts">${acts}</div>
+  </section>`;
+}
+function routeHref(e) {
+  if (e.lat == null && !e.place) return '';
+  const dest = e.lat != null ? `${e.lat},${e.lng}` : e.place;
+  return isIOS ? `https://maps.apple.com/?daddr=${encodeURIComponent(dest)}${e.place ? `&q=${encodeURIComponent(e.place)}` : ''}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
 }
 // Uydu karoları: sadece ekranda görününce yüklenir
 const TILE_IO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((en) => {
@@ -1168,6 +1176,7 @@ function topBlock() {
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   return `<section class="home-top">
     <header class="top-bar">${SAIL2}<span class="grow"></span>
+      <button class="icon-btn add-top" id="fab" aria-label="${isAdmin() ? 'Etkinlik ekle' : 'Etkinlik öner'}">${svg('plus')}</button>
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
