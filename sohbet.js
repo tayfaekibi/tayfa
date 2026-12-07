@@ -792,7 +792,7 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
   const rs = C.reactions.filter((r) => r.message_id === m.id);
   const groups = {};
   rs.forEach((r) => { groups[r.emoji] = (groups[r.emoji] || 0) + 1; });
-  const rx = Object.keys(groups).length ? `<div class="rx" data-rxm="${m.id}">${Object.entries(groups).map(([e, n]) => ((on) => `<span data-rx="${e}" class="${on ? 'on' : ''}">${e}${n > 1 || on ? `<b>${n}</b>` : ''}</span>`)(rs.some((r) => r.user_id === me() && r.emoji === e))).join('')}</div>` : '';
+  const rx = Object.keys(groups).length ? `<div class="rx" data-rxm="${m.id}">${Object.entries(groups).map(([e, n]) => ((on) => `<span data-rx="${e}" class="${on ? 'on' : ''}">${e}${n > 1 ? `<b>${n}</b>` : ''}</span>`)(rs.some((r) => r.user_id === me() && r.emoji === e))).join('')}</div>` : '';
   let seen = '';
   const nRead = mine ? C.reads.filter((r) => r.user_id !== me() && new Date(r.last_read_at) >= new Date(m.created_at)).length : 0;
   if (mine && isMyLast) seen = nRead ? `${nRead} kişi gördü` : 'gönderildi';
@@ -1382,7 +1382,7 @@ async function loadGCReactions() {
 function gcRx(id) {
   const rs = GC.reactions.filter((r) => r.message_id === id); if (!rs.length) return '';
   const g = {}; rs.forEach((r) => { g[r.emoji] = (g[r.emoji] || 0) + 1; });
-  return `<div class="rx">${Object.entries(g).map(([e, n]) => `<span data-rx="${e}" class="${rs.some((r) => r.user_id === me() && r.emoji === e) ? 'on' : ''}">${e}${n > 1 ? ' ' + n : ''}</span>`).join('')}</div>`;
+  return `<div class="rx">${Object.entries(g).map(([e, n]) => `<span data-rx="${e}" class="${rs.some((r) => r.user_id === me() && r.emoji === e) ? 'on' : ''}">${e}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('')}</div>`;
 }
 async function gcReact(id, emoji) {
   const myR = GC.reactions.find((r) => r.message_id === id && r.user_id === me())?.emoji;

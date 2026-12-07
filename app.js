@@ -445,7 +445,10 @@ async function loadData() {
     S.commentCounts = {};
     for (const r of c.data || []) S.commentCounts[r.target_id] = (S.commentCounts[r.target_id] || 0) + 1;
   }
-  if (isAdmin()) S.invites = (await rpc('list_invites')) || [];
+  if (isAdmin()) {
+    S.invites = (await rpc('list_invites')) || [];
+    try { S.pushOn = Object.fromEntries(((await rpc('member_push_status')) || []).map((r) => [r.user_id, r.devices])); } catch (_) { S.pushOn = null; }
+  }
   saveSnapshot();
   Sohbet.loadUnread().catch(() => {});
   if (!S._chatPre) { S._chatPre = true; setTimeout(() => { if (!(S.view === 'main' && S.tab === 'chat')) Sohbet.prefetch(); }, 1500); }
@@ -1246,9 +1249,7 @@ function homeView() {
     if (pendingMembers().length) parts.push(`${pendingMembers().length} üye`);
     o += `<button class="banner" id="go-admin"><span class="pip"></span><span class="grow">${parts.join(' ve ')} onayını bekliyor</span><span>İncele</span></button>`;
   }
-  if (pushState() !== 'granted') {
-    o += `<button class="banner" id="go-push" style="background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)"><span class="pip" style="background:var(--accent)"></span><span class="grow">${pushState() === 'needs-install' ? 'Bildirim almak için Tayfa\'yı ana ekrana ekle' : 'Yeni etkinliklerden haberdar olmak için bildirimleri aç'}</span><span>Aç</span></button>`;
-  }
+
   o += `<div id="calls">${callCards()}</div>`;
   o += Ozet.summaryCard();
   o += otdCard();
@@ -1408,7 +1409,7 @@ function renderAdmin() {
     </section>
 
     <section class="card"><h2>Üyeler · ${act.length}</h2>
-      ${act.map((m) => `<div class="list-row">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow"><div class="name">${esc(m.display_name)}${m.user_id === me() ? ' (sen)' : ''}</div><div class="small">${m.role === 'admin' ? 'Yönetici' : 'Üye'}</div></div>
+      ${act.map((m) => `<div class="list-row">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow"><div class="name">${esc(m.display_name)}${m.user_id === me() ? ' (sen)' : ''}</div><div class="small">${m.role === 'admin' ? 'Yönetici' : 'Üye'}${S.pushOn ? (S.pushOn[m.user_id] ? ' · <span class="push-on">🔔 Bildirim açık</span>' : ' · <span class="push-off">🔕 Bildirim kapalı</span>') : ''}</div></div>
         <button class="btn small" data-pwc="${m.user_id}">Şifre kodu</button>
         ${m.user_id !== me() ? `<button class="btn small danger" data-rm="${m.user_id}">Çıkar</button>` : ''}</div>`).join('')}
     </section>

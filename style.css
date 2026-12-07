@@ -2274,3 +2274,16 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .screen { background-color: #13324B; background-image: linear-gradient(var(--bg), var(--bg)); }
 .content.home-sky, .content.sky-scope, .sky-scope .chat-wrap, .content.al-full-c, .home-sky > .wx-fx { background-color: #13324B; }
 .map, .al-full, .al-full .map-wrap { background-color: #13324B; }
+
+/* ---- 3.27: emoji tepkisi sayısı emojinin sağ alt köşesinde, gömülü rozet (tek kişiyse sayı yok) ---- */
+.rx { gap: 10px; }
+.rx span { position: relative; }
+.rx span b { position: absolute; right: -9px; bottom: -5px; min-width: 13px; height: 13px; padding: 0 2.5px; box-sizing: border-box;
+  border-radius: 7px; background: #5F6B76; color: #FFF !important; font-size: 8.5px; font-weight: 800; line-height: 13px; text-align: center;
+  box-shadow: 0 0 0 1.5px var(--bg, #F4F1EC); }
+.rx span.on b { background: var(--accent); }
+.rx span:has(b) { margin-right: 8px; }
+.sky-scope .rx span b { box-shadow: 0 0 0 1.5px #1A2F45; }
+/* Yönetim: üyenin bildirim durumu */
+.push-on { color: var(--ok, #2E9B5F); font-weight: 600; }
+.push-off { color: var(--danger, #C4452B); font-weight: 600; }
