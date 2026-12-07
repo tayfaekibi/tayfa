@@ -516,10 +516,11 @@ function paintMap(el) {
   let html = '';
   for (let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + W) / T); tx++) {
     for (let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + H) / T); ty++) {
-      html += `<img alt="" loading="lazy" onerror="this.remove()" style=""left:${Math.round(tx * T - x0)}px;top:${Math.round(ty * T - y0)}px" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${tx}">`;
+      html += `<img alt="" loading="lazy" style="left:${Math.round(tx * T - x0)}px;top:${Math.round(ty * T - y0)}px" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${tx}">`;
     }
   }
   el.insertAdjacentHTML('afterbegin', html);
+  el.querySelectorAll('img').forEach((im) => im.addEventListener('error', () => im.remove()));
 }
 const mapIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
   if (e.isIntersecting) { paintMap(e.target); mapIO.unobserve(e.target); }

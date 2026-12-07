@@ -816,7 +816,7 @@ function renderAuth() {
       ${mode === 'setup' ? field('grup', 'Grubun adı', 'text', 'Tayfa', 'autocomplete="off" maxlength="60"', 'Tayfa') : ''}
       ${mode !== 'login' ? field('ad', 'Adın', 'text', 'Grupta görünecek adın', 'autocomplete="given-name" maxlength="40"') : ''}
       ${field('eposta', 'E-posta', 'email', 'ornek@mail.com', 'autocomplete="email" autocapitalize="off"')}
-      ${field('sifre', 'Şifre', 'password', mode === 'login' ? 'Şifren' : 'En az 8 karakter', mode === 'login' ? 'autocomplete="current-password"' : 'autocomplete="new-password" minlength="8"')}
+      ${field('sifre', 'Şifre', 'password', mode === 'login' ? 'Şifren' : 'En az 10 karakter', mode === 'login' ? 'autocomplete="current-password"' : 'autocomplete="new-password" minlength="8"')}
       ${mode !== 'login' ? `
       <div class="kvkk">
         <span class="kvkk-title">${svg('shield')}KVKK</span>
@@ -840,12 +840,24 @@ function renderAuth() {
 // ------------------------------------------------------------------ şifre sıfırlama
 // İki yol: yöneticinin verdiği kod (XXXX-XXXX) ya da e-postaya gelen 6 haneli kod.
 function pwFields(prefix) {
-  return `<div class="field"><label for="${prefix}-p1">Yeni şifre</label><input class="input" id="${prefix}-p1" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></div>
-    <div class="field"><label for="${prefix}-p2">Yeni şifre (tekrar)</label><input class="input" id="${prefix}-p2" type="password" autocomplete="new-password" minlength="8" placeholder="Aynısını yaz"></div>`;
+  return `<div class="field"><label for="${prefix}-p1">Yeni şifre</label><input class="input" id="${prefix}-p1" type="password" autocomplete="new-password" minlength="10" placeholder="En az 10 karakter"></div>
+    <div class="field"><label for="${prefix}-p2">Yeni şifre (tekrar)</label><input class="input" id="${prefix}-p2" type="password" autocomplete="new-password" minlength="10" placeholder="Aynısını yaz"></div>`;
 }
-function readPw(prefix, errEl) {
+// Yeni şifre kuralı: en az 10 karakter, çok bilinen / kolay tahmin edilen şifre olmasın (mevcut şifreler etkilenmez)
+const COMMON_PW = ['1234567890', '0123456789', '0987654321', '9876543210', '1234567891', '123456789a', '1q2w3e4r5t', 'qwertyuiop', 'qwerty12345', 'qwerty123456',
+  'asdfghjkl1', 'password12', 'password123', 'password1234', 'parola1234', 'parola12345', 'sifre12345', 'sifre123456', '1234512345', '1122334455', '1212121212',
+  'iloveyou12', 'galatasaray', 'fenerbahce', 'besiktas1903', 'trabzonspor', 'samsunspor', 'qazwsxedcr', 'abcdefghij', 'abc1234567', 'a123456789', 'tayfa12345'];
+function weakPw(pw, email = '') {
+  const p = pw.toLocaleLowerCase('tr').replace(/\u0307/g, '').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u');
+  if (pw.length < 10) return 'Şifre en az 10 karakter olmalı.';
+  if (COMMON_PW.includes(p) || /^(.)\1+$/.test(p) || /^(..?.?)\1+$/.test(p) || new Set(p).size < 5) return 'Bu şifre çok kolay tahmin edilir, başka bir şifre seç.';
+  const local = (email.split('@')[0] || '').toLowerCase();
+  if (p.includes('tayfa') || (local.length >= 4 && p.includes(local))) return 'Şifrende "tayfa" ya da e-posta adın geçmesin.';
+  return '';
+}
+function readPw(prefix, errEl, email = '') {
   const a = document.getElementById(prefix + '-p1').value, b = document.getElementById(prefix + '-p2').value;
-  if (a.length < 8) { errEl.textContent = 'Şifre en az 8 karakter olmalı.'; return null; }
+  const w = weakPw(a, email); if (w) { errEl.textContent = w; return null; }
   if (a !== b) { errEl.textContent = 'İki şifre aynı değil.'; return null; }
   return a;
 }
@@ -877,7 +889,7 @@ function showForgotSheet(email = '') {
       const email = mail(); const code = document.getElementById('fg-code').value.trim();
       if (!email.includes('@')) { err.textContent = 'E-postanı yaz.'; return; }
       if (!code) { err.textContent = 'Kodu yaz.'; return; }
-      const pw = readPw('fg', err); if (!pw) return;
+      const pw = readPw('fg', err, email); if (!pw) return;
       b.disabled = true;
       try {
         if (/^\d{6,8}$/.test(code.replace(/\s/g, ''))) {
@@ -887,7 +899,7 @@ function showForgotSheet(email = '') {
           if (r.error) throw r.error;
         } else {
           const st = await rpc('reset_password_with_code', { p_email: email, p_code: code, p_new: pw });
-          const msg = { kisa: 'Şifre en az 8 karakter olmalı.', gecersiz: 'E-posta ya da kod hatalı, ya da kodun süresi dolmuş.', cok: 'Çok fazla yanlış deneme oldu. Yöneticiden yeni kod iste.' }[st];
+          const msg = { kisa: 'Şifre en az 10 karakter olmalı.', gecersiz: 'E-posta ya da kod hatalı, ya da kodun süresi dolmuş.', cok: 'Çok fazla yanlış deneme oldu. Yöneticiden yeni kod iste.' }[st];
           if (msg) throw new Error('TAYFA: ' + msg);
           const { error } = await sb.auth.signInWithPassword({ email, password: pw });
           if (error) throw error;
@@ -904,7 +916,7 @@ function showChangePasswordSheet() {
     <button class="btn primary block" id="cp-go" style="height:50px">Kaydet</button>`, () => {
     document.getElementById('cp-go').onclick = async (ev) => {
       const err = document.getElementById('cp-err'); err.textContent = '';
-      const pw = readPw('cp', err); if (!pw) return;
+      const pw = readPw('cp', err, S.user?.email || ''); if (!pw) return;
       const b = ev.currentTarget; b.disabled = true;
       try { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; closeSheet(); toast('Şifren değişti'); }
       catch (e) { err.textContent = errText(e); b.disabled = false; }
@@ -942,7 +954,8 @@ async function submitAuth(mode) {
   const email = val('eposta').toLowerCase();
   const password = document.getElementById('f-sifre').value;
   if (!email.includes('@')) return (err.textContent = 'Geçerli bir e-posta yaz.');
-  if (password.length < (mode === 'login' ? 1 : 8)) return (err.textContent = mode === 'login' ? 'Şifreni yaz.' : 'Şifre en az 8 karakter olmalı.');
+  if (mode === 'login') { if (!password) return (err.textContent = 'Şifreni yaz.'); }
+  else { const w = weakPw(password, email); if (w) return (err.textContent = w); }
   btn.disabled = true;
   try {
     if (mode === 'login') {
