@@ -91,6 +91,9 @@ const tileHtml = (t, okey, cls = '', attr = '') => {
 
 // ------------------------------------------------------------------ masa (yatay, tek ekran)
 export function draw(game, box, call, hooks = {}) {
+  // Taş sürüklenirken masa yeniden çizilirse sürüklenen taş kopar ve donar: güncellemeyi bırakışa kadar beklet
+  if (OU.dragging) { OU.pending = [game, box, call, hooks]; return; }
+  OU.pending = null;
   const st = game.state;
   const playing = game.players.includes(me());
   const mine = Math.max(0, game.players.indexOf(me()));
@@ -273,9 +276,9 @@ function bindDrag(game, box, act, redraw, ctx) {
     if (!d.moved && Math.hypot(dx, dy) < 8) return;
     e.preventDefault();
     if (!d.moved) {
-      d.moved = true;
+      d.moved = true; OU.dragging = true;
       const r = d.el.getBoundingClientRect();
-      d.ghost = d.el.cloneNode(true); d.ghost.classList.add('ghost'); d.ghost.classList.remove('sel');
+      d.ghost = d.el.cloneNode(true); d.ghost.classList.add('ghost', 'ok-ghost'); d.ghost.classList.remove('sel');
       Object.assign(d.ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: 90, pointerEvents: 'none', margin: 0 });
       document.body.appendChild(d.ghost);
       d.el.style.opacity = '.25';
@@ -288,7 +291,7 @@ function bindDrag(game, box, act, redraw, ctx) {
   const finish = (e) => {
     if (!d) return;
     const g = d; d = null;
-    g.ghost?.remove();
+    g.ghost?.remove(); dragEnd();
     scr.querySelectorAll('.over').forEach((x) => x.classList.remove('over'));
     if (!g.moved) {
       if (g.src === 'side') { act.side(null); return; }
@@ -310,7 +313,7 @@ function bindDrag(game, box, act, redraw, ctx) {
     redraw();
   };
   scr.addEventListener('pointerup', finish);
-  scr.addEventListener('pointercancel', () => { if (d) { d.ghost?.remove(); d = null; redraw(); } });
+  scr.addEventListener('pointercancel', () => { if (d) { d.ghost?.remove(); d = null; dragEnd(); redraw(); } });
   // seçiliyken boş yere dokununca oraya taşı (elle dizme)
   scr.querySelectorAll('.ol-rack .ot.blank').forEach((el) => el.addEventListener('click', () => {
     const s1 = [...OU.sel].sort((a, b) => a - b);
@@ -325,6 +328,21 @@ function bindDrag(game, box, act, redraw, ctx) {
     OU.sel = new Set(); redraw();
   }));
 }
+// Sürükleme bitti: bekletilen masa güncellemesi varsa şimdi çiz (bırakılan hamle önce uygulanır)
+function dragEnd() {
+  OU.dragging = false;
+  if (OU.pending) { const p = OU.pending; OU.pending = null; setTimeout(() => { if (!OU.dragging) draw(...p); }, 0); }
+}
+// Güvenlik: ekranda asılı kalmış taş kopyası olursa parmak kalkınca temizle, soluk kalan taşı düzelt
+window.addEventListener('pointerup', () => setTimeout(() => {
+  if (OU.dragging) dragEnd(); // bırakış taşa ulaşmadıysa sürüklemeyi kapat, bekleyen güncellemeyi çiz
+  document.querySelectorAll('.ok-ghost').forEach((g) => g.remove());
+  document.querySelectorAll('.ol-rack .ot[style*="opacity"]').forEach((t) => { t.style.opacity = ''; });
+}, 60), true);
+window.addEventListener('pointercancel', () => setTimeout(() => {
+  if (OU.dragging) dragEnd();
+  document.querySelectorAll('.ok-ghost').forEach((g) => g.remove());
+}, 60), true);
 // Taşı başka yere koy: boşsa oraya, doluysa aynı satırda kaydırarak araya sok
 function moveTile(from, to) {
   const s = OU.slots; const t = s[from];
