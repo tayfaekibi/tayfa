@@ -28,28 +28,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="modulepreload" href="app.js">
-<link rel="modulepreload" href="config.js">
-<link rel="modulepreload" href="vendor/supabase.js">
-<link rel="modulepreload" href="anilar.js">
-<link rel="modulepreload" href="sohbet.js">
-<link rel="modulepreload" href="oyunlar.js">
-<link rel="modulepreload" href="quiz.js">
-<link rel="modulepreload" href="kingui.js">
-<link rel="modulepreload" href="okeyui.js">
-<link rel="modulepreload" href="voice.js">
-<link rel="modulepreload" href="e2e.js">
-<link rel="modulepreload" href="radio.js">
-<link rel="modulepreload" href="hava.js">
-<link rel="modulepreload" href="ozet.js">
-<link rel="modulepreload" href="cizim.js">
-<link rel="modulepreload" href="supabase/functions/_shared/botai.js">
-<link rel="modulepreload" href="supabase/functions/_shared/ek.js">
-<link rel="modulepreload" href="supabase/functions/_shared/tavla.js">
-<link rel="modulepreload" href="supabase/functions/_shared/king.js">
-<link rel="modulepreload" href="supabase/functions/_shared/batak.js">
-<link rel="modulepreload" href="supabase/functions/_shared/okey.js">
-<link rel="modulepreload" href="supabase/functions/_shared/taunts.js">
 <link rel="stylesheet" href="style.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="style.css"></noscript>
 <script>try{if(location.hash.length>1||sessionStorage.getItem('tayfa-yenilendi'))document.documentElement.classList.add('sp-quick')}catch(e){}</script>
@@ -60,9 +38,13 @@ html,body{margin:0;background-color:#13324B}
 .splash-ov .sp-title{position:absolute;left:50%;top:32vh;transform:translate(-50%,-50%);width:26.6vw;max-width:140px;margin:0;padding:0;line-height:0;aspect-ratio:5164/1908}
 .splash-ov .sp-title svg{position:absolute;inset:0;width:100%;height:100%;display:block;padding:0}
 .splash-ov .sp-t0{fill:rgba(255,255,255,.18)}
-.splash-ov .sp-t1{fill:#FFF;clip-path:inset(0 100% 0 0);animation:spFill 1.4s cubic-bezier(.45,.05,.35,1) .05s forwards}
-.sp-quick .splash-ov .sp-t1{animation-duration:.25s;animation-delay:0s}
-@keyframes spFill{to{clip-path:inset(0 0 0 0)}}
+/* Dolgu: kutu soldan içeri kayar, içindeki yazı aynı hızla ters yöne kayar; yazı yerinde durur, soldan sağa açılır.
+   Sadece transform kullanılır: iPhone bunu uygulama kodundan bağımsız yürütür, kod çalışırken takılmaz. */
+.splash-ov .sp-fw{position:absolute;inset:0;overflow:hidden;transform:translate3d(-100%,0,0);will-change:transform;animation:spFw 1.4s cubic-bezier(.45,.05,.35,1) .05s forwards}
+.splash-ov .sp-f{fill:#FFF;transform:translate3d(100%,0,0);will-change:transform;animation:spF 1.4s cubic-bezier(.45,.05,.35,1) .05s forwards}
+.sp-quick .splash-ov .sp-fw,.sp-quick .splash-ov .sp-f{animation-duration:.25s;animation-delay:0s}
+@keyframes spFw{to{transform:translate3d(0,0,0)}}
+@keyframes spF{to{transform:translate3d(0,0,0)}}
 .splash-ov .sp-sea{position:absolute;left:0;right:0;bottom:0;height:34vh;overflow:hidden}
 .splash-ov .sp-ship{position:absolute;left:50%;bottom:40px;width:120px;margin-left:-60px;transform-origin:50% 90%;animation:rock2 1.5s ease-in-out infinite}
 .splash-ov .sp-wave{position:absolute;left:0;bottom:0;width:200%;height:70px;animation:waves 6s linear infinite}
@@ -75,7 +57,7 @@ html,body{margin:0;background-color:#13324B}
 <body>
 <div id="app"></div>
 <div id="splash" class="splash-ov" aria-hidden="true">
-  <div class="sp-title" role="img" aria-label="Tayfa"><svg class="sp-t0" viewBox="46 -1490 5164 1908" aria-hidden="true"><path d="M46 -1261H510V0H775V-1261H1237V-1490H46Z M1718 17C1890 17 1979 -55 2029 -149H2033V0H2281V-720C2281 -940 2118 -1077 1843 -1077C1567 -1077 1395 -938 1383 -728H1626C1633 -817 1715 -881 1838 -881C1959 -881 2031 -817 2031 -727V-719C2031 -647 1964 -644 1768 -622C1550 -599 1353 -540 1353 -300C1353 -89 1508 17 1718 17ZM1780 -170C1670 -170 1599 -219 1599 -302C1599 -398 1691 -437 1799 -453C1903 -469 2001 -485 2032 -505V-391C2032 -268 1945 -170 1780 -170Z M2523 418H2688C2841 418 2945 339 3008 174L3480 -1056H3216L3023 -506C2996 -428 2971 -350 2947 -272C2923 -350 2897 -428 2871 -506L2677 -1056H2410L2817 -6L2778 96C2748 179 2716 213 2648 213H2523Z M4173 -1056H3958V-1168C3958 -1254 3990 -1287 4076 -1287H4173V-1490H4026C3817 -1490 3705 -1392 3705 -1210V-1056H3515V-853H3705V0H3958V-853H4173Z M4647 17C4819 17 4908 -55 4958 -149H4962V0H5210V-720C5210 -940 5047 -1077 4772 -1077C4496 -1077 4324 -938 4312 -728H4555C4562 -817 4644 -881 4767 -881C4888 -881 4960 -817 4960 -727V-719C4960 -647 4893 -644 4697 -622C4479 -599 4282 -540 4282 -300C4282 -89 4437 17 4647 17ZM4709 -170C4599 -170 4528 -219 4528 -302C4528 -398 4620 -437 4728 -453C4832 -469 4930 -485 4961 -505V-391C4961 -268 4874 -170 4709 -170Z"/></svg><svg class="sp-t1" viewBox="46 -1490 5164 1908" aria-hidden="true"><path d="M46 -1261H510V0H775V-1261H1237V-1490H46Z M1718 17C1890 17 1979 -55 2029 -149H2033V0H2281V-720C2281 -940 2118 -1077 1843 -1077C1567 -1077 1395 -938 1383 -728H1626C1633 -817 1715 -881 1838 -881C1959 -881 2031 -817 2031 -727V-719C2031 -647 1964 -644 1768 -622C1550 -599 1353 -540 1353 -300C1353 -89 1508 17 1718 17ZM1780 -170C1670 -170 1599 -219 1599 -302C1599 -398 1691 -437 1799 -453C1903 -469 2001 -485 2032 -505V-391C2032 -268 1945 -170 1780 -170Z M2523 418H2688C2841 418 2945 339 3008 174L3480 -1056H3216L3023 -506C2996 -428 2971 -350 2947 -272C2923 -350 2897 -428 2871 -506L2677 -1056H2410L2817 -6L2778 96C2748 179 2716 213 2648 213H2523Z M4173 -1056H3958V-1168C3958 -1254 3990 -1287 4076 -1287H4173V-1490H4026C3817 -1490 3705 -1392 3705 -1210V-1056H3515V-853H3705V0H3958V-853H4173Z M4647 17C4819 17 4908 -55 4958 -149H4962V0H5210V-720C5210 -940 5047 -1077 4772 -1077C4496 -1077 4324 -938 4312 -728H4555C4562 -817 4644 -881 4767 -881C4888 -881 4960 -817 4960 -727V-719C4960 -647 4893 -644 4697 -622C4479 -599 4282 -540 4282 -300C4282 -89 4437 17 4647 17ZM4709 -170C4599 -170 4528 -219 4528 -302C4528 -398 4620 -437 4728 -453C4832 -469 4930 -485 4961 -505V-391C4961 -268 4874 -170 4709 -170Z"/></svg></div>
+  <div class="sp-title" role="img" aria-label="Tayfa"><svg class="sp-t0" viewBox="46 -1490 5164 1908" aria-hidden="true"><path d="M46 -1261H510V0H775V-1261H1237V-1490H46Z M1718 17C1890 17 1979 -55 2029 -149H2033V0H2281V-720C2281 -940 2118 -1077 1843 -1077C1567 -1077 1395 -938 1383 -728H1626C1633 -817 1715 -881 1838 -881C1959 -881 2031 -817 2031 -727V-719C2031 -647 1964 -644 1768 -622C1550 -599 1353 -540 1353 -300C1353 -89 1508 17 1718 17ZM1780 -170C1670 -170 1599 -219 1599 -302C1599 -398 1691 -437 1799 -453C1903 -469 2001 -485 2032 -505V-391C2032 -268 1945 -170 1780 -170Z M2523 418H2688C2841 418 2945 339 3008 174L3480 -1056H3216L3023 -506C2996 -428 2971 -350 2947 -272C2923 -350 2897 -428 2871 -506L2677 -1056H2410L2817 -6L2778 96C2748 179 2716 213 2648 213H2523Z M4173 -1056H3958V-1168C3958 -1254 3990 -1287 4076 -1287H4173V-1490H4026C3817 -1490 3705 -1392 3705 -1210V-1056H3515V-853H3705V0H3958V-853H4173Z M4647 17C4819 17 4908 -55 4958 -149H4962V0H5210V-720C5210 -940 5047 -1077 4772 -1077C4496 -1077 4324 -938 4312 -728H4555C4562 -817 4644 -881 4767 -881C4888 -881 4960 -817 4960 -727V-719C4960 -647 4893 -644 4697 -622C4479 -599 4282 -540 4282 -300C4282 -89 4437 17 4647 17ZM4709 -170C4599 -170 4528 -219 4528 -302C4528 -398 4620 -437 4728 -453C4832 -469 4930 -485 4961 -505V-391C4961 -268 4874 -170 4709 -170Z"/></svg><span class="sp-fw"><svg class="sp-f" viewBox="46 -1490 5164 1908" aria-hidden="true"><path d="M46 -1261H510V0H775V-1261H1237V-1490H46Z M1718 17C1890 17 1979 -55 2029 -149H2033V0H2281V-720C2281 -940 2118 -1077 1843 -1077C1567 -1077 1395 -938 1383 -728H1626C1633 -817 1715 -881 1838 -881C1959 -881 2031 -817 2031 -727V-719C2031 -647 1964 -644 1768 -622C1550 -599 1353 -540 1353 -300C1353 -89 1508 17 1718 17ZM1780 -170C1670 -170 1599 -219 1599 -302C1599 -398 1691 -437 1799 -453C1903 -469 2001 -485 2032 -505V-391C2032 -268 1945 -170 1780 -170Z M2523 418H2688C2841 418 2945 339 3008 174L3480 -1056H3216L3023 -506C2996 -428 2971 -350 2947 -272C2923 -350 2897 -428 2871 -506L2677 -1056H2410L2817 -6L2778 96C2748 179 2716 213 2648 213H2523Z M4173 -1056H3958V-1168C3958 -1254 3990 -1287 4076 -1287H4173V-1490H4026C3817 -1490 3705 -1392 3705 -1210V-1056H3515V-853H3705V0H3958V-853H4173Z M4647 17C4819 17 4908 -55 4958 -149H4962V0H5210V-720C5210 -940 5047 -1077 4772 -1077C4496 -1077 4324 -938 4312 -728H4555C4562 -817 4644 -881 4767 -881C4888 -881 4960 -817 4960 -727V-719C4960 -647 4893 -644 4697 -622C4479 -599 4282 -540 4282 -300C4282 -89 4437 17 4647 17ZM4709 -170C4599 -170 4528 -219 4528 -302C4528 -398 4620 -437 4728 -453C4832 -469 4930 -485 4961 -505V-391C4961 -268 4874 -170 4709 -170Z"/></svg></span></div>
   <div class="sp-sea">
     <svg class="sp-ship" viewBox="0 0 120 110"><path d="M58 8 L58 70 L22 70 Z" fill="#FFFFFF"/><path d="M64 18 L64 70 L94 70 Z" fill="#FF7A59"/><rect x="59" y="6" width="4" height="68" rx="2" fill="#E8EEF3"/><path d="M14 76 H106 L94 94 H26 Z" fill="#FFFFFF"/><path d="M26 94 H94 L90 99 H30 Z" fill="#C9D6E2"/></svg>
     <svg class="sp-wave w1" viewBox="0 0 800 60" preserveAspectRatio="none"><path d="M0 30 Q50 10 100 30 T200 30 T300 30 T400 30 T500 30 T600 30 T700 30 T800 30 V60 H0Z" fill="#1C4466"/></svg>
@@ -92,6 +74,21 @@ html,body{margin:0;background-color:#13324B}
 </script>
 <div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js"></script>
+<script>
+/* Uygulama kodu, açılış ekranı çizilip "Tayfa" dolmaya başladıktan sonra yüklenir (açılış animasyonu beklemesin) */
+(function () {
+  window.__spT0 = performance.now();
+  var files = ['app.js','config.js','vendor/supabase.js','anilar.js','sohbet.js','oyunlar.js','quiz.js','kingui.js','okeyui.js','voice.js','e2e.js','radio.js','hava.js','ozet.js','cizim.js','supabase/functions/_shared/botai.js','supabase/functions/_shared/ek.js','supabase/functions/_shared/tavla.js','supabase/functions/_shared/king.js','supabase/functions/_shared/batak.js','supabase/functions/_shared/okey.js','supabase/functions/_shared/taunts.js'];
+  var started = false;
+  function start() {
+    if (started) return; started = true;
+    try { files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.appendChild(l); }); } catch (e) {}
+    var sc = document.createElement('script'); sc.type = 'module'; sc.src = 'app.js'; document.body.appendChild(sc);
+  }
+  var quick = document.documentElement.classList.contains('sp-quick');
+  requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(start, quick ? 0 : 120); }); });
+  setTimeout(start, 900); /* sekme arka plandaysa kareler gelmez; yine de başla */
+})();
+</script>
 </body>
 </html>

@@ -638,7 +638,7 @@ let lastView = null, lastGame = null;
 // Sayfa geçişi: sekmeler arasında yana kayma, alt sayfalara girerken sağdan, dönerken soldan
 const TAB_ORDER = ['home', 'memory', 'chat', 'game'];
 // Açılış ekranı: sıfırdan açılışta 1,5 sn (gemi ve dolan yazı), bildirimle ya da yeni sürümle açılışta kısa
-const T0 = performance.now();
+const T0 = window.__spT0 || performance.now(); // açılış ekranının çizildiği an
 const QUICK = document.documentElement.classList.contains('sp-quick');
 try { sessionStorage.removeItem('tayfa-yenilendi'); } catch (_) { /* */ }
 function hideSplash() {

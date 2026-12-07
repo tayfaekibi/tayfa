@@ -1203,7 +1203,7 @@ function bindRecorder(btn, canRecord, onDone = sendVoice) {
       const type = (rec.mimeType || mime || 'audio/mp4').split(';')[0];
       rec = null;
       if (cancelled || dur < 700) { if (!cancelled) toast('Kaydetmek için basılı tut'); return; }
-      onDone(new Blob(chunks, { type }), Math.min(dur, MAX_VOICE_MS));
+      voicePreview(btn, new Blob(chunks, { type }), Math.min(dur, MAX_VOICE_MS), onDone);
     };
     rec.start(); // tek parça kayıt (parçalı kayıt iPhone'da çalınamayabiliyor)
     btn.classList.add('rec');
@@ -1218,6 +1218,50 @@ function bindRecorder(btn, canRecord, onDone = sendVoice) {
   btn.addEventListener('pointermove', (e) => { if (rec && y0 - e.clientY > 80) { stop(false); toast('Kayıt iptal edildi'); } });
   btn.addEventListener('pointerup', () => { if (!pressed) return; pressed = false; stop(true); });
   btn.addEventListener('pointercancel', () => { if (!pressed) return; pressed = false; stop(false); });
+}
+
+// Kayıt bitince hemen gitmez: yazma satırının üstünde önizleme çıkar (Dinle · süre · Sil · Gönder)
+function voicePreview(btn, blob, dur, onDone) {
+  document.getElementById('voice-prev')?.remove();
+  // Yazma satırı yeniden çizilse de önizleme yerinde kalır; sohbet tamamen kapanınca kapanır
+  const main = !!btn.closest('#composer'), listId = main ? 'chat-list' : 'gc-list';
+  const rowNow = () => (document.body.contains(btn) ? btn.closest('.composer-row')
+    : document.querySelector(main ? '#composer .composer-row' : '.sheet .composer-row'));
+  const r = (rowNow() || btn.parentElement).getBoundingClientRect();
+  const url = URL.createObjectURL(blob), audio = new Audio(url);
+  const el = document.createElement('div'); el.id = 'voice-prev'; el.className = 'voice-prev';
+  Object.assign(el.style, { left: `${r.left}px`, top: `${r.top + r.height / 2 - 25}px`, width: `${r.width}px` });
+  el.innerHTML = `<button class="vp-b vp-del" aria-label="Kaydı sil">${svg('trash')}</button>
+    <button class="vp-b vp-play" aria-label="Dinle">${svg('play')}</button>
+    <span class="vp-bar"><i></i></span><span class="vp-t">${fmtDur(dur)}</span>
+    <button class="vp-send" aria-label="Sesli mesajı gönder">${svg('send')}<span>Gönder</span></button>`;
+  document.body.appendChild(el);
+  const play = el.querySelector('.vp-play'), fill = el.querySelector('.vp-bar i'), tEl = el.querySelector('.vp-t');
+  let done = false, watch = 0;
+  const close = () => {
+    if (done) return; done = true; clearInterval(watch);
+    try { audio.pause(); } catch (_) { /* */ }
+    URL.revokeObjectURL(url); el.remove();
+  };
+  // sohbetten çıkılırsa / pencere kapanırsa önizleme de kapanır (gönderilmez)
+  watch = setInterval(() => {
+    const row = rowNow();
+    if (!row || !document.getElementById(listId)) { close(); return; }
+    const q = row.getBoundingClientRect(); if (!q.width) return;
+    Object.assign(el.style, { left: `${q.left}px`, top: `${q.top + q.height / 2 - 25}px`, width: `${q.width}px` });
+  }, 300);
+  audio.ontimeupdate = () => {
+    const total = (isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : dur);
+    fill.style.width = `${Math.min(100, (audio.currentTime * 1000 / total) * 100)}%`;
+    tEl.textContent = fmtDur(audio.currentTime * 1000);
+  };
+  audio.onended = () => { play.innerHTML = svg('play'); fill.style.width = '0%'; tEl.textContent = fmtDur(dur); };
+  play.onclick = () => {
+    if (audio.paused) { audio.play().then(() => { play.innerHTML = svg('pause'); }).catch(() => toast('Kayıt çalınamadı')); }
+    else { audio.pause(); play.innerHTML = svg('play'); }
+  };
+  el.querySelector('.vp-del').onclick = () => { close(); toast('Kayıt silindi'); };
+  el.querySelector('.vp-send').onclick = () => { if (done) return; close(); onDone(blob, dur); };
 }
 
 async function sendVoice(blob, dur) {

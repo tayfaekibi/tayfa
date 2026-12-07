@@ -2355,3 +2355,26 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .push-ask .pa-b { display: flex; flex-direction: column; gap: 5px; }
 .push-ask .pa-b .btn { height: 28px; padding: 0 12px; font-size: 12px; }
 .push-ask .pa-b .btn:not(.primary) { background: rgba(255,255,255,.12); color: #FFF; border: none; }
+
+/* ---- 3.30: sesli mesaj önizlemesi (Sil · Dinle · süre · Gönder), yazma satırının üstünde ---- */
+.voice-prev { position: fixed; z-index: 130; height: 50px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 6px;
+  border-radius: 25px; background: #13324B; color: #FFF; box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 0 0 0.5px rgba(255,255,255,.18); animation: vpIn .18s ease-out; }
+@keyframes vpIn { from { opacity: 0; transform: translateY(6px); } }
+.voice-prev .vp-b { width: 38px; height: 38px; border-radius: 50%; border: none; flex-shrink: 0; display: grid; place-items: center; background: rgba(255,255,255,.14); color: #FFF; }
+.voice-prev .vp-b svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.voice-prev .vp-del { color: #FFB4A3; }
+.voice-prev .vp-bar { flex: 1; min-width: 20px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; }
+.voice-prev .vp-bar i { display: block; height: 100%; width: 0; background: #F6A77F; }
+.voice-prev .vp-t { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
+.voice-prev .vp-send { height: 38px; padding: 0 14px 0 12px; border: none; border-radius: 19px; flex-shrink: 0; display: flex; align-items: center; gap: 6px;
+  background: #E0603F; color: #FFF; font: inherit; font-size: 13.5px; font-weight: 700; }
+.voice-prev .vp-send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- 3.30: Oyunlar maç listesi alt menü çubuğunun üstünde biter; liste kenarları yumuşak solar ---- */
+.content.games-page { padding-bottom: calc(var(--safe-bottom) + 82px); }
+.games-page #games-body { padding: 14px 20px 18px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%); }
+.chat-list { padding-top: 16px; padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
