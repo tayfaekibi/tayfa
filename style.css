@@ -2488,3 +2488,8 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .wd-lrow.sel { border-color: var(--accent); }
 .wd-lrow.sel b { background: var(--accent); color: #FFF; }
 .wd-lrow.busy { opacity: .5; pointer-events: none; }
+
+/* Selam ve ad aynı satırda; sığmazsa ad bütün olarak alt satıra iner. Blok, tarih yüksekliğinin yarısı kadar yukarıda */
+.hx-hi { flex: 1; min-width: 0; }
+.hi-name { display: inline-block; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.home-sky .hx-row { margin-top: 1px; align-items: flex-start; }

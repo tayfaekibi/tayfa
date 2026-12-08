@@ -1289,7 +1289,7 @@ function topBlock() {
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
     </header>
     <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</p>
-      <h1 class="top-hi">${greeting()},<br>${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</h1></div><div class="hx-wx">${Hava.heroHtml()}${Hava.condHtml()}</div></div>
+      <h1 class="top-hi">${greeting()}, <span class="hi-name">${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</span></h1></div><div class="hx-wx">${Hava.heroHtml()}${Hava.condHtml()}</div></div>
     <div class="hx-line">${topPeople()}<span class="grow"></span>${Quiz.chipHtml()}</div>
     ${Kelime.cardHtml()}
     ${Hatirlat.todayHtml()}
