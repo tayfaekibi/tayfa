@@ -45,15 +45,10 @@ export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   global: { fetch: fetchWithTimeout },
 });
 
-// ------------------------------------------------------------------ tema (açık / koyu)
-const THEME_KEY = 'tayfa-tema';
-function applyTheme(t) {
-  const dark = t === 'koyu';
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#13324B'); // iPhone üst/alt çubuk rengi sabit (manifest ile aynı)
-}
-const getTheme = () => { try { return localStorage.getItem(THEME_KEY) || 'acik'; } catch (_) { return 'acik'; } };
-applyTheme(getTheme());
+// ------------------------------------------------------------------ tema: herkeste açık tema (koyu tema seçeneği kaldırıldı)
+document.documentElement.dataset.theme = 'light';
+document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#13324B'); // iPhone üst/alt çubuk rengi sabit (manifest ile aynı)
+try { localStorage.removeItem('tayfa-tema'); localStorage.removeItem('tayfa-mevsim'); } catch (_) { /* eski seçimler */ }
 
 // ------------------------------------------------------------------ yardımcılar
 const $app = document.getElementById('app');
@@ -1277,8 +1272,7 @@ function topBlock() {
   </section>`;
 }
 // Mevsim süsü: Aralık ve Ocak başında hafif kar, yılbaşında küçük ışıltı (Profil'den kapatılır)
-const SEASON_KEY = 'tayfa-mevsim';
-const seasonOn = () => { try { return localStorage.getItem(SEASON_KEY) !== 'kapali'; } catch (_) { return true; } };
+const seasonOn = () => true; // hava efekti ve mevsim süsleri herkeste hep açık (seçenek kaldırıldı)
 function mdNow() { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()).split('-').map(Number); return { m: p[1], d: p[2] }; }
 const snowSeason = () => { const { m, d } = mdNow(); return m === 12 || (m === 1 && d <= 10); };
 const newYear = () => { const { m, d } = mdNow(); return seasonOn() && ((m === 12 && d >= 25) || (m === 1 && d <= 3)); };
@@ -1708,10 +1702,6 @@ function showProfileSheet() {
     <a class="btn block" href="aydinlatma.html" target="_blank" style="text-decoration:none">${svg('shield')}Aydınlatma metni</a>
     <button class="btn block" id="p-notify">${svg('bell')}Bildirim ayarı</button>
     <button class="btn block" id="p-pw">${svg('lock')}Şifremi değiştir</button>
-    <label class="sw-row" for="p-dark"><span class="grow"><b>Koyu tema</b><span>Gece gözü yormayan koyu renkler</span></span>
-      <span class="switch"><input type="checkbox" id="p-dark" ${getTheme() === 'koyu' ? 'checked' : ''}><i></i></span></label>
-    <label class="sw-row" for="p-season"><span class="grow"><b>Hava efekti</b><span>Ana sayfanın üstünde ${esc(ek(S.ctx.city || 'Samsun', 'in'))} havası: güneş, bulut, yağmur, kar</span></span>
-      <span class="switch"><input type="checkbox" id="p-season" ${seasonOn() ? 'checked' : ''}><i></i></span></label>
     ${isAdmin() ? '<button class="btn block" id="p-yr">✨ Yıl özetini önizle</button>' : ''}
     <button class="btn block" id="p-join">${svg('plus')}Davet koduyla gruba katıl</button>
     <button class="btn block danger" id="p-out">Çıkış yap</button>
@@ -1720,19 +1710,10 @@ function showProfileSheet() {
     diagLine().then((t) => { const el = document.getElementById('p-diag'); if (el) el.innerHTML = t; });
     document.getElementById('p-notify').onclick = () => { closeSheet(); showNotifySheet(); };
     document.getElementById('p-pw').onclick = () => { closeSheet(); setTimeout(showChangePasswordSheet, 250); };
-    document.getElementById('p-dark').onchange = (e) => {
-      const t = e.target.checked ? 'koyu' : 'acik';
-      try { localStorage.setItem(THEME_KEY, t); } catch (_) { /* */ }
-      applyTheme(t);
-    };
     document.getElementById('p-out').onclick = () => { closeSheet(); logout(); };
     document.getElementById('p-join').onclick = () => { closeSheet(); setTimeout(showJoinSheet, 250); };
     document.getElementById('g-new')?.addEventListener('click', () => { closeSheet(); setTimeout(showNewGroupSheet, 250); });
     document.querySelectorAll('[data-grp]').forEach((b) => b.onclick = () => { closeSheet(); switchGroup(b.dataset.grp, '#ana'); });
-    document.getElementById('p-season').onchange = (e) => {
-      try { localStorage.setItem(SEASON_KEY, e.target.checked ? 'acik' : 'kapali'); } catch (_) { /* */ }
-      if (S.view === 'main' && S.tab === 'home') render();
-    };
     document.getElementById('p-yr')?.addEventListener('click', () => {
       closeSheet();
       const { m } = mdNow(); const y = +new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric' }).format(new Date());
