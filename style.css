@@ -2562,3 +2562,11 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .tabbar .tab { position: relative; z-index: 1; }
 .pg-fwd:not(.pg-ghost), .pg-back:not(.pg-ghost) { animation: none; }
 .pg-ghost.pg-fwd { z-index: -1; }
+
+/* Menüde parmakla sürükleme */
+.tabbar { touch-action: none; }
+.tabbar.dragging .tab { opacity: .55; transition: opacity .12s, transform .12s; }
+.tabbar.dragging .tab.aim { opacity: 1; transform: scale(1.1); }
+.tabbar.dragging .tab-ink { transition: none; }
+.tabbar.dragging .tab-ink { transition: width .16s ease; }
+.tabbar.dragging .tab.aim { color: var(--aim, var(--accent)); }

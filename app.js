@@ -747,7 +747,7 @@ function reloadQuiet() { try { sessionStorage.setItem('tayfa-yenilendi', '1'); }
 //  - alt sayfaya giriş (albüm, oyun, yönetim, bildirimler): yeni sayfa sağdan gelir, eskisi hafifçe sola çekilir
 //  - geri dönüş: sayfa sağa çekilir, alttaki ekran yerine oturur
 // Çizim eskisi gibi anında yapılır (kod akışı değişmez); telefonda "hareketi azalt" açıksa geçiş yoktur.
-const PG = { ghost: null, anims: [] };
+const PG = { ghost: null, anims: [], pillFrom: null, dragAt: 0 };
 const PG_EASE = 'cubic-bezier(.32,.72,0,1)';
 const noMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
 function pgClear() {
@@ -760,7 +760,8 @@ function pgClear() {
 function pgSnapshot(type) {
   const scr = $app.firstElementChild; if (!scr || typeof scr.animate !== 'function') return null;
   if (scr.getElementsByTagName('*').length > 2500) return null; // çok kalabalık ekran (uzun sohbet): kopyalama, sade geç
-  const obar = scr.querySelector('.tabbar'), on = obar && obar.querySelector('.tab.on'), pill = on ? on.getBoundingClientRect() : null;
+  const obar = scr.querySelector('.tabbar'), on = obar && obar.querySelector('.tab.on'), pill = PG.pillFrom || (on ? on.getBoundingClientRect() : null);
+  PG.pillFrom = null;
   const barBg = obar ? getComputedStyle(obar).backgroundColor : null;
   const clone = scr.cloneNode(true);
   clone.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
@@ -779,18 +780,19 @@ function pgRun(type, snap) {
   const A = (el, kf, o) => { const an = el.animate(kf, { easing: PG_EASE, fill: 'both', ...o }); PG.anims.push(an); return an; };
   let main;
   if (type === 'tab') {
-    main = A(g, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.985)' }], { duration: 240, easing: 'ease-out' });
-    // Yeni ekranın parçaları kısa aralıklarla, üstten alta belirir (sohbet ve harita sade kalır)
+    // Yeni ekran altta tam görünür halde hazırdır; yalnızca eski ekranın kopyası üstünden eriyerek kalkar.
+    // (İkisi birden yarı saydam olursa arada düz zemin parlar ve geçiş "çakma" gibi görünür.)
+    main = A(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)' });
     const c = $app.querySelector('.content');
     if (c && !c.classList.contains('chat-content') && !c.classList.contains('al-full-c')) {
       [...c.children].slice(0, 9).forEach((el, k) => {
-        const rise = el.classList.contains('home-top') ? 'none' : 'translateY(10px)';
-        A(el, [{ opacity: 0, transform: rise }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40 + k * 38, fill: 'backwards' });
+        if (el.classList.contains('home-top')) return;
+        A(el, [{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: 320, delay: k * 24, fill: 'backwards' });
       });
-    } else if (c) A(c, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'backwards' });
+    }
     // Seçili hap eski sekmeden yenisine kayar
     const bar = $app.querySelector('.tabbar'), on = bar && bar.querySelector('.tab.on');
-    if (bar && barBg) { const nb = getComputedStyle(bar).backgroundColor; if (nb !== barBg) A(bar, [{ backgroundColor: barBg }, { backgroundColor: nb }], { duration: 240, easing: 'ease-out', fill: 'backwards' }); }
+    if (bar && barBg) { const nb = getComputedStyle(bar).backgroundColor; if (nb !== barBg) A(bar, [{ backgroundColor: barBg }, { backgroundColor: nb }], { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' }); }
     if (bar && on && pill) {
       const br = bar.getBoundingClientRect(), nr = on.getBoundingClientRect(), cs = getComputedStyle(on);
       const ink = document.createElement('i'); ink.className = 'tab-ink';
@@ -809,6 +811,51 @@ function pgRun(type, snap) {
   const longest = PG.anims.reduce((m, a) => { const t = a.effect.getComputedTiming(); return Math.max(m, (t.delay || 0) + (t.duration || 0)); }, 0);
   setTimeout(done, longest + 60); // bitiş olayı gelmese de kopya mutlaka kaldırılır
   if (main && main.finished) main.finished.then(() => { if (type !== 'tab') done(); }).catch(() => {});
+}
+// Alttaki menüde parmağı sürükleyerek sekme değiştirme: hap parmağı izler, bırakılan sekme açılır
+function bindTabDrag(bar) {
+  if (!bar || !window.PointerEvent) return;
+  let st = null;
+  const tabs = () => [...bar.querySelectorAll('.tab')];
+  const nearest = (x) => tabs().reduce((b, t) => { const r = t.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2)); return !b || d < b.d ? { t, d } : b; }, null)?.t;
+  const place = (x) => {
+    const br = bar.getBoundingClientRect(), left = Math.max(6, Math.min(br.width - st.w - 6, x - br.left - st.w / 2));
+    st.ink.style.transform = `translateX(${left}px)`;
+    const aim = nearest(x); tabs().forEach((t) => t.classList.toggle('aim', t === aim));
+  };
+  bar.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; st = { x: e.clientX, id: e.pointerId, drag: false }; });
+  bar.addEventListener('pointermove', (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    if (!st.drag) {
+      if (Math.abs(e.clientX - st.x) < 10) return;
+      const on = bar.querySelector('.tab.on'); if (!on) { st = null; return; }
+      pgClear();
+      const br = bar.getBoundingClientRect(), r = on.getBoundingClientRect(), cs = getComputedStyle(on);
+      const ink = document.createElement('i'); ink.className = 'tab-ink';
+      ink.style.cssText = `top:${r.top - br.top}px;height:${r.height}px;width:${r.width}px;background:${cs.backgroundColor};border-radius:${cs.borderRadius}`;
+      bar.prepend(ink); bar.classList.add('inking', 'dragging');
+      try { bar.setPointerCapture(e.pointerId); } catch (_) { /* */ }
+      bar.style.setProperty('--aim', cs.color);
+      st.drag = true; st.ink = ink; st.w = 76; // sürüklerken hap dar bir damla olur, tek ikonu sarar
+      requestAnimationFrame(() => { ink.style.width = '76px'; });
+    }
+    e.preventDefault(); place(e.clientX);
+  });
+  const end = (e, cancel) => {
+    if (!st || e.pointerId !== st.id) return;
+    const s0 = st; st = null; if (!s0.drag) return;
+    PG.dragAt = Date.now();
+    const t = cancel ? null : nearest(e.clientX), key = t && t.dataset.tab, from = s0.ink.getBoundingClientRect();
+    tabs().forEach((x) => x.classList.remove('aim'));
+    if (key && key !== S.tab) { PG.pillFrom = from; S.tab = key; render(); $app.scrollTop = 0; return; }
+    // Aynı sekmede bırakıldı: hap yerine döner
+    const on = bar.querySelector('.tab.on'), br = bar.getBoundingClientRect(), r = on && on.getBoundingClientRect();
+    const fin = () => { s0.ink.remove(); bar.classList.remove('inking', 'dragging'); };
+    if (!r || noMotion() || !s0.ink.animate) { fin(); return; }
+    s0.ink.animate([{ transform: s0.ink.style.transform, width: '76px' }, { transform: `translateX(${r.left - br.left}px)`, width: `${r.width}px` }], { duration: 220, easing: PG_EASE, fill: 'forwards' }).finished.then(fin, fin);
+  };
+  bar.addEventListener('pointerup', (e) => end(e, false));
+  bar.addEventListener('pointercancel', (e) => end(e, true));
 }
 function render() {
   if (S.view !== 'game') document.body.classList.remove('okey-mode');
@@ -1201,7 +1248,8 @@ function renderMain() {
 
     <nav class="tabbar" aria-label="Ana menü">${tabs.map(([k, l, i]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${l}">${svg(i)}<span>${l}</span><i class="tab-dot hidden" data-dot="${k}"></i><i class="tab-n hidden" data-n="${k}"></i></button>`).join('')}</nav>
   </div>`;
-  $app.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); $app.scrollTop = 0; });
+  $app.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { if (Date.now() - PG.dragAt < 350) return; S.tab = b.dataset.tab; render(); $app.scrollTop = 0; });
+  bindTabDrag($app.querySelector('.tabbar'));
   document.getElementById('fab')?.addEventListener('click', () => showEventSheet());
   document.getElementById('rem-add')?.addEventListener('click', () => Hatirlat.openForm());
   Hatirlat.bindToday();
