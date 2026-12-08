@@ -11,6 +11,7 @@ import * as Ozet from './ozet.js';
 import * as Radio from './radio.js';
 import * as Hava from './hava.js';
 import * as Hatirlat from './hatirlat.js';
+import * as Kelime from './kelime.js';
 import { ensureDevice } from './e2e.js';
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
@@ -1124,6 +1125,7 @@ function renderMain() {
   document.getElementById('fab')?.addEventListener('click', () => showEventSheet());
   document.getElementById('rem-add')?.addEventListener('click', () => Hatirlat.openForm());
   Hatirlat.bindToday();
+  Kelime.bind();
   bindHome();
   if (S.tab === 'memory') Anilar.mount();
   else if (S.tab === 'chat') Sohbet.mount();
@@ -1289,6 +1291,7 @@ function topBlock() {
     <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</p>
       <h1 class="top-hi">${greeting()},<br>${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</h1></div><div class="hx-wx">${Hava.heroHtml()}${Hava.condHtml()}</div></div>
     <div class="hx-line">${topPeople()}<span class="grow"></span>${Quiz.chipHtml()}</div>
+    ${Kelime.cardHtml()}
     ${Hatirlat.todayHtml()}
   </section>`;
 }

@@ -85,7 +85,8 @@ export async function openList() {
   if (!R.loaded) await load();
   const rows = R.list.map((r) => `<div class="rem-row ${r.paused ? 'off' : ''}">
       <button class="rem-main" data-re="${esc(r.id)}"><b>${esc(r.text)}</b><span>${esc(describe(r))}</span><span class="rem-st">${esc(statusText(r))}</span></button>
-      <label class="switch" aria-label="Açık"><input type="checkbox" data-rp="${esc(r.id)}" ${r.paused ? '' : 'checked'}><i></i></label></div>`).join('');
+      <label class="switch" aria-label="Açık"><input type="checkbox" data-rp="${esc(r.id)}" ${r.paused ? '' : 'checked'}><i></i></label>
+      <button class="rem-del" data-rd="${esc(r.id)}" aria-label="Sil">${svg('trash')}</button></div>`).join('');
   openSheet(`${sheetHead('Hatırlatıcılarım')}
     ${pushNote()}
     ${R.list.length ? `<div class="rem-list">${rows}</div>` : '<p class="sub" style="margin:0">Henüz hatırlatıcın yok. Kurduğun hatırlatıcılar sadece sana bildirim olarak gelir; gruptaki kimse görmez.</p>'}
@@ -93,6 +94,13 @@ export async function openList() {
     bindPushNote();
     el.querySelector('#rem-new').onclick = () => { closeSheet(); setTimeout(() => openForm(), 220); };
     el.querySelectorAll('[data-re]').forEach((b) => b.onclick = () => { const r = R.list.find((x) => x.id === b.dataset.re); closeSheet(); setTimeout(() => openForm(r), 220); });
+    el.querySelectorAll('[data-rd]').forEach((b) => b.onclick = async () => {
+      const r = R.list.find((x) => x.id === b.dataset.rd);
+      if (!confirm(`"${r ? r.text : 'Bu hatırlatıcı'}" silinsin mi?`)) return;
+      b.disabled = true;
+      try { await rpc('reminder_delete', { p_id: b.dataset.rd }); await load(); openList(); toast('Hatırlatıcı silindi'); }
+      catch (e) { toast(errText(e)); b.disabled = false; }
+    });
     el.querySelectorAll('[data-rp]').forEach((c) => c.onchange = async () => {
       c.disabled = true;
       try { await rpc('reminder_pause', { p_id: c.dataset.rp, p_paused: !c.checked }); await load(); openList(); }

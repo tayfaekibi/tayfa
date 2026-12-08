@@ -103,20 +103,31 @@ function surfaces() {
     const rad = Math.min(r.height / 2, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
     out.push({ x1: r.left - c.left + rad * 0.4, x2: r.right - c.left - rad * 0.4, y: r.top - c.top });
   };
-  root.querySelectorAll('.top-bar .icon-btn, .top-bar .me-btn, .hx-line .q-chip, .hx-line .quiz-chip, .over > section, .over > button, .over > .minis > *, .over > div.cine-more:not(:empty), :scope > section.card').forEach(add);
-  return out;
+  // Kelime kutusu: hava efekti bu kutunun üst kenarında biter (yan boşluklar dahil), altına inmez
+  const wc = root.querySelector('#word-card');
+  if (wc) {
+    const r = wc.getBoundingClientRect();
+    FX.cut = Math.max(0, Math.min(FX.H, r.top - c.top));
+    FX.card = { x1: r.left - c.left + 9, x2: r.right - c.left - 9 };
+  } else { FX.cut = FX.H; FX.card = null; }
+  root.querySelectorAll('.top-bar .icon-btn, .top-bar .me-btn, .hx-line .q-chip, .hx-line .quiz-chip').forEach(add);
+  return out.filter((o) => o.y < FX.cut - 4);
 }
 function surfaceHit(px, y0, y1) {
   for (const o of FX.O) if (px >= o.x1 && px <= o.x2 && y0 < o.y && y1 >= o.y) return o;
   return null;
 }
-function drip(px, y, z, big) {
-  const n = Math.round((2 + z * 2.5) * (big ? 1.3 : 1));
+// Damla bir yüzeye değdiği noktada sıçrar: ince damlacıklar farklı açılara fırlar, yay çizip söner;
+// değdiği yerde kısa bir iz yayılır. Büyüklük damlanın hızına ve kalınlığına göre değişir.
+function drip(px, y, z, big, pw = 1) {
+  const k = (0.4 + z * 0.75) * (big ? 1.5 : 1) * pw;
+  const n = Math.max(1, Math.round(1 + R() * 2 + k * 1.3));
   for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (R() - 0.5) * 1.9, sp = (0.55 + R() * 1.1) * (0.5 + z * 0.6) * (big ? 1.2 : 1);
-    FX.B.push({ t: 'drip', x: px + (R() - 0.5) * 2, y: y - 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.2, life: 0, max: 11 + R() * 8, r: 0.35 + z * 0.45 });
+    const a = -Math.PI / 2 + (R() - 0.5) * 2.1, sp = (0.7 + R() * 1.3) * k;
+    FX.B.push({ t: 'drop', x: px, y: y - 0.6, vx: Math.cos(a) * sp - FX.wind * 0.9, vy: Math.sin(a) * sp, g: 0.16, life: 0, max: 15 + R() * 18, r: (0.55 + R() * 0.5) * (0.6 + z * 0.6) * (big ? 1.35 : 1), floor: y });
   }
-  if (FX.B.length > 260) FX.B.splice(0, FX.B.length - 260);
+  FX.B.push({ t: 'rip', x: px, y: y - 0.4, vx: 0, vy: 0, g: 0, life: 0, max: 15 + R() * 9, s: (3 + R() * 5) * k });
+  if (FX.B.length > 320) FX.B.splice(0, FX.B.length - 320);
 }
 // Bulut örtüsü: yumuşak gürültü dokusu (tek tek yumak değil, gökyüzünü eşit kaplayan örtü).
 // Doku yatayda kendi içinde döner; iki kopya yan yana çizilir, kenarda kesik görünmez.
@@ -162,8 +173,23 @@ const area = () => (FX.W * FX.H) / (330 * 690);
 // Damlalar rüzgârla sola kayar: sağ alt köşe de dolsun diye kayma payı kadar sağdan başlarlar
 const HEAVY = (k) => k === 'storm' || k === 'heavy';
 const RAINY = (k) => k === 'rain' || HEAVY(k);
-const windOf = () => (HEAVY(FX.k) ? 0.34 : 0.16);
-const spanX = () => FX.W + FX.H * windOf() + 20;
+const windBase = () => (HEAVY(FX.k) ? 0.34 : 0.16);
+const spanX = () => FX.W + FX.H * (windBase() * 1.35 + 0.2) + 20; // en sert esintide de sağ kenar dolsun
+// Yağış hiç aynı şekilde tekrar etmesin: yoğunluk dalgalanır, rüzgâr yavaşça değişir, ara sıra esinti gelir
+FX.T = R() * 100; FX.ph = [R() * 6, R() * 6, R() * 6, R() * 6, R() * 6]; FX.gust = 0; FX.gustIn = 6 + R() * 10; FX.lv = 1; FX.wind = 0.16; FX.cut = 1e9; FX.card = null; FX.acc = null;
+function drift(dtf) {
+  const s = dtf / 60; FX.T += s; const T = FX.T, p = FX.ph;
+  FX.gustIn -= s; if (FX.gustIn <= 0) { FX.gust = 0.9 + R() * 0.9; FX.gustIn = 7 + R() * 14; }
+  FX.gust = Math.max(0, FX.gust - s * 0.45);
+  const g = Math.min(1, FX.gust);
+  FX.lv = Math.max(0.14, 0.64 + 0.24 * Math.sin(T / 5.3 + p[0]) + 0.2 * Math.sin(T / 11.7 + p[1]) + 0.12 * Math.sin(T / 2.1 + p[2])) * (1 + 0.45 * g);
+  FX.wind = windBase() * (0.8 + 0.35 * Math.sin(T / 7.9 + p[3]) + 0.18 * Math.sin(T / 3.3 + p[4])) + 0.16 * g;
+}
+// Yeniden düşecek damla: yoğunluk azken daha geç gelir; ara sıra iri bir damla
+function respawn(p) {
+  p.x = R() * spanX(); p.big = R() < 0.012;
+  p.y = -20 - R() * 60 - (R() > Math.min(1, FX.lv) ? R() * FX.H * (1.2 / FX.lv) : 0);
+}
 function fxInit() {
   const { k, W, H } = FX; FX.L = []; FX.P = []; FX.S = []; FX.bolt = null; FX.flash = 0;
   if (k === 'cloud') { sheet(0.12, 44, 0.78, 0.5, [214, 224, 236], [120, 136, 156], 0.95, 0, 0.55, 7); sheet(0.22, 30, 0.5, 0.35, [236, 242, 248], [150, 166, 186], 0.6, 0, 0.4, 19); }
@@ -237,23 +263,48 @@ function fxFrame(t) {
     }
     c.x = (c.x + c.v * dt) % W; x.drawImage(c.img, c.x, 0, W, H); x.drawImage(c.img, c.x - W, 0, W, H);
   });
-  if (RAINY(k)) {
-    const wind = windOf(); x.lineCap = 'round';
-    if (t - FX.oAt > 1000) { FX.O = surfaces(); FX.oAt = t; }
+  // Kelime kutusunun üst kenarı: gökyüzü görüntüsü (bulut, sis, güneş, yıldız) oraya doğru yumuşakça söner, altında hiçbir şey kalmaz
+  if (t - FX.oAt > 250) { FX.O = surfaces(); FX.oAt = t; }
+  const cut = Math.round(Math.min(H, FX.cut) * FX.D) / FX.D, card = FX.card; // tam piksele oturur (yarım pikselde ince çizgi kalmasın)
+  if (cut < H) {
+    const fh = Math.min(RAINY(k) || k === 'snow' ? 70 : 110, cut);
+    x.save(); x.globalCompositeOperation = 'destination-out';
+    const mg = x.createLinearGradient(0, cut - fh, 0, cut); mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(1, 'rgba(0,0,0,1)');
+    x.fillStyle = mg; x.fillRect(0, cut - fh, W, fh); x.fillStyle = '#000'; x.fillRect(0, cut - 1, W, H - cut + 1);
+    x.restore();
+  }
+  drift(dt);
+  if (RAINY(k) && cut > 0) {
+    const wind = FX.wind; x.lineCap = 'round';
+    x.save(); x.beginPath(); x.rect(0, 0, W, cut); x.clip();
     FX.P.forEach((p) => {
+      const big = p.big ? 1.5 : 1, len = p.l * (p.big ? 1.3 : 1), sp = p.v * dt * 0.6 * (p.big ? 1.12 : 1);
+      const tipX = p.x - len * wind, ny = p.y + sp;
       if (p.z > 0.2) {
-        const tipX = p.x - p.l * wind, ny = p.y + p.v * dt * 0.6;
-        const hit = surfaceHit(tipX, p.y + p.l, ny + p.l);
-        if (hit) { drip(tipX, hit.y, p.z, HEAVY(k)); p.y = -20 - R() * 60; p.x = R() * spanX(); return; }
+        const hit = surfaceHit(tipX, p.y + len, ny + len);
+        if (hit) { drip(tipX, hit.y, p.z, HEAVY(k), big); respawn(p); return; }
+      }
+      // kesim çizgisine değen damla orada biter: kutunun üstündeyse sıçrar, yan boşluklarda sıçramadan kaybolur
+      if (ny + len >= cut) {
+        const hx = tipX - (cut - (p.y + len)) * wind;
+        if (p.y + len < cut) { x.strokeStyle = `rgba(200,222,245,${(HEAVY(k) ? 0.1 : 0.07) + p.z * 0.32})`; x.lineWidth = (0.5 + p.z * (HEAVY(k) ? 1.2 : 0.9)) * big; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(tipX, p.y + len); x.stroke(); }
+        if (card && hx > card.x1 && hx < card.x2) drip(hx, cut, p.z, HEAVY(k), big * (0.8 + p.v / 16));
+        respawn(p); return;
       }
       const a = (HEAVY(k) ? 0.1 : 0.07) + p.z * 0.32;
-      const g = x.createLinearGradient(p.x, p.y, p.x - p.l * wind, p.y + p.l);
+      const g = x.createLinearGradient(p.x, p.y, tipX, p.y + len);
       g.addColorStop(0, 'rgba(200,222,245,0)'); g.addColorStop(1, `rgba(200,222,245,${a})`);
-      x.strokeStyle = g; x.lineWidth = 0.5 + p.z * (HEAVY(k) ? 1.2 : 0.9); x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.l * wind, p.y + p.l); x.stroke();
-      p.y += p.v * dt * 0.6; p.x -= p.v * wind * dt * 0.6; if (p.y > H) { p.y = -20 - R() * 40; p.x = R() * spanX(); }
+      x.strokeStyle = g; x.lineWidth = (0.5 + p.z * (HEAVY(k) ? 1.2 : 0.9)) * big; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(tipX, p.y + len); x.stroke();
+      p.y = ny; p.x -= sp * wind;
     });
+    x.restore();
   }
-  if (k === 'snow') {
+  if (k === 'snow' && cut > 0) {
+    // Kar: kutunun üst kenarına konan taneler ince bir tabaka olarak birikir ve yavaşça erir
+    const AW = 5;
+    if (card && (!FX.acc || FX.acc.n !== Math.ceil((card.x2 - card.x1) / AW))) FX.acc = { n: Math.ceil((card.x2 - card.x1) / AW), h: new Float32Array(Math.ceil((card.x2 - card.x1) / AW)) };
+    const sway = (FX.wind - 0.16) * 2.2;
+    x.save(); x.beginPath(); x.rect(0, 0, W, cut); x.clip();
     FX.P.forEach((p) => {
       p.p += 0.01 * p.f * dt; const px = p.x + Math.sin(p.p) * p.w;
       if (p.z < 0.35) { x.fillStyle = `rgba(255,255,255,${0.18 + p.z * 0.4})`; x.beginPath(); x.arc(px, p.y, p.r * 1.6, 0, 7); x.fill(); }
@@ -262,10 +313,24 @@ function fxFrame(t) {
         g.addColorStop(0, `rgba(255,255,255,${0.55 + p.z * 0.4})`); g.addColorStop(1, 'rgba(255,255,255,0)');
         x.fillStyle = g; x.beginPath(); x.arc(px, p.y, p.r, 0, 7); x.fill();
       }
-      p.y += p.v * dt; if (p.y > H + 6) { p.y = -6; p.x = R() * (W + 30) - 15; }
+      p.y += p.v * dt * (0.75 + 0.5 * Math.min(1.3, FX.lv)); p.x -= sway * p.v * dt;
+      if (p.y >= cut - 1) {
+        if (card && FX.acc && p.z >= 0.35 && px > card.x1 && px < card.x2) {
+          const i = Math.min(FX.acc.n - 1, Math.max(0, Math.floor((px - card.x1) / AW)));
+          FX.acc.h[i] = Math.min(4.2, FX.acc.h[i] + 0.22 * p.r); if (i > 0) FX.acc.h[i - 1] = Math.min(4.2, FX.acc.h[i - 1] + 0.08 * p.r); if (i < FX.acc.n - 1) FX.acc.h[i + 1] = Math.min(4.2, FX.acc.h[i + 1] + 0.08 * p.r);
+        }
+        p.y = -6 - R() * 30 - (R() > Math.min(1, FX.lv) ? R() * H * 0.6 : 0); p.x = R() * (W + 60) - 15;
+      }
     });
+    if (card && FX.acc) {
+      const a = FX.acc; x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.moveTo(card.x1, cut);
+      for (let i = 0; i < a.n; i++) { a.h[i] = Math.max(0, a.h[i] - 0.0016 * dt); x.lineTo(card.x1 + (i + 0.5) * AW, cut - a.h[i]); }
+      x.lineTo(card.x2, cut); x.closePath(); x.fill();
+    }
+    x.restore();
   }
   if (k === 'storm') {
+    x.save(); x.beginPath(); x.rect(0, 0, W, cut); x.clip();
     if (t > FX.nextF) { FX.flash = 1; FX.bolt = R() < 0.6 ? mkBolt() : null; FX.nextF = t + 5000 + R() * 6000; }
     if (FX.flash > 0) {
       const f = FX.flash > 0.7 ? FX.flash : FX.flash * 0.6;
@@ -276,8 +341,9 @@ function fxFrame(t) {
       }
       FX.flash -= 0.045 * dt;
     }
+    x.restore();
   }
-  drawBursts(dt);
+  if (cut < H) { x.save(); x.beginPath(); x.rect(0, 0, W, cut); x.clip(); drawBursts(dt); x.restore(); } else drawBursts(dt);
   FX.raf = requestAnimationFrame(fxFrame);
 }
 
@@ -311,8 +377,13 @@ function drawBursts(dt) {
     if (b.t === 'drip') {
       x.fillStyle = `rgba(220,236,252,${0.75 * f})`; x.beginPath(); x.arc(b.x, b.y, b.r, 0, 7); x.fill();
     } else if (b.t === 'drop') {
-      x.strokeStyle = `rgba(205,228,250,${0.85 * f})`; x.lineWidth = b.r; x.lineCap = 'round';
+      if (b.floor != null && b.y > b.floor) { B.splice(i, 1); continue; } // değdiği yüzeyin altına inmez
+      x.strokeStyle = `rgba(215,234,252,${0.88 * (1 - (1 - f) * (1 - f))})`; x.lineWidth = b.r; x.lineCap = 'round';
       x.beginPath(); x.moveTo(b.x, b.y); x.lineTo(b.x - b.vx * 1.6, b.y - b.vy * 1.6); x.stroke();
+    } else if (b.t === 'rip') {
+      const w = b.s * (1 - f);
+      x.strokeStyle = `rgba(215,234,252,${0.5 * f})`; x.lineWidth = 1; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(b.x - w, b.y); x.lineTo(b.x + w, b.y); x.stroke();
     } else if (b.t === 'ring') {
       const rr = b.s * (1 - f * f);
       x.strokeStyle = `rgba(205,228,250,${0.55 * f})`; x.lineWidth = 1.3;
@@ -349,7 +420,7 @@ function fxPoint(e) {
   if (!top || !top.contains(e.target) || e.target.closest(NOT_FX)) return null;
   const r = cv.getBoundingClientRect();
   const x = e.clientX - r.left, y = e.clientY - r.top;
-  return x >= 0 && y >= 0 && x <= r.width && y <= r.height ? [x, y] : null;
+  return x >= 0 && y >= 0 && x <= r.width && y <= Math.min(r.height, FX.cut - 6) ? [x, y] : null;
 }
 document.addEventListener('pointerdown', (e) => { const p = fxPoint(e); if (p) burst(p[0], p[1], false); }, { passive: true });
 document.addEventListener('pointermove', (e) => {
@@ -371,6 +442,7 @@ function fxAttach() {
   if (!FX.raf) { FX.t0 = 0; FX.raf = requestAnimationFrame(fxFrame); }
 }
 setInterval(fxAttach, 400);
+document.addEventListener('scroll', () => { FX.oAt = 0; }, { capture: true, passive: true }); // sayfa kayınca kutunun yeri hemen yeniden ölçülür
 new MutationObserver(() => fxAttach()).observe(document.documentElement, { childList: true, subtree: true });
 
 export async function openForecast() {

@@ -2437,3 +2437,36 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .rem-snz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
 .sheet [hidden] { display: none !important; }
 .sheet input[type="date"].input, .sheet input[type="time"].input { -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; }
+
+/* ---- 3.35: saatin kelimesi (ana sayfa kartı ve penceresi) ---- */
+.wd-card { display: flex; align-items: center; gap: 10px; width: 100%; margin: 12px 0 0; padding: 8px 10px; border-radius: 16px; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.17); color: #FFF; position: relative; z-index: 1; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.wd-tile { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 25px; line-height: 1; flex-shrink: 0; }
+.wd-tile.big { width: 84px; height: 84px; border-radius: 22px; font-size: 48px; }
+.wd-tile.sm { width: 34px; height: 34px; border-radius: 10px; font-size: 19px; }
+.wd-g { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.wd-l1 { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.wd-l1 b { font-size: 18px; font-weight: 700; letter-spacing: -.3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-l1 i { font-style: normal; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.17); flex-shrink: 0; }
+.wd-l2 { font-size: 13.5px; opacity: .93; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-l2 small { font-size: 12px; opacity: .65; margin-left: 7px; }
+.wd-say { width: 38px; height: 38px; border-radius: 50%; border: none; background: #E0603F; color: #FFF; display: grid; place-items: center; flex-shrink: 0; padding: 0; }
+.wd-say svg { width: 19px; height: 19px; }
+.wd-hero { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.wd-hg { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wd-hg b { font-size: 30px; line-height: 1.1; letter-spacing: -.6px; overflow-wrap: anywhere; }
+.wd-ph { font-size: 14px; color: var(--sub); } .wd-ph i { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--ink); margin-left: 4px; }
+.wd-tr { font-size: 18px; font-weight: 600; color: var(--accent); }
+.wd-btns { display: flex; gap: 8px; flex-shrink: 0; } .wd-btns .btn { height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; } .wd-btns .btn svg { width: 18px; height: 18px; }
+.wd-box { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
+.wd-box > b { font-size: 16px; } .wd-box > span { font-size: 14px; color: var(--sub); }
+.wd-cap { font-size: 12px !important; }
+.wd-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.wd-row:first-of-type { border-top: none; }
+.wd-row .grow { flex: 1; min-width: 0; } .wd-row .grow b { font-size: 15px; } .wd-row .grow span { font-size: 13px; color: var(--sub); }
+.wd-mini { width: 36px; height: 36px; border-radius: 50%; border: none; background: none; color: var(--sub); display: grid; place-items: center; padding: 0; } .wd-mini svg { width: 19px; height: 19px; }
+
+.rem-row { padding-right: 6px; }
+.rem-del { width: 40px; height: 40px; flex-shrink: 0; border: 0; border-radius: 12px; background: rgba(214,69,69,.1); color: #D64545; display: grid; place-items: center; }
+.rem-del svg { width: 20px; height: 20px; }
+.rem-del:active { background: rgba(214,69,69,.2); }
+.rem-del:disabled { opacity: .4; }
