@@ -10,6 +10,7 @@ import { ART } from './cizim.js';
 import * as Ozet from './ozet.js';
 import * as Radio from './radio.js';
 import * as Hava from './hava.js';
+import * as Hatirlat from './hatirlat.js';
 import { ensureDevice } from './e2e.js';
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
@@ -530,6 +531,7 @@ async function loadData() {
   if (!S._chatPre) { S._chatPre = true; setTimeout(() => { if (!(S.view === 'main' && S.tab === 'chat')) Sohbet.prefetch(); }, 1500); }
   loadInbox().then(drawMeDot).catch(() => {});
   loadGroupBadges().catch(() => {});
+  Hatirlat.load().catch(() => {});
   loadOnThisDay().catch(() => {});
   Quiz.loadQuiz().catch(() => {});
   loadSocial().catch(() => {});
@@ -777,6 +779,13 @@ export function route(hash) {
     closeSheet(); render();
     if (location.hash) history.replaceState(null, '', location.pathname);
     Anilar.openNew({ album: id, count, ts });
+    return true;
+  }
+  else if (k === 'hatirlat' && id) { // kişisel hatırlatıcı bildirimi: ana sayfanın üstünde küçük pencere
+    if (S.view !== 'main') { S.view = 'main'; S.tab = 'home'; }
+    closeSheet(); render();
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    Hatirlat.openFire(id);
     return true;
   }
   else if (k === 'soru') { // günün sorusu: ana sayfanın üstünde tam ekran
@@ -1113,6 +1122,8 @@ function renderMain() {
   </div>`;
   $app.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); $app.scrollTop = 0; });
   document.getElementById('fab')?.addEventListener('click', () => showEventSheet());
+  document.getElementById('rem-add')?.addEventListener('click', () => Hatirlat.openForm());
+  Hatirlat.bindToday();
   bindHome();
   if (S.tab === 'memory') Anilar.mount();
   else if (S.tab === 'chat') Sohbet.mount();
@@ -1268,7 +1279,8 @@ function topBlock() {
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   return `<section class="home-top">
     <header class="top-bar">${SAIL2}<span class="grow"></span>
-      <button class="icon-btn add-top" id="fab" aria-label="${isAdmin() ? 'Etkinlik ekle' : 'Etkinlik öner'}">${svg('plus')}</button>
+      <button class="icon-btn add-top rem-top" id="rem-add" aria-label="Hatırlatıcı ekle"><span>Hatırlat</span>${svg('plus')}</button>
+      <button class="icon-btn add-top" id="fab" aria-label="${isAdmin() ? 'Etkinlik ekle' : 'Etkinlik öner'}"><span>Etkinlik</span>${svg('plus')}</button>
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
@@ -1277,6 +1289,7 @@ function topBlock() {
     <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</p>
       <h1 class="top-hi">${greeting()},<br>${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</h1></div><div class="hx-wx">${Hava.heroHtml()}${Hava.condHtml()}</div></div>
     <div class="hx-line">${topPeople()}<span class="grow"></span>${Quiz.chipHtml()}</div>
+    ${Hatirlat.todayHtml()}
   </section>`;
 }
 // Mevsim süsü: Aralık ve Ocak başında hafif kar, yılbaşında küçük ışıltı (Profil'den kapatılır)
@@ -1710,6 +1723,7 @@ function showProfileSheet() {
       <div class="small">${esc(S.session.user.email)} · ${isAdmin() ? 'Yönetici' : 'Üye'} · ${esc(S.ctx.group_name)}</div></div></div>
     ${groupsBox()}
     <a class="btn block" href="aydinlatma.html" target="_blank" style="text-decoration:none">${svg('shield')}Aydınlatma metni</a>
+    <button class="btn block" id="p-rem">⏰ Hatırlatıcılarım${Hatirlat.count() ? ` · ${Hatirlat.count()}` : ''}</button>
     <button class="btn block" id="p-notify">${svg('bell')}Bildirim ayarı</button>
     <button class="btn block" id="p-pw">${svg('lock')}Şifremi değiştir</button>
     ${isAdmin() ? '<button class="btn block" id="p-yr">✨ Yıl özetini önizle</button>' : ''}
@@ -1719,6 +1733,7 @@ function showProfileSheet() {
     <p class="small" style="text-align:center">Tayfa · Sürüm ${APP_VERSION}</p>`, () => {
     diagLine().then((t) => { const el = document.getElementById('p-diag'); if (el) el.innerHTML = t; });
     document.getElementById('p-notify').onclick = () => { closeSheet(); showNotifySheet(); };
+    document.getElementById('p-rem').onclick = () => { closeSheet(); setTimeout(() => Hatirlat.openList(), 220); };
     document.getElementById('p-pw').onclick = () => { closeSheet(); setTimeout(showChangePasswordSheet, 250); };
     document.getElementById('p-out').onclick = () => { closeSheet(); logout(); };
     document.getElementById('p-join').onclick = () => { closeSheet(); setTimeout(showJoinSheet, 250); };
@@ -1985,7 +2000,7 @@ try { navigator.serviceWorker?.startMessages?.(); } catch (_) { /* */ }
 
 export {
   S, esc, svg, ICON, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead, field, val,
-  isAdmin, me, nameOf, activeMembers, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup,
+  isAdmin, me, nameOf, activeMembers, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup, pushState, enablePush,
 };
 
 registerSW();

@@ -8,7 +8,7 @@
 /* Uygulama kodu, açılış ekranı çizilip "Tayfa" dolmaya başladıktan sonra yüklenir (açılış animasyonu beklemesin) */
 (function () {
   window.__spT0 = performance.now();
-  var files = ['app.js','config.js','vendor/supabase.js','anilar.js','sohbet.js','oyunlar.js','quiz.js','kingui.js','okeyui.js','voice.js','e2e.js','radio.js','hava.js','ozet.js','cizim.js','supabase/functions/_shared/botai.js','supabase/functions/_shared/ek.js','supabase/functions/_shared/tavla.js','supabase/functions/_shared/king.js','supabase/functions/_shared/batak.js','supabase/functions/_shared/okey.js','supabase/functions/_shared/taunts.js'];
+  var files = ['app.js','config.js','vendor/supabase.js','anilar.js','sohbet.js','oyunlar.js','quiz.js','kingui.js','okeyui.js','voice.js','e2e.js','radio.js','hava.js','hatirlat.js','ozet.js','cizim.js','supabase/functions/_shared/botai.js','supabase/functions/_shared/ek.js','supabase/functions/_shared/tavla.js','supabase/functions/_shared/king.js','supabase/functions/_shared/batak.js','supabase/functions/_shared/okey.js','supabase/functions/_shared/taunts.js'];
   var started = false;
   function start() {
     if (started) return; started = true;

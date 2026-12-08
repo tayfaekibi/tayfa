@@ -2405,3 +2405,35 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .adm-row .grow { min-width: 120px; }
 .adm-row:has(.btn + .btn) .grow { flex-basis: calc(100% - 60px); }
 .adm-row .btn:first-of-type { margin-left: auto; }
+
+/* ---- 3.34: kişisel hatırlatıcılar ---- */
+/* Ana sayfa üst sırası: iki kare, içinde yazı ve artı (aynı boy) */
+.home-sky .top-bar .icon-btn.add-top { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0; }
+.home-sky .top-bar .icon-btn.add-top span { font-size: 8.6px; font-weight: 700; line-height: 1; letter-spacing: -.2px; color: #FFF; margin-top: 1px; }
+.home-sky .top-bar .icon-btn.add-top svg { width: 17px; height: 17px; stroke-width: 2.6; margin-top: 1px; }
+.home-sky .top-bar .icon-btn.rem-top { background: #D92B2B; box-shadow: 0 4px 14px rgba(217,43,43,.38); }
+@media (max-width: 380px) { .home-sky .top-bar { gap: 5px; } }
+.rem-today { display: flex; align-items: center; gap: 8px; width: 100%; margin: 10px 2px 0; padding: 7px 12px; border: none; border-radius: 12px; background: rgba(255,255,255,.14); color: #FFF; font: inherit; font-size: 13px; text-align: left; position: relative; z-index: 1; }
+.rem-today .rt-t { font-weight: 700; flex-shrink: 0; } .rem-today .rt-x { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
+.rem-today .rt-n { font-weight: 700; opacity: .8; flex-shrink: 0; }
+/* pencereler */
+.seg.rem-seg { grid-template-columns: repeat(5, minmax(0, 1fr)); } .seg.rem-seg button { font-size: 12.5px; padding: 0 2px; }
+.seg.rem-seg4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .seg.rem-seg4 button { font-size: 13.5px; }
+.rem-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex-shrink: 0; }
+.rem-2:has(> .field:only-child) { grid-template-columns: minmax(0, 1fr); }
+.rem-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.rem-days button { height: 40px; border-radius: 11px; border: 1px solid var(--line); background: var(--card); color: var(--sub); font: inherit; font-size: 13px; font-weight: 600; padding: 0; }
+.rem-days button.on { background: var(--navy); border-color: var(--navy); color: #FFF; }
+.rem-custom { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .rem-custom .input { width: 96px; flex-shrink: 0; } .rem-custom span { font-size: 13px; color: var(--sub); }
+.rem-sum { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--accent-ink, var(--accent)); min-height: 18px; flex-shrink: 0; }
+.rem-list { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+.rem-row { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 4px 14px 4px 4px; }
+.rem-row.off .rem-main { opacity: .5; }
+.rem-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; border: none; background: none; text-align: left; padding: 10px; color: var(--ink); font: inherit; }
+.rem-main b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rem-main span { font-size: 13px; color: var(--sub); }
+.rem-main .rem-st { color: var(--accent); font-weight: 600; }
+.rem-fire { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 10px 6px 4px; flex-shrink: 0; }
+.rem-fire .rf-i { font-size: 40px; line-height: 1; } .rem-fire b { font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; } .rem-fire span { font-size: 14px; color: var(--sub); }
+.rem-snz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
+.sheet [hidden] { display: none !important; }
+.sheet input[type="date"].input, .sheet input[type="time"].input { -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; }
