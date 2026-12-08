@@ -2378,3 +2378,25 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .chat-list { padding-top: 16px; padding-bottom: 16px;
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
           mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
+
+/* ---- 3.32: gruplar (profildeki kutu, grup oluşturma, G üstündeki işaret) ---- */
+.grp-box { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.grp-h { font-size: 12px; font-weight: 700; color: var(--sub); padding: 6px 10px 2px; }
+.grp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; border: none; background: none; padding: 8px 10px; border-radius: 12px; text-align: left; color: var(--ink); font: inherit; }
+.grp-row.on { background: var(--accent-soft); opacity: 1; }
+.grp-row[disabled]:not(.on) { opacity: .55; }
+.grp-ic { width: 38px; height: 38px; border-radius: 12px; background: var(--navy); color: #FFF; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+.grp-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.grp-row .grow b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-row .grow span { font-size: 13px; color: var(--sub); }
+.grp-n { min-width: 22px; height: 22px; border-radius: 11px; background: var(--coral); color: #FFF; font-size: 12px; font-weight: 800; display: grid; place-items: center; padding: 0 6px; }
+.grp-ck { color: var(--accent); display: grid; place-items: center; } .grp-ck svg { width: 22px; height: 22px; }
+.grp-box .btn.block { margin-top: 4px; }
+.city-list { display: flex; flex-direction: column; gap: 4px; margin-top: -4px; }
+.city-row { display: flex; flex-direction: column; gap: 1px; width: 100%; border: none; background: var(--card); box-shadow: var(--shadow); border-radius: 12px; padding: 10px 12px; text-align: left; color: var(--ink); font: inherit; }
+.city-row b { font-size: 15px; } .city-row span { font-size: 13px; color: var(--sub); }
+.me-btn { position: relative; }
+.me-dot { position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; background: #FFC857; box-shadow: 0 0 0 2px var(--navy); }
+.top-date b { font-weight: 700; }
+/* İçerik ekrana sığmayınca düğmeler ve satırlar ezilmesin; pencere kendi içinde kayar */
+.sheet > .btn, .sheet > .sw-row, .sheet > .grp-box, .sheet > .list-row, .sheet > .field, .sheet > .sheet-head, .sheet > .city-list { flex-shrink: 0; }

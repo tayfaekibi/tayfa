@@ -1,5 +1,5 @@
 // Sayfa çizilmeden önce çalışan küçük başlangıç kodu (içerik güvenlik kuralı gereği ayrı dosyada)
-try { if (location.hash.length > 1 || sessionStorage.getItem('tayfa-yenilendi')) document.documentElement.classList.add('sp-quick'); } catch (e) {}
+try { if (location.hash.length > 1 || location.search.indexOf('g=') > -1 || sessionStorage.getItem('tayfa-yenilendi')) document.documentElement.classList.add('sp-quick'); } catch (e) {}
 // Stil dosyaları açılışı bekletmeden yüklenir; yüklenince devreye alınır
 (function () {
   var ls = document.querySelectorAll('link[data-async]');

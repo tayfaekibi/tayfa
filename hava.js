@@ -1,12 +1,25 @@
-// Samsun hava durumu: ana sayfanın üstünde canlı efekt (güneş, bulut, yağmur, kar, sis, gece), sıcaklık ve 10 günlük tahmin.
+// Grubun şehrinin hava durumu: ana sayfanın üstünde canlı efekt (güneş, bulut, yağmur, kar, sis, gece), sıcaklık ve 10 günlük tahmin.
 // Veri: Open-Meteo (ücretsiz, üyeliksiz). Yarım saatte bir tazelenir.
 import { esc, openSheet, sheetHead } from './app.js';
 
-const LAT = 41.2867, LNG = 36.33, CITY = 'Samsun', TZ = 'Europe/Istanbul';
-const KEY = 'tayfa-hava-samsun';
+const TZ = 'Europe/Istanbul';
+// Şehir grubun ayarından gelir (setPlace); ayar gelene kadar ve eski gruplarda Samsun
+let LAT = 41.2867, LNG = 36.33, CITY = 'Samsun';
+let KEY = 'tayfa-hava-samsun';
 const H = { data: null, at: 0, loading: null };
-
-try { const c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c?.data) { H.data = c.data; H.at = c.at; } } catch (_) { /* */ }
+function readCache() {
+  H.data = null; H.at = 0; H.loading = null;
+  try { const c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c?.data) { H.data = c.data; H.at = c.at; } } catch (_) { /* */ }
+}
+readCache();
+export function setPlace(p) {
+  const lat = Number(p?.lat), lng = Number(p?.lng);
+  if (!p?.city || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  if (lat === LAT && lng === LNG && p.city === CITY) return;
+  LAT = lat; LNG = lng; CITY = String(p.city);
+  KEY = lat === 41.2867 && lng === 36.33 ? 'tayfa-hava-samsun' : `tayfa-hava-${lat.toFixed(3)},${lng.toFixed(3)}`;
+  readCache();
+}
 
 // Hava kodu → tür, yazı, simge
 export function kindOf(code, day = true) {
@@ -44,20 +57,20 @@ export const now = () => H.data?.current || null;
 // Üstteki küçük kutu
 export function chipHtml() {
   const c = now();
-  if (!c) return `<button class="wx-chip" id="wx-chip" aria-label="Samsun hava durumu"><span>⛅</span><b>${CITY}</b></button>`;
+  if (!c) return `<button class="wx-chip" id="wx-chip" aria-label="${esc(CITY)} hava durumu"><span>⛅</span><b>${esc(CITY)}</b></button>`;
   const k = kindOf(c.weather_code, !!c.is_day);
-  return `<button class="wx-chip" id="wx-chip" aria-label="Samsun ${Math.round(c.temperature_2m)} derece, ${k.t}"><span>${k.e}</span><b>${Math.round(c.temperature_2m)}°</b><small>${CITY}</small></button>`;
+  return `<button class="wx-chip" id="wx-chip" aria-label="${esc(CITY)} ${Math.round(c.temperature_2m)} derece, ${k.t}"><span>${k.e}</span><b>${Math.round(c.temperature_2m)}°</b><small>${esc(CITY)}</small></button>`;
 }
 
 // Ana sayfa üstü: büyük ince sıcaklık (dokununca 10 günlük tahmin) ve durum satırı
 export function heroHtml() {
   const c = now();
-  return `<button class="hx-t" id="wx-chip" aria-label="${c ? `Samsun ${Math.round(c.temperature_2m)} derece, 10 günlük tahmin` : 'Samsun hava durumu'}">${c ? `${Math.round(c.temperature_2m)}<sup>°</sup>` : '<sup>—</sup>'}</button>`;
+  return `<button class="hx-t" id="wx-chip" aria-label="${c ? `${esc(CITY)} ${Math.round(c.temperature_2m)} derece, 10 günlük tahmin` : `${esc(CITY)} hava durumu`}">${c ? `${Math.round(c.temperature_2m)}<sup>°</sup>` : '<sup>—</sup>'}</button>`;
 }
 export function condHtml() {
   const c = now();
   const k = c ? kindOf(c.weather_code, !!c.is_day) : null;
-  return `<button class="hx-c" id="wx-cond">${k ? `<span class="hx-e">${k.e}</span>${esc(k.t)} · ${CITY}` : `⛅ ${CITY}`}</button>`;
+  return `<button class="hx-c" id="wx-cond">${k ? `<span class="hx-e">${k.e}</span>${esc(k.t)} · ${esc(CITY)}` : `⛅ ${esc(CITY)}`}</button>`;
 }
 
 // Arkadaki canlı efekt: tek bir canvas, katmanlı ve yumuşak (bulut, yağmur, kar, güneş, gece, fırtına, sis)
@@ -361,7 +374,7 @@ setInterval(fxAttach, 400);
 new MutationObserver(() => fxAttach()).observe(document.documentElement, { childList: true, subtree: true });
 
 export async function openForecast() {
-  openSheet(`${sheetHead(`${CITY} hava durumu`)}<div id="wx-body"><p class="sub" style="text-align:center;padding:20px">Yükleniyor…</p></div>`, async () => {
+  openSheet(`${sheetHead(`${esc(CITY)} hava durumu`)}<div id="wx-body"><p class="sub" style="text-align:center;padding:20px">Yükleniyor…</p></div>`, async () => {
     const d = await load();
     const box = document.getElementById('wx-body'); if (!box) return;
     if (!d) { box.innerHTML = '<p class="sub" style="text-align:center;padding:20px">Hava durumu alınamadı, internet bağlantını kontrol et.</p>'; return; }

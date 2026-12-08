@@ -1,7 +1,7 @@
 // Sohbet: uçtan uca şifreli grup sohbeti, sesli mesajlar, tepkiler, yanıtlar
 import {
   sb, S, esc, svg, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead,
-  isAdmin, me, nameOf, activeMembers, header, bindHeader, route, updateTabDots, loadData, render, whoPop, whoList,
+  isAdmin, me, nameOf, activeMembers, header, bindHeader, route, updateTabDots, loadData, render, whoPop, whoList, gsuf, multiGroup,
 } from './app.js';
 import * as Anilar from './anilar.js';
 import { isBot } from './supabase/functions/_shared/botai.js';
@@ -185,7 +185,7 @@ export async function mount() {
 
 // Sohbet açıkken sunucuya haber ver (bu sırada genel sohbetten telefon bildirimi gelmesin)
 let chatPresT = null;
-function chatBeat() { if (C.mounted && document.visibilityState === 'visible') rpc('set_presence_place', { p_place: 'sohbet' }).catch(() => {}); }
+function chatBeat() { if (C.mounted && document.visibilityState === 'visible') rpc('set_presence_place', { p_place: multiGroup() ? 'sohbet:' + S.ctx.group_id : 'sohbet' }).catch(() => {}); }
 function startChatPresence() {
   stopChatPresence(true);
   chatBeat();
@@ -1107,7 +1107,7 @@ async function sendText() {
 
 // ------------------------------------------------------------------ internet yokken yazılanlar: bağlantı gelince sırayla gider
 const isNetErr = (e) => !navigator.onLine || /fetch|network|abort|load failed|timeout|geç cevap/i.test(String(e?.message || e));
-const outKey = () => 'tayfa-giden-' + me();
+const outKey = () => 'tayfa-giden-' + me() + gsuf();
 function saveOutbox() { try { localStorage.setItem(outKey(), JSON.stringify(C.outbox)); } catch (_) { /* */ } }
 function loadOutbox() { try { C.outbox = JSON.parse(localStorage.getItem(outKey()) || '[]'); } catch (_) { C.outbox = []; } }
 function queueOut(text) {

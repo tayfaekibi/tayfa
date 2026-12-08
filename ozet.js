@@ -1,5 +1,5 @@
 // Tayfa yıl özeti: Aralık sonundan Ocak başına kadar ana sayfada, dokunarak geçilen tam ekran kartlar
-import { S, esc, svg, avatar, toast, errText, rpc, me, nameOf } from './app.js';
+import { S, esc, svg, avatar, toast, errText, rpc, me, nameOf, gsuf } from './app.js';
 import { thumbUrls } from './anilar.js';
 import { isBot } from './supabase/functions/_shared/botai.js';
 
@@ -15,7 +15,7 @@ export function summaryYear() {
   if (t.m === 1 && t.d <= 10) return t.y - 1;
   return null;
 }
-const seenKey = (y) => `tayfa-ozet-${y}-${me()}`;
+const seenKey = (y) => `tayfa-ozet-${y}-${me()}${gsuf()}`;
 export function summaryCard() {
   const y = summaryYear(); if (!y) return '';
   let seen = false; try { seen = !!localStorage.getItem(seenKey(y)); } catch (_) { /* */ }

@@ -67,7 +67,10 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - 45 * 1000).toISOString();
     const { data: pres } = await db.from("presence").select("user_id, game_id, place").gt("seen_at", since).in("user_id", userIds);
     const viewing = new Map((pres ?? []).filter((r) => r.game_id).map((r) => [r.user_id, r.game_id]));
-    const inChat = new Set((pres ?? []).filter((r) => r.place === "sohbet").map((r) => r.user_id));
+    // Sohbet ekranı açık olanlar: tek gruplu kişide "sohbet", birden fazla grubu olanda "sohbet:<grup>"
+    const inChat = new Map((pres ?? []).filter((r) => typeof r.place === "string" && r.place.startsWith("sohbet")).map((r) => [r.user_id, r.place as string]));
+    const groupOf = (item: { url?: string | null; tag?: string | null }) =>
+      item.url?.match(/[?&]g=([0-9a-f-]{36})/i)?.[1] ?? item.tag?.match(/^sohbet-([0-9a-f-]{36})$/i)?.[1] ?? null;
     const gameOf = (tag: string | null) => tag?.match(/^(?:tavla|king|batak|okey|oyun-sohbet)-(.+)$/)?.[1] ?? null;
     // Sessiz saatler: kişinin seçtiği saatlerde telefona bildirim gitmez (bildirim kutusunda durur)
     const { data: quiet } = await db.from("members").select("user_id, quiet_from, quiet_to").in("user_id", userIds).not("quiet_from", "is", null);
@@ -92,7 +95,12 @@ Deno.serve(async (req) => {
         // Oyun oynarken genel sohbet bildirimi gelmez (uygulamada sayı olarak görünür); @bahis ve yanıtlar gelir
         if (item.tag?.startsWith("sohbet-") && viewing.has(sub.user_id)) continue;
         // Sohbet ekranı açıkken genel sohbetten (bahis ve yanıt dahil) telefon bildirimi gelmez, mesaj zaten ekranda
-        if ((item.tag?.startsWith("sohbet-") || item.tag?.startsWith("bahis-")) && inChat.has(sub.user_id)) continue;
+        // (birden fazla grubu olan kişide sadece açık olan grubun sohbeti için geçerli; diğer grubun bildirimi gelir)
+        if (item.tag?.startsWith("sohbet-") || item.tag?.startsWith("bahis-")) {
+          const place = inChat.get(sub.user_id);
+          if (place === "sohbet") continue;
+          if (place?.startsWith("sohbet:") && place === "sohbet:" + groupOf(item)) continue;
+        }
         const payload = JSON.stringify({
           title: item.title,
           body: item.body,

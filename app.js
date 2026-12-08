@@ -12,11 +12,29 @@ import * as Radio from './radio.js';
 import * as Hava from './hava.js';
 import { ensureDevice } from './e2e.js';
 
+// Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
+// Sunucu üyeliği doğrular; tek grubu olan kişide bu kayıt hiç tutulmaz.
+const GRP_KEY = 'tayfa-grup';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const activeGid = () => { try { const g = localStorage.getItem(GRP_KEY); return g && UUID_RE.test(g) ? g : ''; } catch (_) { return ''; } };
+const setActiveGid = (g) => { try { if (g) localStorage.setItem(GRP_KEY, g); else localStorage.removeItem(GRP_KEY); } catch (_) { /* */ } };
+// Bildirimden gelen bağlantıda grup varsa (?g=...) uygulama o grupla açılır
+try {
+  const q = new URL(location.href).searchParams.get('g');
+  if (q != null) { if (UUID_RE.test(q)) setActiveGid(q); history.replaceState(null, '', location.pathname + location.hash); }
+} catch (_) { /* */ }
+
 // İstekler asılı kalmasın: iPhone ağ değiştirince (Wi-Fi ↔ mobil) bazen cevap hiç gelmiyor, uygulama donuyordu.
 // Her istek en fazla 15 sn bekler (dosya yüklemeleri 120 sn).
 function fetchWithTimeout(input, init = {}) {
   const url = typeof input === 'string' ? input : input?.url || '';
   const ms = /\/storage\/v1\/object\/(?!sign)/.test(url) && (init.method || 'GET') !== 'GET' ? 120000 : 15000;
+  const gid = url.startsWith(SUPABASE_URL) ? activeGid() : '';
+  if (gid) { // seçili grup: her zaman gönderilen "x-client-info" başlığının sonuna eklenir
+    const h = new Headers(init.headers || (typeof input !== 'string' && input?.headers) || undefined);
+    h.set('x-client-info', (h.get('x-client-info') || 'tayfa') + ' g=' + gid);
+    init = { ...init, headers: h };
+  }
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   if (init.signal) { if (init.signal.aborted) ctl.abort(); else init.signal.addEventListener('abort', () => ctl.abort(), { once: true }); }
@@ -242,7 +260,7 @@ async function checkPendingRoute() {
   if (!p?.url) return;
   if (Date.now() - (p.at || 0) > 3 * 60 * 1000) { caches.open('tayfa-yonlendirme').then((c) => c.delete('pending')).catch(() => {}); return; }
   try {
-    if (route(new URL(p.url).hash || '#ana') !== false) await (await caches.open('tayfa-yonlendirme')).delete('pending');
+    if (goUrl(p.url) !== false) await (await caches.open('tayfa-yonlendirme')).delete('pending');
   } catch (_) { /* */ }
 }
 function checkPendingSoon() {
@@ -283,8 +301,7 @@ async function openInboxItem(i) {
     S.inboxUnread = Math.max(0, (S.inboxUnread || 1) - 1);
     rpc('mark_inbox_read', { p_id: i.id }).catch(() => {});
   }
-  let h = ''; try { h = new URL(i.url || './', location.href).hash; } catch (_) { /* */ }
-  if (!h || route(h) === false) goMain('home');
+  if (goUrl(i.url) === false) goMain('home');
 }
 function inboxDay(d) {
   const k = (x) => new Intl.DateTimeFormat('tr-TR', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: TZ }).format(x);
@@ -333,6 +350,7 @@ function renderInbox() {
 
 // Uygulama açıkken gelen bildirim: üstte şerit
 function atTarget(url) {
+  if (!urlGroupOk(url)) return false;
   let h = ''; try { h = new URL(url || './', location.href).hash; } catch (_) { /* */ }
   const [k, id] = h.replace(/^#/, '').split('/');
   if (k === 'oyun') return S.view === 'game' && S.gameId === id;
@@ -357,7 +375,7 @@ function showInApp(i) {
 }
 
 // Hızlı açılış: son görülen veriyi telefonda sakla, açılışta önce onu göster
-const snapKey = () => 'tayfa-snap-' + me();
+const snapKey = () => 'tayfa-snap-' + me() + (activeGid() ? '-' + activeGid() : '');
 function saveSnapshot() {
   try {
     localStorage.setItem(snapKey(), JSON.stringify({ ctx: S.ctx, members: S.members, events: S.events, rsvps: S.rsvps, commentCounts: S.commentCounts || {} }));
@@ -367,7 +385,9 @@ function loadSnapshot() {
   try {
     const o = JSON.parse(localStorage.getItem(snapKey()) || 'null');
     if (!o || o.ctx?.status !== 'active') return false;
+    if (activeGid() && o.ctx.group_id !== activeGid()) return false;
     Object.assign(S, { ctx: o.ctx, members: o.members || [], events: o.events || [], rsvps: o.rsvps || [], commentCounts: o.commentCounts || {} });
+    Hava.setPlace(S.ctx);
     return true;
   } catch (_) { return false; }
 }
@@ -416,7 +436,57 @@ async function disablePushForThisDevice() {
 
 // ------------------------------------------------------------------ veri
 async function loadContext() {
-  S.ctx = (await rpc('my_context')) || {};
+  let ctx = (await rpc('my_context')) || {};
+  const act = (ctx.groups || []).filter((g) => g.status === 'active');
+  if (act.length > 1) {
+    let want = activeGid();
+    if (!want || !act.some((g) => g.id === want)) { want = ctx.group_id; setActiveGid(want); }
+    if (ctx.group_id !== want) {
+      // Seçim sunucuya başlıkla ulaşmadıysa sunucuya kaydedilir; yine tutmazsa sunucunun dediği grup gösterilir
+      // (ekranda bir grup, işlemde başka grup olmasın)
+      try { await rpc('set_active_group', { p_group: want }); ctx = (await rpc('my_context')) || ctx; } catch (_) { /* */ }
+      if (ctx.group_id !== want) setActiveGid(ctx.group_id);
+    }
+  } else if (activeGid()) setActiveGid('');
+  S.ctx = ctx;
+  Hava.setPlace(ctx);
+  // Servis çalışanı bildirime dokunulunca sayfayı yenilemek gerekip gerekmediğini buradan anlar
+  try {
+    const c = await caches.open('tayfa-yonlendirme');
+    if (act.length > 1) await c.put('grup', new Response(JSON.stringify({ g: ctx.group_id }))); else await c.delete('grup');
+  } catch (_) { /* */ }
+}
+// ------------------------------------------------------------------ gruplar
+const myGroups = () => (S.ctx.groups || []);
+const multiGroup = () => myGroups().filter((g) => g.status === 'active').length > 1;
+// Telefonda saklanan kayıtların grup eki: kişinin ilk grubunda ek yok (eski kayıtlar aynen geçerli)
+const gsuf = () => (multiGroup() && S.ctx.group_id !== myGroups()[0]?.id ? '-' + S.ctx.group_id : '');
+async function switchGroup(gid, hash) {
+  if (!gid || gid === S.ctx.group_id) { if (hash) route(hash); return; }
+  try { await rpc('set_active_group', { p_group: gid }); } catch (e) { toast(errText(e)); return; }
+  setActiveGid(gid);
+  try { history.replaceState(null, '', location.pathname + (hash && hash !== '#ana' ? hash : '')); } catch (_) { /* */ }
+  reloadQuiet();
+}
+// Bildirim bağlantısı: başka gruba aitse önce o gruba geçilir. true: gidildi, false: gidilemedi
+function goUrl(url) {
+  let u; try { u = new URL(url || './', location.href); } catch (_) { return false; }
+  const g = u.searchParams.get('g');
+  if (g && g !== S.ctx.group_id && myGroups().some((x) => x.id === g && x.status === 'active')) { switchGroup(g, u.hash || '#ana'); return true; }
+  return route(u.hash || '#ana');
+}
+const urlGroupOk = (url) => { try { const g = new URL(url || './', location.href).searchParams.get('g'); return !g || g === S.ctx.group_id; } catch (_) { return true; } };
+async function loadGroupBadges() {
+  if (!multiGroup()) { S.grpBadges = null; return; }
+  try { S.grpBadges = (await rpc('group_badges')) || {}; } catch (_) { return; }
+  drawMeDot();
+}
+const otherGroupsUnread = () => Object.entries(S.grpBadges || {}).some(([g, n]) => g !== S.ctx.group_id && n > 0)
+  || (S.inbox || []).some((i) => !i.read_at && !urlGroupOk(i.url));
+function drawMeDot() {
+  const b = document.getElementById('h-me'); if (!b) return;
+  b.querySelector('.me-dot')?.remove();
+  if (multiGroup() && otherGroupsUnread()) b.insertAdjacentHTML('beforeend', '<i class="me-dot" aria-label="Diğer grupta okunmamış var"></i>');
 }
 async function loadData() {
   if (S.ctx.status !== 'active') return;
@@ -455,7 +525,8 @@ async function loadData() {
   saveSnapshot();
   Sohbet.loadUnread().catch(() => {});
   if (!S._chatPre) { S._chatPre = true; setTimeout(() => { if (!(S.view === 'main' && S.tab === 'chat')) Sohbet.prefetch(); }, 1500); }
-  loadInbox().catch(() => {});
+  loadInbox().then(drawMeDot).catch(() => {});
+  loadGroupBadges().catch(() => {});
   loadOnThisDay().catch(() => {});
   Quiz.loadQuiz().catch(() => {});
   loadSocial().catch(() => {});
@@ -624,8 +695,10 @@ function subscribeRealtime() {
 }
 async function refreshAll() {
   try {
-    const before = S.ctx.status;
+    const before = S.ctx.status, beforeG = S.ctx.group_id;
     await loadContext();
+    // Açık olan gruptan çıkarıldıysa (ya da grup başka yerden değiştiyse) uygulama yeni grupla baştan açılır
+    if (beforeG && S.ctx.group_id && S.ctx.group_id !== beforeG) { reloadQuiet(); return; }
     if (S.ctx.status !== before) subscribeRealtime();
     await loadData();
   } catch (e) { console.warn(e); }
@@ -1070,6 +1143,7 @@ function bindHeader() {
   document.getElementById('h-bell')?.addEventListener('click', () => { S.view = 'inbox'; render(); $app.scrollTop = 0; });
   document.getElementById('h-admin')?.addEventListener('click', () => { S.view = 'admin'; location.hash = 'yonetim'; render(); $app.scrollTop = 0; });
   document.getElementById('h-me')?.addEventListener('click', showProfileSheet);
+  drawMeDot();
   Radio.bindAll();
   updateBell();
 }
@@ -1197,7 +1271,7 @@ function topBlock() {
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
     </header>
-    <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}</p>
+    <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</p>
       <h1 class="top-hi">${greeting()},<br>${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</h1></div><div class="hx-wx">${Hava.heroHtml()}${Hava.condHtml()}</div></div>
     <div class="hx-line">${topPeople()}<span class="grow"></span>${Quiz.chipHtml()}</div>
   </section>`;
@@ -1630,14 +1704,16 @@ function showProfileSheet() {
   openSheet(`${sheetHead('Profil')}
     <div class="list-row">${avatar(S.ctx.display_name, me(), 'lg')}<div class="grow"><div class="name">${esc(S.ctx.display_name)}</div>
       <div class="small">${esc(S.session.user.email)} · ${isAdmin() ? 'Yönetici' : 'Üye'} · ${esc(S.ctx.group_name)}</div></div></div>
+    ${groupsBox()}
     <a class="btn block" href="aydinlatma.html" target="_blank" style="text-decoration:none">${svg('shield')}Aydınlatma metni</a>
     <button class="btn block" id="p-notify">${svg('bell')}Bildirim ayarı</button>
     <button class="btn block" id="p-pw">${svg('lock')}Şifremi değiştir</button>
     <label class="sw-row" for="p-dark"><span class="grow"><b>Koyu tema</b><span>Gece gözü yormayan koyu renkler</span></span>
       <span class="switch"><input type="checkbox" id="p-dark" ${getTheme() === 'koyu' ? 'checked' : ''}><i></i></span></label>
-    <label class="sw-row" for="p-season"><span class="grow"><b>Hava efekti</b><span>Ana sayfanın üstünde Samsun'un havası: güneş, bulut, yağmur, kar</span></span>
+    <label class="sw-row" for="p-season"><span class="grow"><b>Hava efekti</b><span>Ana sayfanın üstünde ${esc(ek(S.ctx.city || 'Samsun', 'in'))} havası: güneş, bulut, yağmur, kar</span></span>
       <span class="switch"><input type="checkbox" id="p-season" ${seasonOn() ? 'checked' : ''}><i></i></span></label>
     ${isAdmin() ? '<button class="btn block" id="p-yr">✨ Yıl özetini önizle</button>' : ''}
+    <button class="btn block" id="p-join">${svg('plus')}Davet koduyla gruba katıl</button>
     <button class="btn block danger" id="p-out">Çıkış yap</button>
     <p class="diag" id="p-diag">Son bildirim bilgisi okunuyor…</p>
     <p class="small" style="text-align:center">Tayfa · Sürüm ${APP_VERSION}</p>`, () => {
@@ -1650,6 +1726,9 @@ function showProfileSheet() {
       applyTheme(t);
     };
     document.getElementById('p-out').onclick = () => { closeSheet(); logout(); };
+    document.getElementById('p-join').onclick = () => { closeSheet(); setTimeout(showJoinSheet, 250); };
+    document.getElementById('g-new')?.addEventListener('click', () => { closeSheet(); setTimeout(showNewGroupSheet, 250); });
+    document.querySelectorAll('[data-grp]').forEach((b) => b.onclick = () => { closeSheet(); switchGroup(b.dataset.grp, '#ana'); });
     document.getElementById('p-season').onchange = (e) => {
       try { localStorage.setItem(SEASON_KEY, e.target.checked ? 'acik' : 'kapali'); } catch (_) { /* */ }
       if (S.view === 'main' && S.tab === 'home') render();
@@ -1659,6 +1738,81 @@ function showProfileSheet() {
       const { m } = mdNow(); const y = +new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric' }).format(new Date());
       Ozet.openSummary(m === 1 ? y - 1 : y);
     });
+  });
+}
+
+// Profildeki grup kutusu: birden fazla grubu olan ya da grup açabilen kişide görünür
+function groupsBox() {
+  const gs = myGroups();
+  if (gs.length < 2 && !S.ctx.owner) return '';
+  const rows = gs.map((g) => {
+    const on = g.id === S.ctx.group_id, wait = g.status !== 'active';
+    const n = !on && !wait ? ((S.grpBadges || {})[g.id] || 0) : 0;
+    const sub2 = wait ? 'Yönetici onayı bekleniyor' : (g.role === 'admin' ? 'Yönetici' : 'Üye') + (on ? ' · açık' : '');
+    return `<button class="grp-row ${on ? 'on' : ''}" ${on || wait ? 'disabled' : `data-grp="${esc(g.id)}"`}>
+      <span class="grp-ic">${esc(initialOf(g.name))}</span>
+      <span class="grow"><b>${esc(g.name)}</b><span>${sub2}</span></span>
+      ${n ? `<span class="grp-n">${n > 99 ? '99+' : n}</span>` : ''}${on ? `<span class="grp-ck">${svg('check')}</span>` : ''}</button>`;
+  }).join('');
+  return `<div class="grp-box"><div class="grp-h">Gruplar</div>${rows}
+    ${S.ctx.owner ? `<button class="btn block" id="g-new">${svg('plus')}Grup oluştur</button>` : ''}</div>`;
+}
+function showNewGroupSheet() {
+  let place = null, timer = null, seq = 0;
+  openSheet(`${sheetHead('Grup oluştur')}
+    <p class="sub" style="margin:0">Yeni grup şimdiki grubun aynısı gibi çalışır. Yöneticisi sen olursun, üyeleri Yönetim'den davet koduyla eklersin.</p>
+    ${field('gn', 'Grubun adı', 'text', 'Örn. Lise Tayfası', 'maxlength="60" autocomplete="off"')}
+    ${field('gc', 'Şehir (hava durumu için)', 'text', 'Şehir adı yaz, listeden seç', 'autocomplete="off"')}
+    <div class="city-list" id="gc-list"></div>
+    <p class="err" id="gn-err"></p>
+    <button class="btn primary block" id="gn-go" style="height:50px">Grubu oluştur</button>`, () => {
+    const inp = document.getElementById('f-gc'), list = document.getElementById('gc-list'), err = document.getElementById('gn-err');
+    const search = async () => {
+      const q = inp.value.trim(); const my = ++seq;
+      if (q.length < 2) { list.innerHTML = ''; return; }
+      try {
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=tr&format=json`).then((x) => x.json());
+        if (my !== seq) return;
+        const res = (r.results || []).filter((c) => c.latitude != null && c.longitude != null);
+        list.innerHTML = res.length ? res.map((c, i) => `<button class="city-row" data-ci="${i}"><b>${esc(c.name)}</b><span>${esc([c.admin1, c.country].filter(Boolean).join(', '))}</span></button>`).join('')
+          : '<p class="small" style="margin:0;padding:4px 2px">Şehir bulunamadı</p>';
+        list.querySelectorAll('[data-ci]').forEach((b) => b.onclick = () => {
+          const c = res[+b.dataset.ci];
+          place = { city: c.name, lat: c.latitude, lng: c.longitude };
+          inp.value = c.name; list.innerHTML = `<p class="small" style="margin:0;padding:4px 2px">Seçildi: <b>${esc([c.name, c.admin1, c.country].filter(Boolean).join(', '))}</b></p>`;
+          err.textContent = '';
+        });
+      } catch (_) { if (my === seq) list.innerHTML = '<p class="small" style="margin:0;padding:4px 2px">Şehir aranamadı, internetini kontrol et</p>'; }
+    };
+    inp.addEventListener('input', () => { place = null; clearTimeout(timer); timer = setTimeout(search, 350); });
+    document.getElementById('gn-go').onclick = async (ev) => {
+      err.textContent = '';
+      const name = val('gn');
+      if (name.length < 2) { err.textContent = 'Grubun adını yaz.'; return; }
+      if (myGroups().some((g) => g.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))) { err.textContent = 'Bu adda bir grubun zaten var.'; return; }
+      if (!place) { err.textContent = 'Şehri yazıp çıkan listeden seç.'; return; }
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const gid = await rpc('create_group', { p_name: name, p_city: place.city, p_lat: place.lat, p_lng: place.lng });
+        closeSheet();
+        await switchGroup(gid, '#yonetim'); // yeni grup açılır; ilk iş üyeleri davet etmek
+      } catch (e) { err.textContent = errText(e); b.disabled = false; }
+    };
+  });
+}
+function showJoinSheet() {
+  openSheet(`${sheetHead('Gruba katıl')}
+    <p class="sub" style="margin:0">Başka bir grubun yöneticisi sana davet kodu verdiyse buraya yaz. Kod, bu hesabın e-postası için verilmiş olmalı; yönetici onaylayınca grup listende görünür.</p>
+    ${field('jc', 'Davet kodu', 'text', 'Örn. TAYFA-AB12-CD34', 'maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')}
+    <p class="err" id="jc-err"></p>
+    <button class="btn primary block" id="jc-go" style="height:50px">Katılma isteği gönder</button>`, () => {
+    document.getElementById('jc-go').onclick = async (ev) => {
+      const err = document.getElementById('jc-err'); err.textContent = '';
+      const code = val('jc'); if (!code) { err.textContent = 'Davet kodunu yaz.'; return; }
+      const b = ev.currentTarget; b.disabled = true;
+      try { const g = await rpc('join_with_code', { p_code: code }); closeSheet(); toast(`${g} grubuna katılma isteğin yöneticiye gitti`); refreshAll(); }
+      catch (e) { err.textContent = errText(e); b.disabled = false; }
+    };
   });
 }
 
@@ -1683,6 +1837,7 @@ async function logout() {
   if (!confirm('Çıkış yapmak istiyor musun? Bu cihaza bildirim gelmeyi bırakır.')) return;
   await disablePushForThisDevice();
   await Sohbet.clearCache();
+  setActiveGid('');
   await sb.auth.signOut();
 }
 
@@ -1766,7 +1921,7 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
   if (e.data?.type === 'open' && e.data.url) {
     S.lastOpenMsg = Date.now();
     let ok = false;
-    try { ok = route(new URL(e.data.url).hash || '#ana'); } catch (_) { /* */ }
+    try { ok = goUrl(e.data.url); } catch (_) { /* */ }
     if (ok) caches.open('tayfa-yonlendirme').then((c) => c.delete('pending')).catch(() => {});
   }
   if (S.session) refreshAll();
@@ -1776,7 +1931,7 @@ try { navigator.serviceWorker?.startMessages?.(); } catch (_) { /* */ }
 
 export {
   S, esc, svg, ICON, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead, field, val,
-  isAdmin, me, nameOf, activeMembers, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek,
+  isAdmin, me, nameOf, activeMembers, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup,
 };
 
 registerSW();

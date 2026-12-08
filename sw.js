@@ -4,7 +4,7 @@
 //   ve uygulama kendini yeniler.
 // - Fotoğraflar da telefonda saklanır, ikinci açılışta internetten tekrar indirilmez.
 // - Bildirime dokununca ilgili ekran açılır.
-const CACHE = 'tayfa-v3.31.4';
+const CACHE = 'tayfa-v3.32.0';
 const PHOTO_CACHE = 'tayfa-foto-v1';
 const ROUTE_CACHE = 'tayfa-yonlendirme';
 const MAX_PHOTOS = 600;
@@ -132,9 +132,20 @@ self.addEventListener('notificationclick', (e) => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const client = all.find((c) => c.url.startsWith(self.registration.scope));
     if (client) {
+      // Bildirim başka bir gruba aitse adreste grup (?g=) bulunur ve uygulama o grupla yeniden açılır.
+      // Uygulama zaten o gruptaysa grup adresten çıkarılır; sayfa yenilenmeden doğru ekrana geçilir.
+      let nav = target;
+      try {
+        const u = new URL(target); const g = u.searchParams.get('g');
+        if (g) {
+          const c = await caches.open(ROUTE_CACHE); const r = await c.match('grup');
+          const cur = r ? JSON.parse(await r.text()) : null;
+          if (cur?.g === g) { u.searchParams.delete('g'); nav = u.href; }
+        }
+      } catch (_) { /* */ }
       try { client.postMessage({ type: 'open', url: target }); } catch (_) { /* */ }
       try { await client.focus(); } catch (_) { /* */ }
-      try { if (client.url !== target && 'navigate' in client) await client.navigate(target); } catch (_) { /* */ }
+      try { if (client.url !== nav && 'navigate' in client) await client.navigate(nav); } catch (_) { /* */ }
     } else {
       try { await self.clients.openWindow(target); } catch (_) { /* */ }
     }
