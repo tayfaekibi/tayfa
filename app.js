@@ -569,9 +569,16 @@ function pingOnline() {
 }
 setInterval(() => { pingOnline(); if (S.session && document.visibilityState === 'visible') loadSocial().catch(() => {}); }, 30000);
 const isOnline = (u) => u === me() || (S.online || []).includes(u);
+function bindPeople() {
+  const el = document.getElementById('top-people'); if (!el || el.tagName !== 'BUTTON') return;
+  el.onclick = () => {
+    const act = activeMembers().filter((m) => m.user_id !== me()).sort((x, y) => isOnline(y.user_id) - isOnline(x.user_id));
+    openSheet(`${sheetHead('Tayfa')}${act.map((m) => `<div class="si-row">${avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')}<span class="grow">${esc(m.display_name)}</span><small>${isOnline(m.user_id) ? 'çevrimiçi' : ''}</small></div>`).join('')}`);
+  };
+}
 function drawSocial() {
   if (!(S.view === 'main' && S.tab === 'home')) return;
-  const tp = document.getElementById('top-people'); if (tp) tp.outerHTML = topPeople();
+  const tp = document.getElementById('top-people'); if (tp) { tp.outerHTML = topPeople(); bindPeople(); }
   const cl = document.getElementById('calls'); if (cl) { cl.innerHTML = callCards(); bindCalls(); }
 }
 function topPeople() {
@@ -579,7 +586,11 @@ function topPeople() {
   const others = act.filter((m) => m.user_id !== me()).sort((a, b) => isOnline(b.user_id) - isOnline(a.user_id));
   if (!others.length) return '<div id="top-people"></div>';
   const n = others.filter((m) => isOnline(m.user_id)).length;
-  if (S.tab === 'home') return `<button class="hx-on" id="top-people"><i class="${n ? 'live' : 'off'}"></i>${n ? `${n} çevrimiçi` : `${act.length} kişi`}</button>`;
+  if (S.tab === 'home') {
+    // Baş harfli yuvarlaklar: çevrimiçi olanlar önde ve canlı, diğerleri soluk; dörtten fazlası "+N"
+    const show = others.slice(0, 4), more = others.length - show.length;
+    return `<button class="h3-ppl" id="top-people" aria-label="${n ? `${n} kişi çevrimiçi` : `${act.length} kişi`}, listeyi aç">${show.map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : 'away')).join('')}${more > 0 ? `<span class="h3-more">+${more}</span>` : ''}</button>`;
+  }
   return `<div class="top-people" id="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')).join('')}</span>
       <span>${n ? `<b class="on-n">${n} çevrimiçi</b>` : `${act.length} kişi`}</span></div>`;
 }
@@ -1277,7 +1288,9 @@ const SAIL = '<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect w
 const SAIL2 = '<span class="hx-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 3L5 17h6z" fill="#FFFFFF"/><path d="M12.5 6l5.5 11h-5.5z" fill="#F08A5D"/><path d="M4 19h16l-2 2H6z" fill="#FFFFFF"/></svg></span>';
 function topBlock() {
   const first = (S.ctx.display_name || '').split(' ')[0];
-  const today = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date());
+  // "SALI · 8 ARALIK"
+  const dp = Object.fromEntries(new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const dayCap = `${dp.weekday} · ${dp.day} ${dp.month}`.toLocaleUpperCase('tr-TR');
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   return `<section class="home-top">
     <header class="top-bar">${SAIL2}<span class="grow"></span>
@@ -1288,9 +1301,9 @@ function topBlock() {
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
       <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
     </header>
-    <div class="hx-row"><div class="hx-hi"><p class="top-date">${esc(today.charAt(0).toLocaleUpperCase('tr-TR') + today.slice(1))}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</p>
-      <h1 class="top-hi">${greeting()}, <span class="hi-name">${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</span></h1></div><div class="hx-wx">${Hava.heroHtml()}${Hava.condHtml()}</div></div>
-    <div class="hx-line">${topPeople()}<span class="grow"></span>${Quiz.chipHtml()}</div>
+    <div class="h3-row"><h1 class="top-hi h3-hi">${greeting()}, <b class="hi-name">${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</b></h1>${Quiz.chipHtml()}</div>
+    <div class="h3-rule"></div>
+    <div class="h3-meta"><span class="h3-cap">${esc(dayCap)}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</span><i class="h3-sep">|</i>${Hava.condHtml()}<span class="grow"></span>${topPeople()}</div>
     ${Kelime.cardHtml()}
     ${Hatirlat.todayHtml()}
   </section>`;
@@ -1452,10 +1465,7 @@ function bindHome() {
   document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast());
   document.getElementById('wx-cond')?.addEventListener('click', () => Hava.openForecast());
   $app.querySelectorAll('[data-go-chat]').forEach((b) => b.onclick = () => goMain('chat'));
-  document.getElementById('top-people')?.addEventListener('click', () => {
-    const act = activeMembers().filter((m) => m.user_id !== me()).sort((x, y) => isOnline(y.user_id) - isOnline(x.user_id));
-    openSheet(`${sheetHead('Tayfa')}${act.map((m) => `<div class="si-row">${avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')}<span class="grow">${esc(m.display_name)}</span><small>${isOnline(m.user_id) ? 'çevrimiçi' : ''}</small></div>`).join('')}`);
-  });
+  bindPeople();
   paintAllTiles();
   Radio.bindAll();
   bindCalls();

@@ -70,7 +70,9 @@ export function heroHtml() {
 export function condHtml() {
   const c = now();
   const k = c ? kindOf(c.weather_code, !!c.is_day) : null;
-  return `<button class="hx-c" id="wx-cond">${k ? `<span class="hx-e">${k.e}</span>${esc(k.t)} · ${esc(CITY)}` : `⛅ ${esc(CITY)}`}</button>`;
+  // Ana sayfa bilgi satırı: simge + derece + il (durumun adı simgeden anlaşılır; ayrıntı dokununca açılır)
+  const city = esc(CITY.toLocaleUpperCase('tr-TR'));
+  return `<button class="hx-c h3-wx" id="wx-cond" aria-label="${c && k ? `${esc(CITY)} ${Math.round(c.temperature_2m)} derece, ${esc(k.t)}. 10 günlük tahmin` : `${esc(CITY)} hava durumu`}">${k ? `<span class="hx-e">${k.e}</span><b>${Math.round(c.temperature_2m)}°</b><span class="h3-city">${city}</span>` : `<span class="hx-e">⛅</span><span class="h3-city">${city}</span>`}</button>`;
 }
 
 // Arkadaki canlı efekt: tek bir canvas, katmanlı ve yumuşak (bulut, yağmur, kar, güneş, gece, fırtına, sis)

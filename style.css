@@ -2496,3 +2496,57 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 /* Tarih, üst düğmelerle selamın tam ortasında; selam %30 küçük (23 → 16) */
 .home-sky .hx-row { margin-top: -6px; }
 .home-sky .top-hi { font-size: 16px; letter-spacing: -.2px; line-height: 1.15; margin-top: 9px; }
+
+/* ---- Ana sayfa üst bölüm (3.37): ince selam + tek çizgi + tek bilgi satırı ---- */
+.h3-row { display: flex; align-items: center; gap: 10px; margin: 14px 2px 0; position: relative; z-index: 1; }
+.home-sky .top-hi.h3-hi { flex: 1; min-width: 0; font-size: 23px; font-weight: 300; letter-spacing: -.5px; line-height: 1.15; margin: 0; }
+.h3-hi .hi-name { font-weight: 700; }
+.h3-rule { height: 1px; margin: 11px 2px 10px; background: linear-gradient(90deg, rgba(255,255,255,.36), rgba(255,255,255,0)); position: relative; z-index: 1; }
+.h3-meta { display: flex; align-items: center; gap: 10px; margin: 0 2px 2px; min-height: 26px; position: relative; z-index: 1; }
+.h3-meta .grow { flex: 1; }
+.h3-cap, .h3-wx { font-size: 10.5px; font-weight: 600; letter-spacing: .9px; color: rgba(255,255,255,.82); white-space: nowrap; }
+.h3-cap b { font-weight: 700; color: #FFF; }
+.h3-sep { font-style: normal; font-size: 10.5px; color: rgba(255,255,255,.32); }
+.h3-wx { gap: 5px; min-height: 26px; }
+.h3-wx .hx-e { font-size: 14px; letter-spacing: 0; }
+.h3-wx b { font-size: 12px; font-weight: 700; color: #FFF; letter-spacing: 0; }
+.h3-ppl { display: inline-flex; align-items: center; border: none; background: none; padding: 2px 0 2px 8px; flex-shrink: 0; }
+.h3-ppl .av { width: 24px; height: 24px; font-size: 10.5px; font-weight: 700; margin-left: -7px; box-shadow: 0 0 0 2px #223244; position: relative; }
+.h3-ppl .av.away { opacity: .5; }
+.h3-ppl .av.online::after { width: 7px; height: 7px; right: -1px; bottom: -1px; box-shadow: 0 0 0 1.5px #223244; }
+.h3-ppl .av .av-bot { display: none; }
+.h3-more { margin-left: 5px; font-size: 11px; font-weight: 700; color: rgba(255,255,255,.8); }
+/* Soru: yuvarlak düğme; köşesinde durum (turuncu nokta: bekliyor, yeşil ✓ / kırmızı ✗: cevaplandı) */
+.h3-row .qz-chip { width: 38px; height: 38px; padding: 0; border-radius: 50%; justify-content: center; flex-shrink: 0; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); font-size: 17px; }
+.h3-row .qz-chip b { display: none; }
+.h3-row .qz-chip.new { background: rgba(255,122,89,.28); }
+.h3-row .qz-chip .qz-mark { position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; line-height: 1; color: #FFF !important; background: #3FAE6A; box-shadow: 0 0 0 2px #223244; }
+.h3-row .qz-chip.bad .qz-mark { background: #D9534F; }
+.h3-row .qz-chip .qz-dot { top: -1px; right: -1px; width: 11px; height: 11px; box-shadow: 0 0 0 2px #223244; }
+.home-sky .wd-card { margin-top: 12px; }
+.h3-cap { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* .home-top zaten satırlar arasına 14 piksel koyuyor; yeni satırların kendi boşlukları buna göre */
+.h3-row { margin-top: 2px; }
+.h3-rule { margin-top: -3px; margin-bottom: -4px; }
+.h3-meta { margin-bottom: 0; }
+.home-sky .wd-card { margin-top: 0; }
+.h3-ppl .av { box-shadow: 0 0 0 2px rgba(18,28,40,.6); }
+.h3-ppl .av.away { opacity: .62; }
+.h3-ppl .av.online::after { box-shadow: 0 0 0 1.5px rgba(18,28,40,.8); }
+.h3-row .qz-chip .qz-mark, .h3-row .qz-chip .qz-dot { box-shadow: 0 0 0 2px rgba(18,28,40,.6); }
+/* Bilgi satırı her gün ve her ekranda sığsın: tarih hiç kesilmez, gerekirse il adı kısalır */
+.h3-meta { gap: 8px; }
+.h3-cap, .h3-wx { letter-spacing: .6px; }
+.h3-cap { flex-shrink: 0; overflow: visible; }
+.h3-wx { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.h3-wx .hx-e, .h3-wx b { flex-shrink: 0; }
+.h3-ppl .av { margin-left: -9px; }
+.h3-ppl .av:first-child { margin-left: 0; }
+@media (max-width: 359px) {
+  .h3-meta { gap: 6px; } .h3-sep { display: none; }
+  .h3-cap, .h3-wx { letter-spacing: .3px; font-size: 10px; }
+  .h3-ppl .av:nth-child(n+4) { display: none; }
+}
+.h3-city { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h3-ppl { padding-left: 4px; }
+.h3-ppl .av { width: 22px; height: 22px; font-size: 10px; }
