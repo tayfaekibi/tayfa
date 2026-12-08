@@ -637,7 +637,7 @@ async function refreshAll() {
 let lastView = null, lastGame = null;
 // Sayfa geçişi: sekmeler arasında yana kayma, alt sayfalara girerken sağdan, dönerken soldan
 const TAB_ORDER = ['home', 'memory', 'chat', 'game'];
-// Açılış ekranı: sıfırdan açılışta 1,5 sn (gemi ve dolan yazı), bildirimle ya da yeni sürümle açılışta kısa
+// Açılış ekranı: sıfırdan açılışta 2,25 sn (gemi ve dolan yazı), bildirimle ya da yeni sürümle açılışta kısa
 const T0 = window.__spT0 || performance.now(); // açılış ekranının çizildiği an
 const QUICK = document.documentElement.classList.contains('sp-quick');
 try { sessionStorage.removeItem('tayfa-yenilendi'); } catch (_) { /* */ }
@@ -647,7 +647,7 @@ function hideSplash() {
   // Stil dosyası artık açılışı bekletmiyor; açılış ekranı, stil uygulanmadan kalkmasın (en fazla 3 sn bekler)
   const styled = () => !!getComputedStyle(document.documentElement).getPropertyValue('--navy').trim();
   const fade = (n = 0) => { if (!styled() && n < 60) { setTimeout(() => fade(n + 1), 50); return; } sp.style.opacity = '0'; setTimeout(() => sp.remove(), 380); };
-  setTimeout(fade, Math.max(0, (QUICK ? 250 : 1500) - (performance.now() - T0)));
+  setTimeout(fade, Math.max(0, (QUICK ? 250 : 2250) - (performance.now() - T0)));
 }
 // Yeni sürüm için yenilerken açılış ekranı kısa geçsin
 function reloadQuiet() { try { sessionStorage.setItem('tayfa-yenilendi', '1'); } catch (_) { /* */ } location.reload(); }
