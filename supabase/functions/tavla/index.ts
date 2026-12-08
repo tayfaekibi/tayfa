@@ -77,6 +77,8 @@ async function step(db: any, g: any, uid: string, action: string, body: any): Pr
     // Bu el için pes teklifi: 1 puan ya da mars (2 puan). Rakip onaylarsa el biter.
     const pts = Number(body.points) === 2 ? 2 : 1;
     if (st.resignOffer && st.resignOffer.by === p) return R.fail("Teklifin zaten bekliyor");
+    // Mars, kaybeden hiç taş toplamadıysa olur: bir taş bile topladıysa mars teklif edilemez
+    if (pts === 2 && Number(st.off?.[p] || 0) > 0) return R.fail("Taş topladığın için bu el mars olmaz; normal pes teklif edebilirsin");
     st.resignOffer = { by: p, points: pts, at: new Date().toISOString() };
     st.resignRejected = null;
     if (AI.isBot(opp)) {

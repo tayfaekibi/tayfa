@@ -642,10 +642,12 @@ const BOTTOM = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
 // Bu el için pes: 1 puan ya da mars (2 puan); rakip onaylarsa el biter
 function handResignSheet() {
   const opp = nameOf(G.game.players.find((x) => x !== me())).split(' ')[0];
+  // Mars, hiç taş toplanmadıysa olur: bir taş bile topladıysam mars seçeneği sunulmaz
+  const myOff = Number(G.game.state?.off?.[G.game.players.indexOf(me())] || 0);
   openSheet(`${sheetHead('Bu eli bırak')}
     <p class="sub" style="line-height:1.5">${esc(opp)} kabul ederse el biter ve puanı o alır. Reddederse oyun devam eder. Maçın geri kalanı sürer.</p>
     <button class="btn block" data-rp="1"><b>Normal pes</b> · ${esc(opp)} 1 puan alır</button>
-    <button class="btn block" data-rp="2"><b>Mars kabul</b> · ${esc(opp)} 2 puan alır</button>
+    ${myOff > 0 ? '' : `<button class="btn block" data-rp="2"><b>Mars kabul</b> · ${esc(opp)} 2 puan alır</button>`}
     <button class="btn block" data-close>Vazgeç</button>`, () => {
     document.querySelectorAll('[data-rp]').forEach((b) => b.onclick = async () => {
       closeSheet();
