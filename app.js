@@ -445,6 +445,14 @@ async function loadContext() {
   } else if (activeGid()) setActiveGid('');
   S.ctx = ctx;
   Hava.setPlace(ctx);
+  // Hiçbir grubu görünmüyorsa hesabın durup durmadığına bakılır: hesap silindiyse (grubu kapatıldıysa) giriş ekranına dönülür
+  if (!ctx.status && !S._userChecked) {
+    S._userChecked = true;
+    try {
+      const { error } = await sb.auth.getUser();
+      if (error && [401, 403, 404].includes(error.status)) { setActiveGid(''); await sb.auth.signOut({ scope: 'local' }); return; }
+    } catch (_) { /* bağlantı yoksa dokunma */ }
+  }
   // Servis çalışanı bildirime dokunulunca sayfayı yenilemek gerekip gerekmediğini buradan anlar
   try {
     const c = await caches.open('tayfa-yonlendirme');
@@ -1512,12 +1520,14 @@ function renderAdmin() {
     </section>
 
     <section class="card"><h2>Üyeler · ${act.length}</h2>
-      ${act.map((m) => `<div class="list-row">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow"><div class="name">${esc(m.display_name)}${m.user_id === me() ? ' (sen)' : ''}</div><div class="small">${m.role === 'admin' ? 'Yönetici' : 'Üye'}${S.pushOn ? (S.pushOn[m.user_id] ? ' · <span class="push-on">🔔 Bildirim açık</span>' : ' · <span class="push-off">🔕 Bildirim kapalı</span>') : ''}</div></div>
+      ${act.map((m) => `<div class="list-row adm-row">${avatar(m.display_name, m.user_id, 'lg')}<div class="grow"><div class="name">${esc(m.display_name)}${m.user_id === me() ? ' (sen)' : ''}</div><div class="small">${m.role === 'admin' ? 'Yönetici' : 'Üye'}${S.pushOn ? (S.pushOn[m.user_id] ? ' · <span class="push-on">🔔 Bildirim açık</span>' : ' · <span class="push-off">🔕 Bildirim kapalı</span>') : ''}</div></div>
         ${S.pushOn && !S.pushOn[m.user_id] && m.user_id !== me() ? `<button class="btn small" data-nudge="${m.user_id}">Hatırlat</button>` : ''}
         <button class="btn small" data-pwc="${m.user_id}">Şifre kodu</button>
         ${m.user_id !== me() ? `<button class="btn small danger" data-rm="${m.user_id}">Çıkar</button>` : ''}</div>`).join('')}
     </section>
+    ${canDeleteGroup() ? `<button class="btn block danger" id="g-del">Grubu sil</button>` : ''}
   </main></div>`;
+  document.getElementById('g-del')?.addEventListener('click', showDeleteGroupSheet);
 
   document.getElementById('back').onclick = () => { S.view = 'main'; history.replaceState(null, '', location.pathname); render(); };
   document.getElementById('inv-form').onsubmit = async (ev) => {
@@ -1778,6 +1788,69 @@ function showNewGroupSheet() {
         closeSheet();
         await switchGroup(gid, '#yonetim'); // yeni grup açılır; ilk iş üyeleri davet etmek
       } catch (e) { err.textContent = errText(e); b.disabled = false; }
+    };
+  });
+}
+// Sonradan açılan grup silinebilir (ilk grup silinemez); sadece uygulamanın sahibi
+const canDeleteGroup = () => !!S.ctx.owner && isAdmin() && myGroups().length > 1 && myGroups()[0]?.id !== S.ctx.group_id;
+// Depodaki dosyalar (fotoğraflar, sesli mesajlar, anlık fotoğraflar) grup kaydından önce silinir
+async function wipeGroupFiles(gid, onStep) {
+  let done = 0, failed = 0;
+  for (const bucket of ['photos', 'chat']) {
+    const st = sb.storage.from(bucket);
+    const walk = async (prefix, depth) => {
+      const files = [];
+      for (let off = 0; ; off += 1000) {
+        const { data, error } = await st.list(prefix, { limit: 1000, offset: off });
+        if (error) throw error;
+        for (const e of data || []) {
+          if (e.id) files.push(`${prefix}/${e.name}`);
+          else if (depth < 4) files.push(...await walk(`${prefix}/${e.name}`, depth + 1));
+        }
+        if (!data || data.length < 1000) break;
+      }
+      return files;
+    };
+    const all = await walk(gid, 0);
+    for (let i = 0; i < all.length; i += 100) {
+      const { error } = await st.remove(all.slice(i, i + 100));
+      if (error) failed += Math.min(100, all.length - i); else done += Math.min(100, all.length - i);
+      onStep?.(done, failed);
+    }
+  }
+  return { done, failed };
+}
+function showDeleteGroupSheet() {
+  const name = S.ctx.group_name, gid = S.ctx.group_id;
+  const others = activeMembers().filter((m) => m.user_id !== me()).length;
+  openSheet(`${sheetHead('Grubu sil')}
+    <div class="info" style="background:#FBE4E0;color:#7A1F12"><b>${esc(name)}</b> grubu ve içindeki her şey kalıcı olarak silinir: mesajlar, fotoğraflar ve albümler, etkinlikler, oyunlar, davetler${others ? ` ve ${others} üyenin üyeliği` : ''}. Geri alınamaz.<br><br>Başka grubu olmayan üyelerin hesabı da silinir; uygulamaya giriş yapamazlar.</div>
+    ${field('gd', `Onaylamak için grubun adını yaz: ${esc(name)}`, 'text', name, 'autocomplete="off" autocorrect="off" spellcheck="false"')}
+    <p class="err" id="gd-err"></p>
+    <button class="btn danger block" id="gd-go" style="height:50px" disabled>Grubu kalıcı olarak sil</button>`, () => {
+    const inp = document.getElementById('f-gd'), go = document.getElementById('gd-go'), err = document.getElementById('gd-err');
+    const same = () => inp.value.trim().toLocaleLowerCase('tr') === name.trim().toLocaleLowerCase('tr');
+    inp.addEventListener('input', () => { go.disabled = !same(); });
+    go.onclick = async () => {
+      if (!same()) return;
+      go.disabled = true; inp.disabled = true; err.textContent = '';
+      document.querySelectorAll('#sb [data-close]').forEach((b) => { b.disabled = true; });
+      try {
+        go.textContent = 'Dosyalar siliniyor…';
+        try { await wipeGroupFiles(gid, (d) => { go.textContent = `Dosyalar siliniyor… ${d}`; }); } catch (e) { console.warn('dosya silme', e); }
+        go.textContent = 'Grup siliniyor…';
+        await rpc('delete_group', { p_group: gid, p_name: inp.value.trim() });
+        // kalan ilk gruba dön
+        const first = myGroups().find((g) => g.id !== gid && g.status === 'active');
+        try { if (first) await rpc('set_active_group', { p_group: first.id }); } catch (_) { /* */ }
+        setActiveGid(first?.id || '');
+        try { localStorage.removeItem('tayfa-snap-' + me() + '-' + gid); } catch (_) { /* */ }
+        try { history.replaceState(null, '', location.pathname); } catch (_) { /* */ }
+        reloadQuiet();
+      } catch (e) {
+        err.textContent = errText(e); go.textContent = 'Grubu kalıcı olarak sil'; go.disabled = false; inp.disabled = false;
+        document.querySelectorAll('#sb [data-close]').forEach((b) => { b.disabled = false; });
+      }
     };
   });
 }

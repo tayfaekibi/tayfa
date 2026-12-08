@@ -2400,3 +2400,8 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .top-date b { font-weight: 700; }
 /* İçerik ekrana sığmayınca düğmeler ve satırlar ezilmesin; pencere kendi içinde kayar */
 .sheet > .btn, .sheet > .sw-row, .sheet > .grp-box, .sheet > .list-row, .sheet > .field, .sheet > .sheet-head, .sheet > .city-list { flex-shrink: 0; }
+/* Yönetim'de üye satırı: düğmeler sığmayınca alt satıra iner, ad ezilmez */
+.adm-row { flex-wrap: wrap; row-gap: 8px; }
+.adm-row .grow { min-width: 120px; }
+.adm-row:has(.btn + .btn) .grow { flex-basis: calc(100% - 60px); }
+.adm-row .btn:first-of-type { margin-left: auto; }
