@@ -2493,3 +2493,6 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .hx-hi { flex: 1; min-width: 0; }
 .hi-name { display: inline-block; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .home-sky .hx-row { margin-top: 1px; align-items: flex-start; }
+/* Tarih, üst düğmelerle selamın tam ortasında; selam %30 küçük (23 → 16) */
+.home-sky .hx-row { margin-top: -6px; }
+.home-sky .top-hi { font-size: 16px; letter-spacing: -.2px; line-height: 1.15; margin-top: 9px; }
