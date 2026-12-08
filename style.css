@@ -2550,3 +2550,15 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .h3-city { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .h3-ppl { padding-left: 4px; }
 .h3-ppl .av { width: 22px; height: 22px; font-size: 10px; }
+
+/* ---- Sayfa geçişleri (3.38): eski ekranın kopyası + kayan sekme hapı ---- */
+.pg-ghost { position: fixed; inset: 0; overflow: hidden; pointer-events: none; transform: translateZ(0); will-change: transform, opacity; contain: layout paint; }
+.pg-ghost.pg-tab { z-index: 9; }
+.pg-ghost.pg-back { z-index: 90; box-shadow: -14px 0 34px rgba(0,0,0,.28); }
+.pg-ghost-sc { position: absolute; inset: 0; overflow: hidden; }
+.pg-ghost * { animation: none !important; transition: none !important; }
+.tab-ink { position: absolute; left: 0; width: 0; pointer-events: none; z-index: 0; }
+.tabbar.inking .tab.on { background: transparent !important; }
+.tabbar .tab { position: relative; z-index: 1; }
+.pg-fwd:not(.pg-ghost), .pg-back:not(.pg-ghost) { animation: none; }
+.pg-ghost.pg-fwd { z-index: -1; }

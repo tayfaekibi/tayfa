@@ -741,21 +741,90 @@ function hideSplash() {
 }
 // Yeni sürüm için yenilerken açılış ekranı kısa geçsin
 function reloadQuiet() { try { sessionStorage.setItem('tayfa-yenilendi', '1'); } catch (_) { /* */ } location.reload(); }
+// ---------------------------------------------------------------- sayfa geçişleri
+// Eski ekranın görüntüsü (kopyası) kısa süre üstte/altta tutulur, yeni ekran aynı anda gelir:
+//  - sekmeler arası: eski ekran silikleşir, yenisi altında belirir; alttaki seçili hap yeni sekmeye kayar
+//  - alt sayfaya giriş (albüm, oyun, yönetim, bildirimler): yeni sayfa sağdan gelir, eskisi hafifçe sola çekilir
+//  - geri dönüş: sayfa sağa çekilir, alttaki ekran yerine oturur
+// Çizim eskisi gibi anında yapılır (kod akışı değişmez); telefonda "hareketi azalt" açıksa geçiş yoktur.
+const PG = { ghost: null, anims: [] };
+const PG_EASE = 'cubic-bezier(.32,.72,0,1)';
+const noMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+function pgClear() {
+  PG.anims.forEach((a) => { try { a.cancel(); } catch (_) { /* */ } }); PG.anims = [];
+  if (PG.ghost) { PG.ghost.remove(); PG.ghost = null; }
+  $app.style.boxShadow = '';
+  document.querySelectorAll('.tab-ink').forEach((e) => e.remove());
+  document.querySelectorAll('.tabbar.inking').forEach((e) => e.classList.remove('inking'));
+}
+function pgSnapshot(type) {
+  const scr = $app.firstElementChild; if (!scr || typeof scr.animate !== 'function') return null;
+  if (scr.getElementsByTagName('*').length > 2500) return null; // çok kalabalık ekran (uzun sohbet): kopyalama, sade geç
+  const obar = scr.querySelector('.tabbar'), on = obar && obar.querySelector('.tab.on'), pill = on ? on.getBoundingClientRect() : null;
+  const barBg = obar ? getComputedStyle(obar).backgroundColor : null;
+  const clone = scr.cloneNode(true);
+  clone.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+  if (type === 'tab') clone.querySelectorAll('.tabbar').forEach((e) => e.remove()); // sekme çubuğu yerinde kalır, yalnız hap kayar
+  // Çizim alanlarının (hava efekti vb.) o anki görüntüsünü de taşı
+  const a = scr.querySelectorAll('canvas'), b = clone.querySelectorAll('canvas');
+  a.forEach((c, k) => { try { if (b[k] && c.width && c.height) b[k].getContext('2d').drawImage(c, 0, 0); } catch (_) { /* */ } });
+  const g = document.createElement('div'); g.className = 'pg-ghost pg-' + type; g.setAttribute('aria-hidden', 'true');
+  const sc = document.createElement('div'); sc.className = 'pg-ghost-sc'; sc.appendChild(clone); g.appendChild(sc);
+  return { g, sc, top: $app.scrollTop, pill, barBg };
+}
+function pgRun(type, snap) {
+  const { g, sc, top, pill, barBg } = snap, done = () => { if (PG.ghost === g) pgClear(); };
+  $app.after(g); // kopya hep asıl ekrandan sonra durur: kod asıl ekranın parçalarını bulmaya devam eder
+  sc.scrollTop = top; PG.ghost = g;
+  const A = (el, kf, o) => { const an = el.animate(kf, { easing: PG_EASE, fill: 'both', ...o }); PG.anims.push(an); return an; };
+  let main;
+  if (type === 'tab') {
+    main = A(g, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.985)' }], { duration: 240, easing: 'ease-out' });
+    // Yeni ekranın parçaları kısa aralıklarla, üstten alta belirir (sohbet ve harita sade kalır)
+    const c = $app.querySelector('.content');
+    if (c && !c.classList.contains('chat-content') && !c.classList.contains('al-full-c')) {
+      [...c.children].slice(0, 9).forEach((el, k) => {
+        const rise = el.classList.contains('home-top') ? 'none' : 'translateY(10px)';
+        A(el, [{ opacity: 0, transform: rise }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40 + k * 38, fill: 'backwards' });
+      });
+    } else if (c) A(c, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'backwards' });
+    // Seçili hap eski sekmeden yenisine kayar
+    const bar = $app.querySelector('.tabbar'), on = bar && bar.querySelector('.tab.on');
+    if (bar && barBg) { const nb = getComputedStyle(bar).backgroundColor; if (nb !== barBg) A(bar, [{ backgroundColor: barBg }, { backgroundColor: nb }], { duration: 240, easing: 'ease-out', fill: 'backwards' }); }
+    if (bar && on && pill) {
+      const br = bar.getBoundingClientRect(), nr = on.getBoundingClientRect(), cs = getComputedStyle(on);
+      const ink = document.createElement('i'); ink.className = 'tab-ink';
+      ink.style.cssText = `top:${nr.top - br.top}px;height:${nr.height}px;background:${cs.backgroundColor};border-radius:${cs.borderRadius}`;
+      bar.prepend(ink); bar.classList.add('inking');
+      A(ink, [{ left: `${pill.left - br.left}px`, width: `${pill.width}px` }, { left: `${nr.left - br.left}px`, width: `${nr.width}px` }], { duration: 320 });
+    }
+  } else if (type === 'fwd') {
+    $app.style.boxShadow = '-14px 0 34px rgba(0,0,0,.28)';
+    A(g, [{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(-22%)', opacity: .55 }], { duration: 360 });
+    main = A($app, [{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: 360, fill: 'backwards' });
+  } else {
+    A($app, [{ transform: 'translateX(-22%)', opacity: .55 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 340, fill: 'backwards' });
+    main = A(g, [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }], { duration: 340 });
+  }
+  const longest = PG.anims.reduce((m, a) => { const t = a.effect.getComputedTiming(); return Math.max(m, (t.delay || 0) + (t.duration || 0)); }, 0);
+  setTimeout(done, longest + 60); // bitiş olayı gelmese de kopya mutlaka kaldırılır
+  if (main && main.finished) main.finished.then(() => { if (type !== 'tab') done(); }).catch(() => {});
+}
 function render() {
   if (S.view !== 'game') document.body.classList.remove('okey-mode');
-  const r = renderNow();
-  hideSplash();
+  let type = null, snap = null;
   try {
     const key = S.view === 'main' ? 'main:' + S.tab : S.view === 'game' ? 'game:' + S.gameId : S.view === 'album' ? 'album:' + S.albumId : S.view;
     const prev = render.lastKey; render.lastKey = key;
-    if (prev && prev !== key && S.session && S.ctx.status === 'active') {
-      let dir;
-      if (prev.startsWith('main:') && key.startsWith('main:')) dir = TAB_ORDER.indexOf(key.slice(5)) > TAB_ORDER.indexOf(prev.slice(5)) ? 'fwd' : 'back';
-      else dir = key.startsWith('main:') ? 'back' : 'fwd';
-      const el = $app.querySelector('.content') || $app.firstElementChild;
-      if (el) { el.classList.remove('pg-fwd', 'pg-back'); void el.offsetWidth; el.classList.add('pg-' + dir); }
+    if (prev && prev !== key && S.session && S.ctx.status === 'active' && !noMotion() && !document.getElementById('splash')?.offsetParent) {
+      type = prev.startsWith('main:') && key.startsWith('main:') ? 'tab' : key.startsWith('main:') ? 'back' : 'fwd';
+      pgClear();
+      snap = pgSnapshot(type);
     }
-  } catch (_) { /* animasyon olmasa da olur */ }
+  } catch (_) { type = null; snap = null; }
+  const r = renderNow();
+  hideSplash();
+  if (snap) { try { pgRun(type, snap); } catch (_) { pgClear(); } }
   return r;
 }
 function renderNow() {
