@@ -6,9 +6,9 @@ export const DATA = `
 🦢|swan|svon|kuğu|n|A white swan floated on the lake.|Beyaz bir kuğu gölde süzüldü.
 🦜|parrot|pe-rıt|papağan|n|The parrot repeats every word.|Papağan her kelimeyi tekrar ediyor.
 🕊️|dove|dav|güvercin|n|The dove is a symbol of peace.|Güvercin barışın simgesidir.
-🦩|flamingo|flı-min-go|flamingo|n|Flamingos stand on one leg.|Flamingolar tek ayak üstünde durur.
+🦩|pink|pink|pembe|a|She painted the door pink.|Kapıyı pembeye boyadı.
 🦚|peacock|pi-kok|tavus kuşu|n|The peacock opened its tail.|Tavus kuşu kuyruğunu açtı.
-🐧|penguin|pen-guin|penguen|n|Penguins cannot fly.|Penguenler uçamaz.
+🐧|waddle|vo-dıl|paytak paytak yürümek|v|Penguins waddle on the ice.|Penguenler buzun üstünde paytak paytak yürür.
 🐓|rooster|ruus-tır|horoz|n|The rooster woke us at dawn.|Horoz bizi şafakta uyandırdı.
 🦃|turkey|tör-ki|hindi|n|They cooked a turkey for dinner.|Akşam yemeği için hindi pişirdiler.
 🐣|hatch|heç|yumurtadan çıkmak|v|The chicks will hatch soon.|Civcivler yakında yumurtadan çıkacak.
@@ -27,19 +27,19 @@ export const DATA = `
 🐇|rabbit|re-bit|tavşan|n|The rabbit ran into its hole.|Tavşan yuvasına kaçtı.
 🐁|mouse|maus|fare|n|A mouse ate the cheese.|Bir fare peyniri yedi.
 🐪|camel|ke-mıl|deve|n|A camel can go days without water.|Deve günlerce susuz kalabilir.
-🦒|giraffe|ci-raf|zürafa|n|The giraffe has a long neck.|Zürafanın uzun bir boynu var.
+🦒|tall|tol|uzun boylu|a|He is tall for his age.|Yaşına göre uzun boylu.
 🐘|elephant|e-lı-fınt|fil|n|The elephant sprayed water.|Fil su püskürttü.
 🦏|rhino|ray-no|gergedan|n|The rhino has a thick skin.|Gergedanın kalın bir derisi var.
 🦛|hippo|hi-po|su aygırı|n|The hippo stayed in the water.|Su aygırı suda kaldı.
 🦁|lion|lay-ın|aslan|n|The lion rested in the shade.|Aslan gölgede dinlendi.
 🐅|tiger|tay-gır|kaplan|n|The tiger moved silently.|Kaplan sessizce ilerledi.
-🐆|leopard|le-pırd|leopar|n|The leopard climbed a tree.|Leopar ağaca tırmandı.
-🦓|zebra|zii-bra|zebra|n|Every zebra has different stripes.|Her zebranın çizgileri farklıdır.
-🦍|gorilla|gı-ri-la|goril|n|The gorilla beat its chest.|Goril göğsünü yumrukladı.
+🐆|spot|spot|benek, leke|n|The dog has a black spot on its back.|Köpeğin sırtında siyah bir benek var.
+🦓|stripe|strayp|çizgi, şerit|n|The shirt has blue stripes.|Gömleğin mavi çizgileri var.
+🦍|mighty|may-ti|güçlü, kudretli|a|A mighty wind shook the house.|Güçlü bir rüzgâr evi sarstı.
 🐒|monkey|man-ki|maymun|n|The monkey stole a banana.|Maymun bir muz çaldı.
-🦘|kangaroo|ken-gı-ru|kanguru|n|The kangaroo jumped over the fence.|Kanguru çitin üzerinden atladı.
-🐨|koala|ko-a-la|koala|n|The koala sleeps most of the day.|Koala günün çoğunda uyur.
-🐼|panda|pen-da|panda|n|The panda eats bamboo.|Panda bambu yer.
+🦘|leap|liip|sıçramak|v|The cat leaped onto the wall.|Kedi duvarın üstüne sıçradı.
+🐨|cling|kling|sımsıkı tutunmak|v|The child clung to his mother.|Çocuk annesine sımsıkı tutundu.
+🐼|endangered|in-deyn-cırd|nesli tehlikede|a|Many sea turtles are endangered.|Birçok deniz kaplumbağasının nesli tehlikede.
 🦥|sloth|slot|tembel hayvan|n|The sloth moves very slowly.|Tembel hayvan çok yavaş hareket eder.
 🐎|gallop|ge-lıp|dörtnala koşmak|v|The horse galloped across the field.|At tarlada dörtnala koştu.
 🐂|ox|oks|öküz|n|The ox pulled the heavy cart.|Öküz ağır arabayı çekti.
@@ -84,7 +84,7 @@ export const DATA = `
 🐌|snail|sneyl|salyangoz|n|The snail left a shiny trail.|Salyangoz parlak bir iz bıraktı.
 🦠|germ|cörm|mikrop|n|Wash your hands to remove germs.|Mikroplardan kurtulmak için ellerini yıka.
 🦴|bone|bon|kemik|n|The dog buried its bone.|Köpek kemiğini gömdü.
-🌵|cactus|kek-tıs|kaktüs|n|A cactus needs little water.|Kaktüs az suya ihtiyaç duyar.
+🌵|prickly|prik-li|dikenli|a|The plant has prickly leaves.|Bitkinin dikenli yaprakları var.
 🌲|pine|payn|çam|n|The hills are covered with pine trees.|Tepeler çam ağaçlarıyla kaplı.
 🌳|shade|şeyd|gölge|n|We sat in the shade of a tree.|Bir ağacın gölgesinde oturduk.
 🌴|palm|paam|palmiye|n|Palm trees lined the beach.|Kumsal boyunca palmiyeler vardı.
@@ -103,7 +103,7 @@ export const DATA = `
 🌸|blossom|blo-sım|çiçek açmak|v|The cherry trees blossom in April.|Kiraz ağaçları nisanda çiçek açar.
 🌺|petal|pe-tıl|taç yaprağı|n|A petal fell on the table.|Masaya bir taç yaprağı düştü.
 🥀|wither|vi-dır|solmak|v|The flowers withered in the heat.|Çiçekler sıcakta soldu.
-💐|bouquet|bu-key|buket|n|He brought a bouquet of flowers.|Bir buket çiçek getirdi.
+💐|fragrant|frey-grınt|hoş kokulu|a|The garden was full of fragrant flowers.|Bahçe hoş kokulu çiçeklerle doluydu.
 🪴|pot|pot|saksı|n|Put the plant in a bigger pot.|Bitkiyi daha büyük bir saksıya koy.
 🍄|mushroom|maş-rum|mantar|n|We picked mushrooms in the forest.|Ormanda mantar topladık.
 🌰|chestnut|çes-nat|kestane|n|We roasted chestnuts on the stove.|Sobada kestane kavurduk.
@@ -128,7 +128,7 @@ export const DATA = `
 ☃️|snowman|sno-men|kardan adam|n|The children built a snowman.|Çocuklar kardan adam yaptı.
 🧊|melt|melt|erimek|v|The ice melted in the sun.|Buz güneşte eridi.
 🌬️|blow|blo|esmek, üflemek|v|A cold wind was blowing.|Soğuk bir rüzgâr esiyordu.
-🌪️|tornado|tor-ney-do|hortum|n|The tornado destroyed the barn.|Hortum ahırı yıktı.
+🌪️|whirl|vörl|fırıl fırıl dönmek|v|Leaves whirled in the wind.|Yapraklar rüzgârda fırıl fırıl döndü.
 🌀|hurricane|ha-ri-kın|kasırga|n|The hurricane reached the coast.|Kasırga kıyıya ulaştı.
 🌈|rainbow|reyn-bo|gökkuşağı|n|A rainbow appeared after the rain.|Yağmurdan sonra gökkuşağı çıktı.
 ☀️|sunshine|san-şayn|güneş ışığı|n|We enjoyed the sunshine.|Güneş ışığının tadını çıkardık.
@@ -146,7 +146,7 @@ export const DATA = `
 ✨|sparkle|spar-kıl|ışıldamak|v|The snow sparkled in the sun.|Kar güneşte ışıldadı.
 🌠|shooting star|şuu-ting star|kayan yıldız|n|I saw a shooting star.|Bir kayan yıldız gördüm.
 ☄️|comet|ko-mit|kuyruklu yıldız|n|The comet was visible for a week.|Kuyruklu yıldız bir hafta göründü.
-🌌|galaxy|ge-lık-si|galaksi|n|Our galaxy has billions of stars.|Galaksimizde milyarlarca yıldız var.
+🌌|universe|yu-ni-vörs|evren|n|The universe is still growing.|Evren hâlâ genişliyor.
 🪐|planet|ple-nıt|gezegen|n|Saturn is a giant planet.|Satürn dev bir gezegendir.
 🌍|globe|glob|küre, dünya|n|She travelled around the globe.|Dünyanın çevresini dolaştı.
 🌅|sunrise|san-rayz|gün doğumu|n|We woke up before sunrise.|Gün doğumundan önce uyandık.
@@ -175,13 +175,13 @@ export const DATA = `
 🦡|dig|dig|kazmak|v|The badger dug a deep hole.|Porsuk derin bir çukur kazdı.
 🦤|rare|rer|nadir|a|This bird is very rare.|Bu kuş çok nadirdir.
 🐦|chirp|çörp|cıvıldamak|v|Birds chirp in the morning.|Kuşlar sabahları cıvıldar.
-🦣|mammoth|me-mıt|mamut|n|Mammoths lived in the ice age.|Mamutlar buzul çağında yaşadı.
+🦣|tusk|task|uzun diş (fil, mamut)|n|The elephant had long tusks.|Filin uzun dişleri vardı.
 🐋|dive|dayv|dalmak|v|The whale dived deep.|Balina derine daldı.
-🐠|tropical|tro-pi-kıl|tropikal|a|Tropical fish have bright colours.|Tropikal balıkların parlak renkleri vardır.
+🐠|colourful|ka-lır-fıl|renkli|a|She wore a colourful scarf.|Renkli bir atkı takmıştı.
 🦪|oyster|oys-tır|istiridye|n|He found a pearl in the oyster.|İstiridyenin içinde bir inci buldu.
 🪷|lotus|lo-tıs|nilüfer|n|A lotus floats on the water.|Suyun üzerinde bir nilüfer yüzüyor.
 🌼|daisy|dey-zi|papatya|n|She made a crown of daisies.|Papatyalardan bir taç yaptı.
-🎋|bamboo|bem-bu|bambu|n|Bamboo grows very fast.|Bambu çok hızlı büyür.
+🎋|hollow|ho-lo|içi boş|a|The old tree was hollow.|Yaşlı ağacın içi boştu.
 🎍|decorate|de-kı-reyt|süslemek|v|We decorated the entrance.|Girişi süsledik.
 🍇|vine|vayn|asma|n|Grapes grow on a vine.|Üzüm asmada yetişir.
 🌎|continent|kon-ti-nınt|kıta|n|Asia is the largest continent.|Asya en büyük kıtadır.
@@ -211,14 +211,14 @@ export const DATA = `
 🍖|chew|çu|çiğnemek|v|Chew your food slowly.|Yemeğini yavaş çiğne.
 🌭|mustard|mas-tırd|hardal|n|I added mustard to my sandwich.|Sandviçime hardal ekledim.
 🍔|takeaway|teyk-ı-vey|paket servis|n|We ordered a takeaway.|Paket servis sipariş ettik.
-🍟|portion|por-şın|porsiyon|n|The portions are very large.|Porsiyonlar çok büyük.
+🍟|greasy|grii-si|yağlı|a|The chips were too greasy.|Patates kızartması fazla yağlıydı.
 🍕|deliver|di-li-vır|teslim etmek|v|They deliver pizza in thirty minutes.|Pizzayı otuz dakikada teslim ediyorlar.
 🥪|snack|snek|atıştırmalık|n|I need a quick snack.|Hızlı bir atıştırmalığa ihtiyacım var.
 🌮|filling|fi-ling|iç malzeme, dolgu|n|The filling is made of beans.|İç malzemesi fasulyeden yapılmış.
 🥗|fresh|freş|taze|a|The salad is very fresh.|Salata çok taze.
 🍲|stew|styu|güveç, yahni|n|She cooked a beef stew.|Etli yahni pişirdi.
 🍜|noodle|nuu-dıl|erişte|n|He ate a bowl of noodles.|Bir kâse erişte yedi.
-🍝|sauce|sos|sos|n|The sauce needs more salt.|Sosa biraz daha tuz lazım.
+🍝|starving|star-ving|çok aç|a|I am starving, let us eat.|Çok açım, hadi yiyelim.
 🍚|grain|greyn|tane, tahıl|n|Not a grain of rice was left.|Tek bir pirinç tanesi kalmadı.
 🍛|flavour|fley-vır|lezzet|n|This dish has a rich flavour.|Bu yemeğin zengin bir lezzeti var.
 🍣|seafood|sii-fuud|deniz ürünü|n|The town is famous for seafood.|Kasaba deniz ürünleriyle ünlü.
@@ -235,7 +235,7 @@ export const DATA = `
 🍰|dessert|di-zört|tatlı (yemek sonrası)|n|What is for dessert?|Tatlı olarak ne var?
 🍩|dough|do|hamur|n|Let the dough rest for an hour.|Hamuru bir saat dinlendir.
 🍪|crumb|kram|kırıntı|n|There are crumbs on the table.|Masada kırıntılar var.
-🍮|pudding|pu-ding|puding|n|She made a chocolate pudding.|Çikolatalı puding yaptı.
+🍮|wobble|vo-bıl|sallanmak, oynamak|v|This table wobbles.|Bu masa sallanıyor.
 🍦|lick|lik|yalamak|v|The child licked the ice cream.|Çocuk dondurmayı yaladı.
 🍭|treat|triit|ikram, ödül|n|The kids got a treat.|Çocuklar bir ikram aldı.
 🥜|peanut|pii-nat|yer fıstığı|n|He is fond of peanuts.|Yer fıstığını çok sever.
@@ -250,7 +250,7 @@ export const DATA = `
 🍆|aubergine|o-bır-jiin|patlıcan|n|She fried slices of aubergine.|Patlıcan dilimleri kızarttı.
 🍅|ripe|rayp|olgun|a|These tomatoes are ripe.|Bu domatesler olgun.
 🫑|pepper|pe-pır|biber|n|Stuff the peppers with rice.|Biberleri pirinçle doldur.
-🥑|avocado|e-vı-ka-do|avokado|n|Mash the avocado with a fork.|Avokadoyu çatalla ez.
+🥑|mash|meş|ezmek|v|Mash the potatoes with butter.|Patatesleri tereyağıyla ez.
 🫒|olive|o-liv|zeytin|n|We picked olives in November.|Kasımda zeytin topladık.
 🍎|orchard|or-çırd|meyve bahçesi|n|They own an apple orchard.|Bir elma bahçeleri var.
 🍐|pear|per|armut|n|This pear is very juicy.|Bu armut çok sulu.
@@ -261,10 +261,10 @@ export const DATA = `
 🫐|berry|be-ri|orman meyvesi|n|We collected berries in the woods.|Ormanda orman meyvesi topladık.
 🍒|stem|stem|sap|n|Remove the stems from the cherries.|Kirazların saplarını ayır.
 🍑|juicy|cuu-si|sulu|a|The peach was sweet and juicy.|Şeftali tatlı ve suluydu.
-🥭|exotic|ig-zo-tik|egzotik|a|They sell exotic fruit.|Egzotik meyveler satıyorlar.
+🥭|tempting|temp-ting|cezbedici|a|The cake looks tempting.|Pasta cezbedici görünüyor.
 🍍|pineapple|payn-e-pıl|ananas|n|Cut the pineapple into rings.|Ananası halka halka kes.
-🥥|coconut|ko-kı-nat|hindistan cevizi|n|He opened a coconut with a knife.|Hindistan cevizini bıçakla açtı.
-🥝|kiwi|kii-vi|kivi|n|A kiwi is rich in vitamins.|Kivi vitamin bakımından zengindir.
+🥥|husk|hask|sert dış kabuk|n|Remove the husk first.|Önce dış kabuğu çıkar.
+🥝|fuzzy|fa-zi|tüylü|a|A peach has a fuzzy skin.|Şeftalinin tüylü bir kabuğu vardır.
 🍈|melon|me-lın|kavun|n|We ate cold melon.|Soğuk kavun yedik.
 🫘|bean|biin|fasulye|n|Soak the beans overnight.|Fasulyeleri bir gece suda beklet.
 🥣|bowl|bol|kâse|n|She filled the bowl with soup.|Kâseyi çorbayla doldurdu.
@@ -285,13 +285,13 @@ export const DATA = `
 🍾|cork|kork|mantar tıpa|n|The cork flew across the room.|Mantar tıpa odanın öbür ucuna uçtu.
 🥂|toast|tost|kadeh kaldırmak|v|We toasted the happy couple.|Mutlu çiftin şerefine kadeh kaldırdık.
 🍺|foam|fom|köpük|n|The foam ran over the glass.|Köpük bardaktan taştı.
-🧇|waffle|vo-fıl|waffle|n|She ordered a waffle with fruit.|Meyveli bir waffle sipariş etti.
+🧇|batter|be-tır|sulu hamur|n|Pour the batter into the pan.|Hamuru tavaya dök.
 🥨|pretzel|pret-zıl|simit benzeri çörek|n|He bought a warm pretzel.|Sıcak bir çörek aldı.
 🥯|bagel|bey-gıl|simit|n|I had a bagel for breakfast.|Kahvaltıda simit yedim.
 🧆|chickpea|çik-pii|nohut|n|These balls are made of chickpeas.|Bu toplar nohuttan yapılmış.
 🥙|wrap|rep|dürüm|n|I had a chicken wrap for lunch.|Öğlen tavuk dürüm yedim.
 🫓|flatbread|flet-bred|pide, yufka ekmek|n|They baked flatbread on stones.|Taşların üzerinde yufka ekmek pişirdiler.
-🧑‍🍳|chef|şef|şef aşçı|n|The chef prepared a special meal.|Şef özel bir yemek hazırladı.
+🧑‍🍳|cook|kuk|aşçı|n|My father is a good cook.|Babam iyi bir aşçıdır.
 🍼|feed|fiid|beslemek|v|She feeds the baby every three hours.|Bebeği üç saatte bir besliyor.
 🧺|basket|bas-kıt|sepet|n|The basket is full of laundry.|Sepet çamaşırla dolu.
 🧻|roll|rol|rulo|n|We need a new roll of paper.|Yeni bir rulo kâğıda ihtiyacımız var.
@@ -299,7 +299,7 @@ export const DATA = `
 🧽|sponge|spanc|sünger|n|Wipe the table with a sponge.|Masayı süngerle sil.
 🧹|sweep|sviip|süpürmek|v|He swept the floor.|Yeri süpürdü.
 🪣|bucket|ba-kıt|kova|n|Fill the bucket with water.|Kovayı suyla doldur.
-🧴|lotion|lo-şın|losyon|n|Put some lotion on your hands.|Ellerine biraz losyon sür.
+🧴|moisturise|moys-çı-rayz|nemlendirmek|v|Moisturise your hands in winter.|Kışın ellerini nemlendir.
 🪥|toothbrush|tuut-braş|diş fırçası|n|I forgot my toothbrush.|Diş fırçamı unuttum.
 🪒|shave|şeyv|tıraş olmak|v|He shaves every morning.|Her sabah tıraş olur.
 🚿|shower|şa-uır|duş|n|I take a shower before bed.|Yatmadan önce duş alırım.
@@ -319,10 +319,10 @@ export const DATA = `
 💡|bulb|balb|ampul|n|The bulb needs changing.|Ampulün değişmesi gerekiyor.
 🔦|torch|torç|el feneri|n|Take a torch with you.|Yanına bir el feneri al.
 🏮|lantern|len-tırn|fener|n|A lantern hung by the door.|Kapının yanında bir fener asılıydı.
-🪔|lamp|lemp|lamba|n|She switched on the lamp.|Lambayı yaktı.
+🪔|flicker|fli-kır|titreşmek (ışık)|v|The light flickered in the dark.|Işık karanlıkta titreşti.
 🔌|plug|plag|fiş|n|Pull the plug out.|Fişi çek.
 🔋|battery|be-tı-ri|pil|n|The battery is almost dead.|Pil neredeyse bitti.
-🧲|magnet|meg-nıt|mıknatıs|n|The magnet picked up the nails.|Mıknatıs çivileri topladı.
+🧲|attract|ı-trekt|çekmek, cezbetmek|v|Flowers attract bees.|Çiçekler arıları çeker.
 🔨|hammer|he-mır|çekiç|n|I hit my thumb with the hammer.|Çekiçle başparmağıma vurdum.
 🪓|axe|eks|balta|n|He cut the wood with an axe.|Odunu baltayla kesti.
 ⛏️|mine|mayn|maden, kazmak|n|He worked in a coal mine.|Bir kömür madeninde çalıştı.
@@ -356,13 +356,13 @@ export const DATA = `
 🧸|toy|toy|oyuncak|n|The child hugged his toy.|Çocuk oyuncağına sarıldı.
 🪆|doll|dol|oyuncak bebek|n|She collects wooden dolls.|Ahşap oyuncak bebek topluyor.
 🪅|burst|börst|patlamak|v|The balloon burst loudly.|Balon gürültüyle patladı.
-🎈|balloon|bı-luun|balon|n|The balloon flew away.|Balon uçup gitti.
+🎈|inflate|in-fleyt|şişirmek|v|Inflate the tyres before the trip.|Yolculuktan önce lastikleri şişir.
 🎁|gift|gift|hediye|n|She wrapped the gift.|Hediyeyi paketledi.
 🎀|ribbon|ri-bın|kurdele|n|She tied a ribbon around the box.|Kutunun etrafına kurdele bağladı.
 🪄|magic|me-cik|sihir|n|The show was full of magic.|Gösteri sihirle doluydu.
 🧿|charm|çarm|nazarlık, tılsım|n|She wears a lucky charm.|Uğurlu bir nazarlık takıyor.
 🪬|protect|prı-tekt|korumak|v|The wall protects the garden.|Duvar bahçeyi koruyor.
-🏺|vase|vaaz|vazo|n|Put the flowers in a vase.|Çiçekleri bir vazoya koy.
+🏺|pottery|po-tı-ri|çömlek, çömlekçilik|n|She makes pottery by hand.|Elle çömlek yapıyor.
 🪙|coin|koyn|madeni para|n|I found a coin on the street.|Sokakta bir madeni para buldum.
 📦|parcel|par-sıl|koli, paket|n|A parcel arrived this morning.|Bu sabah bir koli geldi.
 🛒|trolley|tro-li|alışveriş arabası|n|The trolley is full.|Alışveriş arabası dolu.
@@ -374,10 +374,10 @@ export const DATA = `
 🚮|litter|li-tır|çöp atmak, çöp|n|Do not drop litter.|Yere çöp atma.
 🧪|experiment|ik-spe-ri-mınt|deney|n|The experiment failed.|Deney başarısız oldu.
 🧫|sample|sam-pıl|örnek, numune|n|They took a water sample.|Su numunesi aldılar.
-🔬|microscope|may-krıs-kop|mikroskop|n|Look through the microscope.|Mikroskoptan bak.
-🔭|telescope|te-lıs-kop|teleskop|n|We saw Saturn with a telescope.|Teleskopla Satürn'ü gördük.
+🔬|magnify|meg-ni-fay|büyütmek (görüntüyü)|v|This glass magnifies small letters.|Bu cam küçük harfleri büyütüyor.
+🔭|observe|ıb-zörv|gözlemlemek|v|We observed the stars all night.|Bütün gece yıldızları gözlemledik.
 ⚗️|chemical|ke-mi-kıl|kimyasal|n|This chemical is dangerous.|Bu kimyasal tehlikeli.
-🧬|gene|ciin|gen|n|Eye colour depends on genes.|Göz rengi genlere bağlıdır.
+🧬|inherit|in-he-rit|miras almak|v|She inherited her mother's eyes.|Annesinin gözlerini almış.
 ⚖️|balance|be-lıns|denge|n|He lost his balance.|Dengesini kaybetti.
 🧮|calculate|kel-kyu-leyt|hesaplamak|v|Calculate the total cost.|Toplam maliyeti hesapla.
 📏|measure|me-jır|ölçmek|v|Measure the table first.|Önce masayı ölç.
@@ -394,26 +394,26 @@ export const DATA = `
 🚤|speedboat|spiid-bot|sürat teknesi|n|A speedboat crossed the bay.|Bir sürat teknesi körfezi geçti.
 🛶|paddle|pe-dıl|kürek çekmek|v|We paddled down the river.|Nehir boyunca kürek çektik.
 🚢|voyage|voy-ıc|deniz yolculuğu|n|The voyage took three weeks.|Deniz yolculuğu üç hafta sürdü.
-⛴️|ferry|fe-ri|feribot|n|We took the ferry to the island.|Adaya feribotla gittik.
+⛴️|cross|kros|karşıya geçmek|v|We crossed the river by boat.|Nehri tekneyle geçtik.
 🛳️|cruise|kruuz|gemi gezisi|n|They went on a cruise.|Bir gemi gezisine çıktılar.
 🛟|lifebuoy|layf-boy|can simidi|n|He threw a lifebuoy into the water.|Suya bir can simidi attı.
 🚣|row|ro|kürek çekmek|v|They rowed across the lake.|Gölü kürek çekerek geçtiler.
-🏄|surf|sörf|sörf yapmak|v|He learned to surf in Portugal.|Sörf yapmayı Portekiz'de öğrendi.
-🤿|snorkel|snor-kıl|şnorkel|n|Bring your snorkel and mask.|Şnorkelini ve maskeni getir.
+🏄|board|bord|tahta|n|He stood up on the board.|Tahtanın üstünde ayağa kalktı.
+🤿|underwater|an-dır-vo-tır|su altı|a|He took underwater photos.|Su altı fotoğrafları çekti.
 🗺️|map|mep|harita|n|Show me the place on the map.|Bana yeri haritada göster.
 🧳|luggage|la-gıc|bagaj|n|My luggage was lost.|Bagajım kayboldu.
 🎒|backpack|bek-pek|sırt çantası|n|He carried a heavy backpack.|Ağır bir sırt çantası taşıdı.
-🛂|passport|pas-port|pasaport|n|Show your passport, please.|Pasaportunuzu gösterin lütfen.
+🛂|stamp|stemp|damga, pul|n|I need a stamp for this letter.|Bu mektup için pul lazım.
 🛃|customs|kas-tımz|gümrük|n|We waited an hour at customs.|Gümrükte bir saat bekledik.
 🛄|claim|kleym|teslim almak, talep etmek|v|Claim your bags at gate four.|Çantalarınızı dört numaradan teslim alın.
 🛅|locker|lo-kır|emanet dolabı|n|I left my bag in a locker.|Çantamı emanet dolabına bıraktım.
 ✈️|flight|flayt|uçuş|n|Our flight was delayed.|Uçuşumuz gecikti.
 🛫|take off|teyk of|kalkmak (uçak)|v|The plane took off on time.|Uçak zamanında kalktı.
 🛬|land|lend|inmek (uçak)|v|We landed in Izmir at noon.|Öğlen İzmir'e indik.
-🛩️|pilot|pay-lıt|pilot|n|The pilot spoke to the passengers.|Pilot yolculara seslendi.
+🛩️|aircraft|er-kraft|hava aracı|n|The aircraft landed safely.|Hava aracı güvenle indi.
 💺|seat|siit|koltuk|n|Is this seat free?|Bu koltuk boş mu?
-🚁|helicopter|he-li-kop-tır|helikopter|n|A helicopter flew over the city.|Şehrin üzerinden bir helikopter geçti.
-🪂|parachute|pe-rı-şuut|paraşüt|n|The parachute opened in time.|Paraşüt zamanında açıldı.
+🚁|hover|ho-vır|havada asılı kalmak|v|A bird hovered above the field.|Bir kuş tarlanın üstünde asılı kaldı.
+🪂|jump|camp|atlamak|v|He jumped over the puddle.|Su birikintisinin üstünden atladı.
 🚀|launch|lonç|fırlatmak|v|They launched the rocket at dawn.|Roketi şafakta fırlattılar.
 🛰️|satellite|se-tı-layt|uydu|n|The satellite sends pictures to Earth.|Uydu Dünya'ya görüntü gönderiyor.
 🛸|alien|ey-li-yın|uzaylı|n|The film is about aliens.|Film uzaylılar hakkında.
@@ -422,11 +422,11 @@ export const DATA = `
 🚄|express|ik-spres|hızlı (tren)|a|We took the express train.|Hızlı trene bindik.
 🚇|underground|an-dır-graund|metro|n|I go to work by underground.|İşe metroyla gidiyorum.
 🚉|platform|plet-form|peron|n|The train leaves from platform two.|Tren iki numaralı perondan kalkıyor.
-🚊|tram|trem|tramvay|n|The tram stops near the museum.|Tramvay müzenin yakınında duruyor.
+🚊|commute|kı-myuut|işe gidip gelmek|v|I commute by train.|İşe trenle gidip geliyorum.
 🚌|route|ruut|güzergâh|n|This bus route goes to the airport.|Bu otobüs güzergâhı havalimanına gidiyor.
 🚏|bus stop|bas stop|otobüs durağı|n|Wait for me at the bus stop.|Beni otobüs durağında bekle.
 🚐|van|ven|minibüs, kamyonet|n|They moved the furniture in a van.|Mobilyaları kamyonetle taşıdılar.
-🚑|ambulance|em-byu-lıns|ambulans|n|Someone called an ambulance.|Biri ambulans çağırdı.
+🚑|emergency|i-mör-cın-si|acil durum|n|Call this number in an emergency.|Acil durumda bu numarayı ara.
 🚒|fire engine|fa-yır en-cin|itfaiye aracı|n|A fire engine raced past.|Bir itfaiye aracı hızla geçti.
 🚓|patrol|pı-trol|devriye|n|The police were on patrol.|Polis devriyedeydi.
 🚕|fare|fer|yol ücreti|n|The taxi fare was high.|Taksi ücreti yüksekti.
@@ -435,10 +435,10 @@ export const DATA = `
 🛻|load|lod|yük, yüklemek|n|The truck carried a heavy load.|Kamyonet ağır bir yük taşıdı.
 🚚|delivery|di-li-vı-ri|teslimat|n|The delivery arrives tomorrow.|Teslimat yarın geliyor.
 🚛|lorry|lo-ri|kamyon|n|A lorry blocked the road.|Yolu bir kamyon kapattı.
-🚜|tractor|trek-tır|traktör|n|The farmer drove his tractor.|Çiftçi traktörünü sürdü.
+🚜|plough|plau|toprağı sürmek|v|The farmer ploughed the field.|Çiftçi tarlayı sürdü.
 🏎️|race|reys|yarış|n|He won the race.|Yarışı kazandı.
 🏍️|motorbike|mo-tır-bayk|motosiklet|n|He rides a motorbike to work.|İşe motosikletle gidiyor.
-🛵|scooter|skuu-tır|skuter|n|She bought an electric scooter.|Elektrikli bir skuter aldı.
+🛵|ride|rayd|binmek, sürmek|v|She rides her bike to work.|İşe bisikletle gidiyor.
 🚲|cycle|say-kıl|bisiklete binmek|v|I cycle to school every day.|Her gün okula bisikletle giderim.
 🛴|pavement|peyv-mınt|kaldırım|n|Stay on the pavement.|Kaldırımda kal.
 🛹|skateboard|skeyt-bord|kaykay|n|He fell off his skateboard.|Kaykayından düştü.
@@ -451,7 +451,7 @@ export const DATA = `
 🛣️|motorway|mo-tır-vey|otoyol|n|The motorway was empty.|Otoyol boştu.
 🛤️|track|trek|ray, patika|n|Do not walk on the track.|Rayların üzerinde yürüme.
 🅿️|park|park|park etmek|v|You cannot park here.|Buraya park edemezsin.
-🚨|siren|say-rın|siren|n|We heard a siren outside.|Dışarıda bir siren duyduk.
+🚨|alert|ı-lört|uyarmak|v|Alert the police at once.|Hemen polisi uyar.
 ⛔|forbidden|fır-bi-dın|yasak|a|Entry is forbidden.|Giriş yasaktır.
 🚸|crossing|kro-sing|yaya geçidi|n|Use the crossing.|Yaya geçidini kullan.
 ⚠️|warning|vor-ning|uyarı|n|There was a storm warning.|Fırtına uyarısı vardı.
@@ -460,12 +460,12 @@ export const DATA = `
 🏘️|neighbourhood|ney-bır-hud|mahalle|n|It is a quiet neighbourhood.|Sakin bir mahalle.
 🏚️|ruin|ru-in|harabe|n|The house is now a ruin.|Ev artık bir harabe.
 🏗️|construction|kın-strak-şın|inşaat|n|The bridge is under construction.|Köprü inşaat halinde.
-🏢|office|o-fis|ofis|n|Her office is on the third floor.|Ofisi üçüncü katta.
+🏢|storey|sto-ri|kat|n|The building has ten storeys.|Binanın on katı var.
 🏬|department store|di-part-mınt stor|büyük mağaza|n|We shopped in a department store.|Büyük bir mağazada alışveriş yaptık.
 🏭|factory|fek-tı-ri|fabrika|n|He works in a car factory.|Bir otomobil fabrikasında çalışıyor.
 🏥|hospital|hos-pi-tıl|hastane|n|She was taken to hospital.|Hastaneye kaldırıldı.
-🏦|bank|benk|banka|n|The bank closes at five.|Banka beşte kapanıyor.
-🏨|hotel|ho-tel|otel|n|We stayed at a small hotel.|Küçük bir otelde kaldık.
+🏦|loan|lon|kredi, borç|n|They took a loan for the house.|Ev için kredi çektiler.
+🏨|accommodation|ı-ko-mı-dey-şın|konaklama|n|The price includes accommodation.|Fiyata konaklama dahil.
 🏪|convenience store|kın-vii-ni-yıns stor|market, bakkal|n|There is a convenience store nearby.|Yakında bir market var.
 🏫|school|skuul|okul|n|The school is closed today.|Okul bugün kapalı.
 🏤|post office|post o-fis|postane|n|I am going to the post office.|Postaneye gidiyorum.
@@ -477,7 +477,7 @@ export const DATA = `
 🕌|mosque|mosk|cami|n|The mosque has two minarets.|Caminin iki minaresi var.
 ⛪|church|çörç|kilise|n|The old church is on the hill.|Eski kilise tepede.
 🛕|temple|tem-pıl|tapınak|n|We visited an old temple.|Eski bir tapınağı gezdik.
-🏟️|stadium|stey-di-yım|stadyum|n|The stadium was full.|Stadyum doluydu.
+🏟️|spectator|spek-tey-tır|seyirci|n|The spectators stood up.|Seyirciler ayağa kalktı.
 🎡|fairground|fer-graund|lunapark|n|We spent the day at the fairground.|Günü lunaparkta geçirdik.
 🎢|thrill|tril|heyecan|n|The ride was a real thrill.|O alet gerçek bir heyecandı.
 🎠|carousel|ke-rı-sel|atlıkarınca|n|The kids rode the carousel.|Çocuklar atlıkarıncaya bindi.
@@ -495,17 +495,17 @@ export const DATA = `
 👗|dress|dres|elbise|n|She wore a red dress.|Kırmızı bir elbise giydi.
 👘|robe|rob|sabahlık, cübbe|n|He put on his robe.|Sabahlığını giydi.
 🥻|fabric|feb-rik|kumaş|n|This fabric is very soft.|Bu kumaş çok yumuşak.
-🩳|shorts|şorts|şort|n|He wears shorts in summer.|Yazın şort giyer.
+🩳|casual|ke-ju-ıl|gündelik, rahat|a|He wears casual clothes at work.|İşte gündelik kıyafetler giyer.
 👙|swimsuit|svim-suut|mayo|n|Do not forget your swimsuit.|Mayonu unutma.
 🩱|swimwear|svim-ver|deniz kıyafeti|n|The shop sells swimwear.|Dükkân deniz kıyafeti satıyor.
-👚|blouse|blauz|bluz|n|She bought a silk blouse.|İpek bir bluz aldı.
+👚|sleeve|sliiv|kol (giysi)|n|Roll up your sleeves.|Kollarını sıva.
 🦺|vest|vest|yelek|n|Workers wear a yellow vest.|İşçiler sarı yelek giyer.
 🥼|lab coat|leb kot|laboratuvar önlüğü|n|The doctor wore a lab coat.|Doktor beyaz önlük giydi.
 👞|leather|le-dır|deri|n|These shoes are real leather.|Bu ayakkabılar gerçek deri.
 👟|trainers|trey-nırz|spor ayakkabı|n|I need new trainers.|Yeni spor ayakkabıya ihtiyacım var.
 🥾|boot|buut|bot|n|My boots are full of mud.|Botlarım çamur içinde.
 👠|heel|hiil|topuk|n|She broke the heel of her shoe.|Ayakkabısının topuğunu kırdı.
-🩴|sandal|sen-dıl|sandalet|n|He wears sandals on the beach.|Kumsalda sandalet giyer.
+🩴|barefoot|ber-fut|yalınayak|d|We walked barefoot on the sand.|Kumda yalınayak yürüdük.
 🥿|flat|flet|düz|a|She prefers flat shoes.|Düz ayakkabıları tercih eder.
 👡|strap|strep|kayış, askı|n|The strap of my bag broke.|Çantamın askısı koptu.
 👢|pair|per|çift|n|I bought a pair of boots.|Bir çift bot aldım.
@@ -526,7 +526,7 @@ export const DATA = `
 🌂|fold|fold|katlamak|v|Fold the umbrella when you enter.|İçeri girerken şemsiyeyi katla.
 💄|lipstick|lip-stik|ruj|n|She put on red lipstick.|Kırmızı ruj sürdü.
 💅|nail|neyl|tırnak|n|She painted her nails.|Tırnaklarını boyadı.
-💈|barber|bar-bır|berber|n|I went to the barber yesterday.|Dün berbere gittim.
+💈|haircut|her-kat|saç kesimi|n|I need a haircut.|Saçımı kestirmem lazım.
 🦷|tooth|tuut|diş|n|My tooth hurts.|Dişim ağrıyor.
 👅|tongue|tang|dil|n|I burned my tongue.|Dilimi yaktım.
 👂|ear|iir|kulak|n|He whispered in my ear.|Kulağıma fısıldadı.
@@ -553,7 +553,7 @@ export const DATA = `
 🤧|sneeze|sniiz|hapşırmak|v|Dust makes me sneeze.|Toz beni hapşırtır.
 🤕|injury|in-cı-ri|yaralanma|n|He missed the match with an injury.|Sakatlığı yüzünden maçı kaçırdı.
 🤢|nausea|no-zi-ya|mide bulantısı|n|The bus ride gave me nausea.|Otobüs yolculuğu midemi bulandırdı.
-😷|mask|mask|maske|n|Wear a mask in the hospital.|Hastanede maske tak.
+😷|contagious|kın-tey-cıs|bulaşıcı|a|The flu is contagious.|Grip bulaşıcıdır.
 🥵|sweat|svet|terlemek|v|I sweat a lot when I run.|Koşarken çok terlerim.
 🥶|shiver|şi-vır|titremek|v|She shivered in the cold wind.|Soğuk rüzgârda titredi.
 😴|nap|nep|şekerleme|n|I took a short nap.|Kısa bir şekerleme yaptım.
@@ -595,7 +595,7 @@ export const DATA = `
 🧐|curious|kyu-ri-yıs|meraklı|a|Children are curious about everything.|Çocuklar her şeyi merak eder.
 🤔|wonder|van-dır|merak etmek|v|I wonder where he is.|Nerede olduğunu merak ediyorum.
 🤨|suspicious|sıs-pi-şıs|şüpheli, şüpheci|a|He gave me a suspicious look.|Bana şüpheli bir bakış attı.
-😐|neutral|nyu-trıl|tarafsız|a|I prefer to stay neutral.|Tarafsız kalmayı tercih ederim.
+😐|indifferent|in-di-fı-rınt|kayıtsız|a|He seemed indifferent to the news.|Habere kayıtsız görünüyordu.
 😑|bored|bord|sıkılmış|a|The children were bored.|Çocuklar sıkılmıştı.
 😶|speechless|spiiç-lıs|dili tutulmuş|a|I was speechless with surprise.|Şaşkınlıktan dilim tutuldu.
 🙄|annoyed|ı-noyd|sinirlenmiş|a|She was annoyed by the noise.|Gürültüden sinirlenmişti.
@@ -633,7 +633,7 @@ export const DATA = `
 🤤|crave|kreyv|canı çekmek|v|I crave something sweet.|Canım tatlı bir şey çekiyor.
 😵|dizzy|di-zi|başı dönen|a|I felt dizzy on the boat.|Teknede başım döndü.
 🤯|astonished|ıs-to-nişt|hayrete düşmüş|a|I was astonished by the price.|Fiyat karşısında hayrete düştüm.
-🥳|party|par-ti|parti, kutlamak|n|We had a party on Saturday.|Cumartesi parti verdik.
+🥳|birthday|bört-dey|doğum günü|n|My birthday is in June.|Doğum günüm haziranda.
 🥸|disguise|dis-gayz|kılık değiştirmek|v|He disguised himself as a waiter.|Garson kılığına girdi.
 🤠|adventure|ıd-ven-çır|macera|n|The trip was a real adventure.|Gezi gerçek bir maceraydı.
 🤑|greedy|grii-di|açgözlü|a|Do not be so greedy.|Bu kadar açgözlü olma.
@@ -643,13 +643,13 @@ export const DATA = `
 👻|ghost|gost|hayalet|n|Do you believe in ghosts?|Hayaletlere inanır mısın?
 💀|skull|skal|kafatası|n|They found an old skull.|Eski bir kafatası buldular.
 👽|strange|streync|tuhaf, yabancı|a|I heard a strange noise.|Tuhaf bir ses duydum.
-🤖|robot|ro-bot|robot|n|A robot cleans the floor.|Yerleri bir robot temizliyor.
+🤖|obey|o-bey|itaat etmek|v|The dog obeys every order.|Köpek her emre itaat eder.
 💩|mess|mes|dağınıklık, pislik|n|Your room is a mess.|Odan darmadağın.
 👋|wave goodbye|veyv gud-bay|el sallamak|v|She waved goodbye from the train.|Trenden el salladı.
 🤚|halt|holt|durdurmak, durmak|v|The guard halted the car.|Bekçi arabayı durdurdu.
 ✋|raise|reyz|kaldırmak|v|Raise your hand to answer.|Cevap vermek için elini kaldır.
 👌|approve|ı-pruuv|onaylamak|v|My boss approved the plan.|Patronum planı onayladı.
-🤌|gesture|ces-çır|el hareketi, jest|n|He made a rude gesture.|Kaba bir el hareketi yaptı.
+🤌|pinch|pinç|tutam, çimdiklemek|n|Add a pinch of salt.|Bir tutam tuz ekle.
 🤏|tiny|tay-ni|minicik|a|She lives in a tiny flat.|Minicik bir dairede yaşıyor.
 ✌️|victory|vik-tı-ri|zafer|n|The team celebrated its victory.|Takım zaferini kutladı.
 🤞|hope|hop|ummak|v|I hope it does not rain.|Umarım yağmur yağmaz.
@@ -672,7 +672,6 @@ export const DATA = `
 🤝|deal|diil|anlaşma|n|They made a deal.|Bir anlaşma yaptılar.
 🙏|grateful|greyt-fıl|minnettar|a|I am grateful for your help.|Yardımın için minnettarım.
 ✍️|sign up|sayn ap|kaydolmak|v|I signed up for the course.|Kursa kaydoldum.
-🤳|selfie|sel-fi|özçekim|n|We took a selfie at the top.|Zirvede bir özçekim yaptık.
 💋|kiss|kis|öpmek|v|She kissed the baby.|Bebeği öptü.
 👶|infant|in-fınt|bebek|n|The infant slept all night.|Bebek bütün gece uyudu.
 🧒|childhood|çayld-hud|çocukluk|n|I spent my childhood in a village.|Çocukluğum bir köyde geçti.
@@ -685,7 +684,7 @@ export const DATA = `
 👭|twin|tvin|ikiz|n|She has a twin sister.|İkiz bir kız kardeşi var.
 🤰|pregnant|preg-nınt|hamile|a|She is five months pregnant.|Beş aylık hamile.
 🤱|nurture|nör-çır|büyütmek, beslemek|v|Parents nurture their children.|Anne babalar çocuklarını büyütür.
-💑|romance|ro-mens|aşk, romantizm|n|Their romance began at school.|Aşkları okulda başladı.
+💑|date|deyt|buluşma, tarih|n|They went on a date.|Bir buluşmaya gittiler.
 👰|bride|brayd|gelin|n|The bride wore white.|Gelin beyaz giydi.
 🧑‍🏫|lecture|lek-çır|ders (üniversite)|n|The lecture starts at nine.|Ders dokuzda başlıyor.
 🧑‍🎓|graduate|gre-cu-eyt|mezun olmak|v|She graduated last year.|Geçen yıl mezun oldu.
@@ -695,28 +694,28 @@ export const DATA = `
 🧑‍🏭|welder|vel-dır|kaynakçı|n|The welder wore a mask.|Kaynakçı maske taktı.
 🧑‍💼|manager|me-nı-cır|yönetici, müdür|n|I spoke to the manager.|Müdürle konuştum.
 🧑‍🔬|scientist|say-ın-tist|bilim insanı|n|The scientist tested the idea.|Bilim insanı fikri sınadı.
-🧑‍💻|programmer|pro-gre-mır|programcı|n|She works as a programmer.|Programcı olarak çalışıyor.
+🧑‍💻|bug|bag|yazılım hatası, böcek|n|There is a bug in the app.|Uygulamada bir hata var.
 🧑‍🎤|singer|sin-gır|şarkıcı|n|The singer forgot the words.|Şarkıcı sözleri unuttu.
-🧑‍🎨|artist|ar-tist|sanatçı|n|The artist painted the sea.|Sanatçı denizi resmetti.
-🧑‍🚀|astronaut|es-trı-not|astronot|n|The astronaut walked in space.|Astronot uzayda yürüdü.
+🧑‍🎨|creative|kri-yey-tiv|yaratıcı|a|She is a creative person.|Yaratıcı bir insandır.
+🧑‍🚀|gravity|gre-vı-ti|yer çekimi|n|There is no gravity in space.|Uzayda yer çekimi yoktur.
 🧑‍🚒|firefighter|fa-yır-fay-tır|itfaiyeci|n|Firefighters saved the family.|İtfaiyeciler aileyi kurtardı.
 👮|officer|o-fi-sır|memur, polis|n|An officer stopped the car.|Bir polis memuru arabayı durdurdu.
-🕵️|detective|di-tek-tiv|dedektif|n|The detective found a clue.|Dedektif bir ipucu buldu.
+🕵️|clue|kluu|ipucu|n|The police found a clue.|Polis bir ipucu buldu.
 💂|guard|gard|nöbetçi, korumak|n|A guard stood at the gate.|Kapıda bir nöbetçi duruyordu.
 🥷|stealth|stelt|gizlilik|n|The cat moved with stealth.|Kedi gizlice hareket etti.
 👷|builder|bil-dır|inşaat işçisi|n|The builders start early.|İnşaat işçileri erken başlar.
-🤴|prince|prins|prens|n|The prince rode a white horse.|Prens beyaz bir ata bindi.
-👸|princess|prin-ses|prenses|n|The princess lived in a tower.|Prenses bir kulede yaşardı.
+🤴|heir|er|vâris|n|He is the heir to the throne.|O tahtın vârisi.
+👸|royal|ro-yıl|kraliyet|a|The royal family lives here.|Kraliyet ailesi burada yaşıyor.
 🧙|wizard|vi-zırd|büyücü|n|The wizard waved his wand.|Büyücü asasını salladı.
 🧚|fairy|fe-ri|peri|n|She read a fairy tale.|Bir peri masalı okudu.
-🧛|vampire|vem-pa-yır|vampir|n|The vampire feared the sun.|Vampir güneşten korkardı.
+🧛|bite|bayt|ısırmak|v|The dog bit the postman.|Köpek postacıyı ısırdı.
 🧜|mermaid|mör-meyd|denizkızı|n|Sailors told stories of mermaids.|Denizciler denizkızı hikâyeleri anlatırdı.
 🧞|wish|viş|dilek|n|Make a wish.|Bir dilek tut.
-🧟|zombie|zom-bi|zombi|n|I walked like a zombie this morning.|Bu sabah zombi gibi yürüdüm.
+🧟|lifeless|layf-lıs|cansız|a|The town looked lifeless.|Kasaba cansız görünüyordu.
 🦸|hero|hii-ro|kahraman|n|The firefighter was a hero.|İtfaiyeci bir kahramandı.
 🦹|villain|vi-lın|kötü karakter|n|The villain escaped at the end.|Kötü adam sonunda kaçtı.
-💃|dance|dans|dans etmek|v|They danced all night.|Bütün gece dans ettiler.
-🕺|rhythm|ri-dım|ritim|n|He has a good sense of rhythm.|İyi bir ritim duygusu var.
+💃|twirl|tvörl|kendi etrafında dönmek|v|She twirled in her new dress.|Yeni elbisesiyle kendi etrafında döndü.
+🕺|lively|layv-li|canlı, hareketli|a|The music was lively.|Müzik hareketliydi.
 🧑‍🤝‍🧑|companion|kım-pen-yın|yol arkadaşı|n|He was my travel companion.|Yol arkadaşımdı.
 🗣️|shout|şaut|bağırmak|v|There is no need to shout.|Bağırmana gerek yok.
 👤|stranger|streyn-cır|yabancı|n|Do not talk to strangers.|Yabancılarla konuşma.
@@ -728,65 +727,60 @@ export const DATA = `
 🏈|tackle|te-kıl|müdahale etmek|v|He tackled the player.|Oyuncuya müdahale etti.
 ⚾|pitch|piç|saha, atış|n|The players ran onto the pitch.|Oyuncular sahaya koştu.
 🎾|serve|sörv|servis atmak|v|It is your turn to serve.|Servis sırası sende.
-🏐|volleyball|vo-li-bol|voleybol|n|We played volleyball on the beach.|Kumsalda voleybol oynadık.
-🏉|rugby|rag-bi|ragbi|n|Rugby is popular in Wales.|Ragbi Galler'de popülerdir.
+🏐|team|tiim|takım|n|Our team won the match.|Takımımız maçı kazandı.
 🎱|pool|puul|bilardo|n|We played pool after work.|İşten sonra bilardo oynadık.
 🏓|table tennis|tey-bıl te-nis|masa tenisi|n|He is good at table tennis.|Masa tenisinde iyidir.
-🏸|badminton|bed-min-tın|badminton|n|We played badminton in the garden.|Bahçede badminton oynadık.
 🥅|net|net|ağ, file|n|The ball hit the net.|Top fileye çarptı.
-🏒|hockey|ho-ki|hokey|n|Ice hockey is fast.|Buz hokeyi hızlıdır.
-⛳|golf course|golf kors|golf sahası|n|The hotel has a golf course.|Otelin bir golf sahası var.
+🏒|stick|stik|sopa, çubuk|n|He walks with a stick.|Bir sopayla yürüyor.
+⛳|lawn|loon|çim|n|He mows the lawn on Sundays.|Pazar günleri çimleri biçer.
 🏹|archery|ar-çı-ri|okçuluk|n|She won a medal in archery.|Okçulukta madalya kazandı.
 🎣|fishing|fi-şing|balık tutma|n|We went fishing at dawn.|Şafakta balığa çıktık.
-🥊|boxing|bok-sing|boks|n|He took up boxing.|Boksa başladı.
+🥊|opponent|ı-po-nınt|rakip|n|He beat his opponent easily.|Rakibini kolayca yendi.
 🥋|martial art|mar-şıl art|dövüş sanatı|n|Judo is a martial art.|Judo bir dövüş sanatıdır.
 🎽|athlete|et-liit|sporcu|n|She is a talented athlete.|Yetenekli bir sporcu.
-🥇|champion|çem-pi-yın|şampiyon|n|She is the world champion.|O dünya şampiyonu.
+🥇|winner|vi-nır|kazanan|n|The winner gets a bike.|Kazanan bir bisiklet alacak.
 🥈|runner-up|ra-nır ap|ikinci|n|He was the runner-up.|İkinci oldu.
 🥉|third|törd|üçüncü|a|They finished third.|Üçüncü oldular.
 🏆|trophy|tro-fi|kupa|n|The captain lifted the trophy.|Kaptan kupayı kaldırdı.
-🏅|medal|me-dıl|madalya|n|She won a gold medal.|Altın madalya kazandı.
+🏅|prize|prayz|ödül|n|She won first prize.|Birincilik ödülünü kazandı.
 🎖️|award|ı-vord|ödül|n|He received an award.|Bir ödül aldı.
 🏋️|lift|lift|kaldırmak|v|Can you lift this box?|Bu kutuyu kaldırabilir misin?
 🤼|wrestle|re-sıl|güreşmek|v|The boys wrestled on the grass.|Çocuklar çimlerde güreşti.
 🤺|fencing|fen-sing|eskrim|n|Fencing needs quick feet.|Eskrim hızlı ayak ister.
-🏇|jockey|co-ki|jokey|n|The jockey fell off the horse.|Jokey attan düştü.
+🏇|saddle|se-dıl|eyer|n|He sat firmly in the saddle.|Eyerde sağlam oturdu.
 🏊|swim|svim|yüzmek|v|I swim twice a week.|Haftada iki kez yüzerim.
 🤽|water polo|vo-tır po-lo|su topu|n|He plays water polo.|Su topu oynuyor.
 🚴|cyclist|say-klist|bisikletçi|n|A cyclist passed us.|Bir bisikletçi yanımızdan geçti.
 🤹|juggle|ca-gıl|hokkabazlık yapmak|v|He can juggle five balls.|Beş topla hokkabazlık yapabilir.
 🎯|target|tar-gıt|hedef|n|The arrow hit the target.|Ok hedefi vurdu.
 🪁|kite|kayt|uçurtma|n|We flew a kite on the hill.|Tepede uçurtma uçurduk.
-🎳|bowling|bo-ling|bovling|n|We went bowling on Friday.|Cuma günü bovlinge gittik.
-🎮|console|kon-sol|oyun konsolu|n|He got a new console.|Yeni bir oyun konsolu aldı.
-🕹️|joystick|coy-stik|oyun kolu|n|Move the joystick left.|Oyun kolunu sola it.
+🎳|knock down|nok daun|devirmek|v|The wind knocked down the fence.|Rüzgâr çiti devirdi.
+🎮|level|le-vıl|seviye|n|I reached the last level.|Son seviyeye ulaştım.
 ♟️|chess|çes|satranç|n|We play chess on Sundays.|Pazarları satranç oynarız.
-🃏|joker|co-kır|joker|n|I had the joker in my hand.|Elimde joker vardı.
+🃏|trick|trik|numara, hile|n|He showed us a card trick.|Bize bir kart numarası gösterdi.
 🎰|gamble|gem-bıl|kumar oynamak|v|He never gambles.|Asla kumar oynamaz.
-🎭|theatre|ti-yı-tır|tiyatro|n|We went to the theatre.|Tiyatroya gittik.
+🎭|perform|pır-form|sahnelemek, sergilemek|v|They performed a new play.|Yeni bir oyun sahnelediler.
 🎬|scene|siin|sahne (film)|n|The last scene made me cry.|Son sahne beni ağlattı.
-🎤|microphone|may-krı-fon|mikrofon|n|Speak into the microphone.|Mikrofona konuş.
+🎤|speech|spiiç|konuşma|n|He gave a short speech.|Kısa bir konuşma yaptı.
 🎧|headphones|hed-fonz|kulaklık|n|I forgot my headphones.|Kulaklığımı unuttum.
 🎼|compose|kım-poz|bestelemek|v|He composed the music himself.|Müziği kendisi besteledi.
-🎹|piano|pi-ye-no|piyano|n|She plays the piano well.|Piyanoyu iyi çalıyor.
+🎹|rehearse|ri-hörs|prova yapmak|v|The band rehearsed all week.|Grup bütün hafta prova yaptı.
 🥁|drum|dram|davul|n|He plays the drums in a band.|Bir grupta davul çalıyor.
-🎷|saxophone|sek-sı-fon|saksafon|n|He plays the saxophone.|Saksafon çalıyor.
-🎺|trumpet|tram-pıt|trompet|n|The trumpet was very loud.|Trompet çok gürültülüydü.
-🎸|guitar|gi-tar|gitar|n|He taught himself the guitar.|Gitarı kendi kendine öğrendi.
+🎺|blast|blast|gürültülü ses, patlama|n|A blast of music came from the car.|Arabadan gürültülü bir müzik geldi.
+🎸|strum|stram|tıngırdatmak|v|He strummed an old song.|Eski bir şarkıyı tıngırdattı.
 🎻|violin|vay-ı-lin|keman|n|She practises the violin daily.|Her gün keman çalışır.
 🪕|string|string|tel, ip|n|A string of the guitar broke.|Gitarın bir teli koptu.
-🪗|accordion|ı-kor-di-yın|akordeon|n|An old man played the accordion.|Yaşlı bir adam akordeon çaldı.
 🪘|beat|biit|ritim tutmak, yenmek|v|He beat the drum slowly.|Davula yavaşça vurdu.
 🎨|paint|peynt|boyamak, resim yapmak|v|She paints in her free time.|Boş zamanında resim yapar.
 🖌️|brush|braş|fırça|n|Wash the brush after painting.|Boyadıktan sonra fırçayı yıka.
 🖍️|crayon|krey-on|pastel boya|n|The child drew with crayons.|Çocuk pastel boyayla çizdi.
-📷|camera|kem-ra|fotoğraf makinesi|n|He always carries a camera.|Her zaman fotoğraf makinesi taşır.
+📷|shoot|şuut|çekim yapmak, ateş etmek|v|They shot the film in Rome.|Filmi Roma'da çektiler.
 📸|snapshot|snep-şot|anlık fotoğraf|n|I took a snapshot of the view.|Manzaranın bir fotoğrafını çektim.
-🎥|film|film|film çekmek|v|They filmed the wedding.|Düğünü filme aldılar.
+🎥|director|di-rek-tır|yönetmen|n|The director won an award.|Yönetmen bir ödül kazandı.
 🎞️|reel|riil|makara|n|The old reel was damaged.|Eski makara hasarlıydı.
 🎟️|admission|ıd-mi-şın|giriş (ücreti)|n|Admission is free.|Giriş ücretsiz.
 🎉|congratulate|kın-gre-çu-leyt|tebrik etmek|v|I congratulated her on the result.|Sonuç için onu tebrik ettim.
-🎊|festival|fes-ti-vıl|festival|n|The town holds a festival in May.|Kasaba mayısta festival düzenliyor.
+🎊|festive|fes-tiv|şenlikli|a|The streets look festive.|Sokaklar şenlikli görünüyor.
 📱|device|di-vays|cihaz|n|This device saves energy.|Bu cihaz enerji tasarrufu sağlıyor.
 📲|download|daun-lod|indirmek|v|I downloaded the app last night.|Uygulamayı dün gece indirdim.
 💻|laptop|lep-top|dizüstü bilgisayar|n|I left my laptop at work.|Dizüstü bilgisayarımı işte bıraktım.
@@ -796,34 +790,34 @@ export const DATA = `
 🖱️|click|klik|tıklamak|v|Click the green button.|Yeşil düğmeye tıkla.
 💽|storage|sto-ric|depolama|n|My phone has no storage left.|Telefonumda depolama alanı kalmadı.
 💾|save|seyv|kaydetmek, biriktirmek|v|Save the file before you close it.|Kapatmadan önce dosyayı kaydet.
-💿|disc|disk|disk|n|The film came on a disc.|Film bir diskte geldi.
+💿|scratch|skreç|çizmek, kaşımak|v|The cat scratched the sofa.|Kedi kanepeyi çizdi.
 📼|tape|teyp|bant, kaset|n|We found an old video tape.|Eski bir video kaseti bulduk.
 📹|record|ri-kord|kaydetmek (ses, görüntü)|v|She recorded the whole concert.|Bütün konseri kaydetti.
 📺|broadcast|brod-kast|yayın, yayınlamak|n|The match will be broadcast live.|Maç canlı yayınlanacak.
-📻|radio|rey-di-yo|radyo|n|He listens to the radio in the car.|Arabada radyo dinler.
+📻|listener|li-sı-nır|dinleyici|n|The show has many listeners.|Programın çok dinleyicisi var.
 🎙️|interview|in-tır-vyu|röportaj, mülakat|n|I have a job interview tomorrow.|Yarın bir iş görüşmem var.
 🎚️|adjust|ı-cast|ayarlamak|v|Adjust the seat before you drive.|Sürmeden önce koltuğu ayarla.
-🎛️|control|kın-trol|kontrol etmek|v|He could not control the car.|Arabayı kontrol edemedi.
+🎛️|knob|nob|çevirmeli düğme|n|Turn the knob to the right.|Düğmeyi sağa çevir.
 ☎️|landline|lend-layn|sabit hat|n|Few homes have a landline now.|Artık çok az evde sabit hat var.
 📞|receiver|ri-sii-vır|ahize, alıcı|n|He put down the receiver.|Ahizeyi yerine koydu.
 📟|obsolete|ob-sı-liit|modası geçmiş|a|That machine is obsolete now.|O makinenin artık modası geçti.
 📠|transmit|trenz-mit|iletmek|v|The tower transmits the signal.|Kule sinyali iletiyor.
 🔍|search|sörç|aramak|v|I searched everywhere for my keys.|Anahtarlarımı her yerde aradım.
-📡|signal|sig-nıl|sinyal|n|There is no signal in the tunnel.|Tünelde sinyal yok.
-⏰|alarm|ı-larm|alarm|n|My alarm did not ring.|Alarmım çalmadı.
+📡|coverage|ka-vı-ric|kapsama|n|There is no coverage in the village.|Köyde kapsama yok.
+⏰|wake up|veyk ap|uyanmak|v|I wake up at six.|Altıda uyanırım.
 ⏲️|timer|tay-mır|zamanlayıcı|n|Set the timer for ten minutes.|Zamanlayıcıyı on dakikaya kur.
-🕰️|antique|en-tiik|antika|a|She collects antique clocks.|Antika saat biriktiriyor.
+🕰️|old-fashioned|old fe-şınd|eski moda|a|He wears old-fashioned hats.|Eski moda şapkalar takar.
 ⌚|wrist|rist|bilek|n|He wears a watch on his left wrist.|Saatini sol bileğine takar.
 ⌛|expire|ik-spa-yır|süresi dolmak|v|My passport expires in May.|Pasaportumun süresi mayısta doluyor.
 ⏳|patience|pey-şıns|sabır|n|Teaching needs a lot of patience.|Öğretmenlik çok sabır ister.
-📝|note|not|not|n|I left a note on the fridge.|Buzdolabına bir not bıraktım.
+📝|jot down|cot daun|not almak|v|Jot down the address.|Adresi not al.
 ✏️|pencil|pen-sıl|kurşun kalem|n|Write it in pencil first.|Önce kurşun kalemle yaz.
 ✒️|ink|ink|mürekkep|n|The printer is out of ink.|Yazıcının mürekkebi bitmiş.
 🖋️|signature|sig-nı-çır|imza|n|We need your signature here.|Buraya imzanız gerekiyor.
 🖊️|underline|an-dır-layn|altını çizmek|v|Underline the important words.|Önemli kelimelerin altını çiz.
 📁|folder|fol-dır|klasör|n|Put the papers in the blue folder.|Kâğıtları mavi klasöre koy.
 📂|organise|or-gı-nayz|düzenlemek|v|She organised her desk.|Masasını düzenledi.
-🗂️|category|ke-tı-gı-ri|kategori|n|Which category does this belong to?|Bu hangi kategoriye giriyor?
+🗂️|sort|sort|ayırmak, sınıflandırmak|v|Sort the papers by date.|Kâğıtları tarihe göre ayır.
 📅|appointment|ı-poynt-mınt|randevu|n|I have a dentist appointment at three.|Saat üçte dişçi randevum var.
 🗒️|draft|draft|taslak|n|This is only the first draft.|Bu yalnızca ilk taslak.
 📇|contact|kon-tekt|iletişim kurmak, kişi|v|Contact me if you need help.|Yardıma ihtiyacın olursa benimle iletişime geç.
@@ -833,7 +827,7 @@ export const DATA = `
 📋|checklist|çek-list|kontrol listesi|n|I made a checklist for the trip.|Gezi için bir kontrol listesi yaptım.
 📍|location|lo-key-şın|konum|n|Send me your location.|Bana konumunu gönder.
 🖇️|attach|ı-teç|eklemek, iliştirmek|v|I attached the photo to the email.|Fotoğrafı e-postaya ekledim.
-🗃️|archive|ar-kayv|arşiv|n|The old files are in the archive.|Eski dosyalar arşivde.
+🗃️|store|stor|saklamak, depolamak|v|Store the files in a dry place.|Dosyaları kuru bir yerde sakla.
 🗄️|cabinet|ke-bi-nıt|dolap|n|The glasses are in the cabinet.|Bardaklar dolapta.
 📓|notebook|not-buk|defter|n|I write new words in a notebook.|Yeni kelimeleri bir deftere yazarım.
 📔|diary|day-ı-ri|günlük|n|She keeps a diary.|Günlük tutuyor.
@@ -850,7 +844,6 @@ export const DATA = `
 📄|page|peyc|sayfa|n|Turn the page.|Sayfayı çevir.
 📑|summary|sa-mı-ri|özet|n|Write a short summary.|Kısa bir özet yaz.
 ✉️|envelope|en-vı-lop|zarf|n|Put the letter in an envelope.|Mektubu bir zarfa koy.
-📧|email|ii-meyl|e-posta|n|I will send you an email.|Sana bir e-posta göndereceğim.
 📨|receive|ri-siiv|almak (gönderilen şeyi)|v|Did you receive my message?|Mesajımı aldın mı?
 📩|reply|ri-play|yanıtlamak|v|He never replies on time.|Hiç zamanında yanıtlamaz.
 📤|send|send|göndermek|v|Send me the photos.|Bana fotoğrafları gönder.
@@ -858,7 +851,7 @@ export const DATA = `
 📫|mailbox|meyl-boks|posta kutusu|n|There is a letter in the mailbox.|Posta kutusunda bir mektup var.
 📪|empty|emp-ti|boş|a|The bottle is empty.|Şişe boş.
 📭|vacant|vey-kınt|boş (yer, oda)|a|The flat has been vacant for months.|Daire aylardır boş.
-📮|post|post|postalamak|v|I posted the card yesterday.|Kartı dün postaladım.
+📮|mail|meyl|postayla göndermek|v|I mailed the letter today.|Mektubu bugün postaladım.
 🗳️|vote|vot|oy vermek|v|We voted for the new name.|Yeni isim için oy verdik.
 💌|invitation|in-vi-tey-şın|davetiye|n|Thank you for the invitation.|Davetiye için teşekkürler.
 💰|wealth|velt|servet|n|Health is better than wealth.|Sağlık servetten iyidir.
@@ -887,9 +880,9 @@ export const DATA = `
 💖|precious|pre-şıs|değerli|a|Time is precious.|Zaman değerlidir.
 💘|crush|kraş|platonik aşk, ezmek|n|He had a crush on his neighbour.|Komşusundan hoşlanıyordu.
 ☮️|peace|piis|barış|n|Everyone wants peace.|Herkes barış istiyor.
-⚛️|atom|e-tım|atom|n|Everything is made of atoms.|Her şey atomlardan oluşur.
+⚛️|particle|par-ti-kıl|parçacık|n|Dust particles floated in the light.|Işıkta toz parçacıkları uçuşuyordu.
 ♾️|endless|end-lıs|sonsuz|a|The road seemed endless.|Yol sonsuz gibiydi.
-☢️|radiation|rey-di-yey-şın|radyasyon|n|The suit protects against radiation.|Giysi radyasyona karşı korur.
+☢️|harmful|harm-fıl|zararlı|a|Too much sun is harmful.|Fazla güneş zararlıdır.
 ☣️|hazard|he-zırd|tehlike|n|Smoking is a health hazard.|Sigara sağlık için bir tehlikedir.
 📴|switch off|sviç of|kapatmak|v|Switch off the lights.|Işıkları kapat.
 📳|vibrate|vay-breyt|titreşmek|v|My phone vibrated in my pocket.|Telefonum cebimde titredi.
@@ -940,7 +933,7 @@ export const DATA = `
 🔄|update|ap-deyt|güncellemek|v|Update the app first.|Önce uygulamayı güncelle.
 🔃|rotate|ro-teyt|döndürmek|v|Rotate the photo to the left.|Fotoğrafı sola döndür.
 🎵|tune|tyuun|ezgi|n|I cannot forget that tune.|O ezgiyi unutamıyorum.
-🎶|melody|me-lı-di|melodi|n|The song has a simple melody.|Şarkının basit bir melodisi var.
+🎶|hum|ham|mırıldanmak|v|She hummed a song.|Bir şarkı mırıldandı.
 ➕|add|ed|eklemek|v|Add some salt to the soup.|Çorbaya biraz tuz ekle.
 ➖|subtract|sıb-trekt|çıkarmak (matematik)|v|Subtract five from twelve.|On ikiden beşi çıkar.
 ➗|divide|di-vayd|bölmek|v|Divide the cake into eight.|Pastayı sekize böl.
@@ -962,7 +955,6 @@ export const DATA = `
 💭|imagine|i-me-cin|hayal etmek|v|Imagine a world without cars.|Arabasız bir dünya hayal et.
 🗯️|complain|kım-pleyn|şikâyet etmek|v|He complains about everything.|Her şeyden şikâyet eder.
 ♠️|spade|speyd|maça, bel küreği|n|I played the ace of spades.|Maça asını oynadım.
-♣️|club|klab|kulüp, sinek|n|She joined a book club.|Bir kitap kulübüne katıldı.
 ♥️|courage|ka-ric|cesaret|n|It takes courage to say sorry.|Özür dilemek cesaret ister.
 ♦️|diamond|day-mınd|elmas, karo|n|The ring has a small diamond.|Yüzükte küçük bir elmas var.
 🎴|deck|dek|deste, güverte|n|Bring a deck of cards.|Bir deste kart getir.

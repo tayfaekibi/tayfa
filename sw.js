@@ -4,7 +4,7 @@
 //   ve uygulama kendini yeniler.
 // - Fotoğraflar da telefonda saklanır, ikinci açılışta internetten tekrar indirilmez.
 // - Bildirime dokununca ilgili ekran açılır.
-const CACHE = 'tayfa-v3.35.0';
+const CACHE = 'tayfa-v3.36.0';
 const PHOTO_CACHE = 'tayfa-foto-v1';
 const ROUTE_CACHE = 'tayfa-yonlendirme';
 const MAX_PHOTOS = 600;
@@ -21,6 +21,15 @@ self.addEventListener('install', (e) => {
     const c = await caches.open(CACHE);
     // HTTP önbelleğini atla, en yeni dosyaları al
     await c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })));
+    // Daha önce seçilmiş kelime dilleri (kelimeler-de.js vb.) yeni sürümde de telefonda kalsın: taze kopyasını indir
+    try {
+      const seen = new Set();
+      for (const k of await caches.keys()) {
+        if (!k.startsWith('tayfa-v') || k === CACHE) continue;
+        for (const r of await (await caches.open(k)).keys()) { const m = r.url.match(/kelimeler-[a-z]{2}\.js$/); if (m && !/kelimeler-en\.js$/.test(r.url)) seen.add(r.url); }
+      }
+      await Promise.all([...seen].map((u) => fetch(new Request(u, { cache: 'reload' })).then((res) => (res.ok ? c.put(u, res) : null)).catch(() => null)));
+    } catch (_) { /* */ }
     await self.skipWaiting();
   })());
 });
