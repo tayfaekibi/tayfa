@@ -2935,7 +2935,7 @@ body.qg-on #app .tabbar { opacity: .4; transition: opacity .2s; }
 .bg-card { position: relative; height: 88px; padding: 0 58px 0 14px; align-items: center; }
 .bg-g { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .bg-cat { font-size: 10px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase; color: #FFB59E; line-height: 13px; }
-.bg-s { font-size: 14px; font-weight: 600; line-height: 18px; letter-spacing: -.1px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; text-wrap: pretty; }
+.bg-s { font-size: 14px; font-weight: 600; line-height: 18px; letter-spacing: -.1px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; text-wrap: wrap; } /* satırlar okun yanına kadar dolar */
 .bg-go { position: absolute; right: 10px; bottom: 10px; width: 38px; height: 38px; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); color: #FFF; }
 .bg-go svg { width: 19px; height: 19px; }
 .bg-go:active { background: rgba(255,255,255,.42); }
