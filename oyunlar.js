@@ -876,7 +876,7 @@ function drawGame0() {
       <b>${st.score[oppIdx]} <i>–</i> ${st.score[meIdx]}</b>
       <span class="nm r">${p === -1 ? esc(nameOf(g.players[0])) : 'Sen'}</span>${avatar(nameOf(g.players[meIdx]), g.players[meIdx]).replace('class="av ', `class="av ${turnAv(meIdx)} `)}
     </div>
-    <div class="g-trow">${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? (G.sel != null ? 'Gideceği yere dokun' : 'Taşını sürükle ya da seç') : 'Sıra sende · zar at'}</span>` : ''}<span id="g-watch-slot"></span></div>
+    <div class="g-trow">${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? 'Taşını sürükle' : 'Sıra sende · zar at'}</span>` : ''}<span id="g-watch-slot"></span></div>
     <div class="board ${G.busy ? 'busy' : ''}">
       <div class="row">${half(TOP.slice(0, 6), true)}<div class="bar-col"><div class="bar-slot">${barStack(oppIdx)}</div></div>${half(TOP.slice(6), true)}
         <div class="off-col"><div class="off-slot">${base.off[oppIdx] ? `<span class="off-n c${oppIdx}">${base.off[oppIdx]}</span>` : ''}</div></div></div>
@@ -885,7 +885,7 @@ function drawGame0() {
       <div class="row">${half(BOTTOM.slice(0, 6), false)}<button class="bar-col ${barCan ? 'can' : ''} ${String(G.sel) === 'bar' ? 'selbar' : ''}" data-pt="bar" aria-label="Kırık taşlar"><div class="bar-slot">${barStack(meIdx)}</div></button>${half(BOTTOM.slice(6), false)}
         <button class="off-col ${offTgt ? 'tgt' : offSum ? 'tgt2' : ''}" data-pt="off" aria-label="Taş topla"><div class="off-slot">${base.off[meIdx] ? `<span class="off-n c${meIdx}">${base.off[meIdx]}</span>` : ''}</div></button></div>
     </div>
-    ${rolled && G.sel != null ? '<div class="g-legend"><span><i class="g"></i>Yeşil: tek zar</span><span><i class="r"></i>Kırmızı: iki zar toplamı</span></div>' : ''}
+    ${rolled && legal.maxLen > 0 ? '<div class="g-legend"><span><i class="g"></i>Yeşil: tek zar</span><span><i class="r"></i>Kırmızı: iki zar toplamı</span></div>' : ''}
     ${lastInfo && !rolled && !oppRolling && g.status === 'active' ? `<p class="small" style="text-align:center">${lastInfo}</p>` : ''}
     ${offerCard}
     ${status}
@@ -919,26 +919,18 @@ function drawGame0() {
     }
     G.done = done; G.sel = null; drawGame();
   });
+  // Taş yalnız sürükleyerek oynanır. Dokunuş yalnız toplamada işe yarar: tek seçeneği toplamak olan taş dokununca toplanır.
+  // Başka bir oynanabilir taşa dokunulursa taş hafifçe kıpırdar (sürüklenmesi gerektiğini gösterir).
   box.querySelectorAll('[data-pt]').forEach((el) => el.onclick = () => {
     if (Date.now() - (G.dragAt || 0) < 350) return; // sürüklemenin ardından gelen dokunuş sayılmaz
     const k = el.dataset.pt;
-    if (G.sel != null && targetSet.has(k)) {
-      const mv = targets.filter((m) => String(m.to) === k).sort((a, b) => a.die - b.die)[0];
-      G.done.push(mv); G.sel = null;
-      drawGame(); return;
+    if (!fromSet.has(k)) return;
+    if (k !== 'bar' && onlyOff(k)) {
+      G.done.push(next.filter((m) => String(m.from) === k).sort((a, b) => a.die - b.die)[0]); G.sel = null;
+      drawGame(); landFx('off'); return;
     }
-    if (G.sel != null && sumMap.has(k)) { // iki zarı birden oyna
-      G.done.push(...sumMap.get(k).seq); G.sel = null;
-      drawGame(); return;
-    }
-    if (fromSet.has(k)) {
-      if (k !== 'bar' && onlyOff(k)) { // tek seçeneği toplamak: dokununca toplanır
-        G.done.push(next.filter((m) => String(m.from) === k).sort((a, b) => a.die - b.die)[0]); G.sel = null;
-        drawGame(); landFx('off'); return;
-      }
-      G.sel = String(G.sel) === k ? null : (k === 'bar' ? 'bar' : +k); drawGame(); return;
-    }
-    if (G.sel != null) { G.sel = null; drawGame(); }
+    const ck = [...el.querySelectorAll('.ck')].pop();
+    if (ck) { ck.classList.remove('ck-nudge'); void ck.offsetWidth; ck.classList.add('ck-nudge'); }
   });
   bindCheckerDrag(box, { g, legal, next, fromSet });
 }
@@ -956,12 +948,17 @@ function bindCheckerDrag(box, { g, legal, next, fromSet }) {
   const LIFT = 30, TOL = 10;
   board.addEventListener('pointerdown', (e) => {
     if ((G.drag && Date.now() - G.drag.t < 8000) || G.busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (document.documentElement.classList.contains('rot-l') || document.documentElement.classList.contains('rot-r')) return; // yan tutulan telefonda yalnız dokunarak oynanır
     const el = e.target.closest?.('[data-pt]'); if (!el || !board.contains(el)) return;
     const k = el.dataset.pt; if (!fromSet.has(k)) return;
     const ck = [...el.querySelectorAll('.ck')].pop(); if (!ck) return;
     const d = G.drag = { id: e.pointerId, k, el, ck, x0: e.clientX, y0: e.clientY, t: Date.now(), on: false, stamp: g.updated_at, hov: null, targets: [] };
     const stop = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); };
+    // Telefon yan tutulurken sayfa ters yöne döndürülmüş durur (ekran dik görünsün diye). Parmağın ekran koordinatı
+    // sayfanın kendi koordinatına çevrilir; "yukarı" da kullanıcının gördüğü yukarıdır.
+    const hc = document.documentElement.classList, rot = hc.contains('rot-l') ? 'l' : hc.contains('rot-r') ? 'r' : '';
+    const bw = document.body.offsetWidth, bh = document.body.offsetHeight;
+    const toLocal = (X, Y) => (rot === 'l' ? { x: bw - Y, y: X } : rot === 'r' ? { x: Y, y: bh - X } : { x: X, y: Y });
+    const toScreen = (x, y) => (rot === 'l' ? { x: y, y: bw - x } : rot === 'r' ? { x: bh - y, y: x } : { x, y });
     const place = (x, y) => { d.f.style.transform = `translate3d(${x - d.w / 2}px, ${y - d.h / 2}px, 0) scale(1.2)`; };
     const begin = () => {
       d.on = true;
@@ -1005,9 +1002,9 @@ function bindCheckerDrag(box, { g, legal, next, fromSet }) {
         begin();
       }
       ev.preventDefault();
-      const x = ev.clientX, y = ev.clientY - LIFT;
-      place(x, y);
-      const t = hit(x, y);
+      const l = toLocal(ev.clientX, ev.clientY);
+      place(l.x, l.y - LIFT);
+      const sp = toScreen(l.x, l.y - LIFT), t = hit(sp.x, sp.y);
       if (t !== d.hov) { d.hov?.el.classList.remove('drop'); t?.el.classList.add('drop'); d.hov = t; }
     };
     const finish = (apply) => {
@@ -1024,7 +1021,8 @@ function bindCheckerDrag(box, { g, legal, next, fromSet }) {
       // geçersiz yere bırakıldı: taş yerine geri kayar
       d.hov?.el.classList.remove('drop');
       d.f.style.transition = 'transform .16s ease-out';
-      d.f.style.transform = `translate3d(${d.r0.left}px, ${d.r0.top}px, 0) scale(1)`;
+      const home = toLocal(d.r0.left + d.r0.width / 2, d.r0.top + d.r0.height / 2);
+      d.f.style.transform = `translate3d(${home.x - d.w / 2}px, ${home.y - d.h / 2}px, 0) scale(1)`;
       setTimeout(() => { d.f.remove(); G.drag = null; G.sel = null; if (document.getElementById('g-body')) drawGame(); }, 170);
     };
     const up = (ev) => { if (ev.pointerId === d.id) finish(true); };

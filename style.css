@@ -2768,3 +2768,13 @@ body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !impor
 .ck-land { animation: ckLand .17s ease-out; }
 .btn.off-all { background: #1F9D55; border-color: #1F9D55; color: #FFF; margin-bottom: 8px; }
 .btn.off-all:active { background: #18814A; }
+
+/* ---- 3.46: sekme geçişi kopyasız (yeni içerik 18 px kayıp belirir), harita bulanıktan nete + ilk girişte süzülme, tavlada yalnız sürükleme ---- */
+.map-pin.pin-in { animation: pinFade .25s ease-out both; }
+.map-pin.pin-in .map-pin-img { animation: pinPop .32s cubic-bezier(.2,1.4,.3,1) both; }
+@keyframes pinFade { from { opacity: 0; } }
+@keyframes pinPop { from { transform: scale(.6); } }
+@keyframes ckNudge { 0%, 100% { transform: none; } 35% { transform: translateY(-5px) scale(1.08); } 70% { transform: translateY(2px); } }
+.ck.ck-nudge { animation: ckNudge .32s ease-out; }
+.pt.top .ck.ck-nudge { animation-name: ckNudgeDown; }
+@keyframes ckNudgeDown { 0%, 100% { transform: none; } 35% { transform: translateY(5px) scale(1.08); } 70% { transform: translateY(-2px); } }

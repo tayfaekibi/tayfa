@@ -10,20 +10,25 @@ const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const SAT_STYLE = {
   version: 8,
   sources: {
+    // Aynı görüntünün 3 basamak düşük çözünürlüklü hali: az sayıda kare olduğu için hemen dolar, büyütüldüğü için bulanık görünür.
+    // Net kareler gelene kadar boş zemin yerine bu görünür; harita "bulanıktan nete" gelir.
+    satlow: { type: 'raster', tileSize: 2048, maxzoom: 14, tiles: [ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
     sat: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}'],
       attribution: 'Uydu: Esri, Maxar, Earthstar Geographics ve GIS kullanıcı topluluğu' },
     roads: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
     places: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] },
   },
   // Yollar ve yer adları, uydu görüntüsü tamamlanınca açılır (revealMap); kareler yumuşakça belirir
-  layers: [{ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 250 } },
+  layers: [{ id: 'satlow', type: 'raster', source: 'satlow', paint: { 'raster-fade-duration': 180 } },
+    { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 250 } },
     { id: 'roads', type: 'raster', source: 'roads', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250 } },
     { id: 'places', type: 'raster', source: 'places', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250 } }],
 };
 // Harita, ilk görüntü tamamen inene kadar (en geç 4 sn) gizli bekler, sonra tek parça halinde belirir.
 // Uydu katmanı bitince yol ve yer adı katmanları açılır; stil değişince (Yol/Uydu) aynısı tekrarlanır.
 function revealMap(m) {
-  const c = m.getContainer(); c.classList.add('map-wait');
+  // Uydu görünümünde harita gizlenmez: önce bulanık kareler, üstüne net kareler gelir. Yol görünümü (çizim) hazır olunca tek parça belirir.
+  const c = m.getContainer(); if (mapKind() !== 'uydu') c.classList.add('map-wait');
   const on = () => c.classList.remove('map-wait');
   const overlays = () => {
     try { // harita bu arada kapatılmış olabilir (başka sekmeye geçildi)
@@ -207,9 +212,11 @@ function camFor(all) {
   if (!all.length) return { center: TR_CENTER, zoom: 4.6 };
   if (all.length === 1) return { center: all[0], zoom: 10 };
   const xs = all.map((c) => c[0]), ys = all.map((c) => c[1]);
-  return { bounds: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], fitBoundsOptions: { padding: 60, maxZoom: 11 } };
+  // üstte başlık ve düğmeler, altta menü çubuğu var: iğneler onların altında kalmasın
+  return { bounds: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], fitBoundsOptions: { padding: { top: 200, bottom: 130, left: 56, right: 112 }, maxZoom: 11 } };
 }
-let mapSeq = 0;
+let mapSeq = 0, mapFlown = false;
+const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || /\brot-[lr]\b/.test(document.documentElement.className); } catch (_) { return false; } };
 async function drawMap() {
   const seq = ++mapSeq; // art arda iki çizim başlarsa yalnız sonuncusu harita kurar
   const box = document.getElementById('al-body');
@@ -237,6 +244,22 @@ async function drawMap() {
   const cam = saved ? { center: saved.c, zoom: saved.z } : camFor(allOf(data));
   if (map) { try { map.remove(); } catch (_) { /* */ } }
   const mine = map = new ml.Map({ container: 'map', style: styleFor(mapKind()), ...cam, attributionControl: { compact: true } }); attribI(map); revealMap(map);
+  // Oturumdaki ilk açılış: harita 3 basamak uzaktan başlar ve asıl görünüme süzülür (1,3 sn). Sonraki girişlerde doğrudan yerinde açılır.
+  let flying = false, afterFly = null;
+  if (!mapFlown && !calm()) {
+    mapFlown = true;
+    const tz = map.getZoom(), tc = map.getCenter(), z0 = Math.max(4, tz - 3);
+    if (tz - z0 >= 0.8) {
+      flying = true;
+      map.jumpTo({ zoom: z0 });
+      const end = () => { if (!flying) return; flying = false; mine.off('moveend', arrived); if (map === mine) afterFly?.(); };
+      // yeniden boyutlanma da "hareket bitti" olayı gönderir; yalnız hedefe varınca (ya da yeni bir hedef verilince) bitmiş sayılır
+      const arrived = () => { if (Math.abs(mine.getZoom() - tz) < 0.03 || !mine.isEasing()) end(); };
+      setTimeout(() => { if (map !== mine) return; mine.easeTo({ center: tc, zoom: tz, duration: 1300, easing: (t) => 1 - Math.pow(1 - t, 3) }); mine.on('moveend', arrived); }, 140);
+      setTimeout(end, 2200); // hareket olayı gelmese de iğneler mutlaka çizilir
+    }
+  }
+  mapFlown = true;
   addKindToggle(box.querySelector('.map-wrap'), map);
   addLiveLocation(ml, map, box.querySelector('.map-wrap'));
   map.touchPitch?.disable?.(); map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
@@ -262,8 +285,9 @@ async function drawMap() {
     el.innerHTML = `<span class="map-pin-img nosave" style="${thumb ? `background-image:url('${url(thumb)}')` : ''}"></span>${n > 1 || cls === '' ? `<span class="map-pin-n">${n}</span>` : ''}`;
     return el;
   };
+  let firstPins = true;
   const drawPins = () => {
-    if (!map) return;
+    if (!map || map !== mine || flying) return; // süzülürken iğne çizilmez; varınca belirir
     markers.forEach((m) => m.remove()); markers = [];
     const R = 46; // piksel: bundan yakın noktalar tek iğne olur
     const groups = [];
@@ -297,21 +321,25 @@ async function drawMap() {
           map.fitBounds(b, { padding: 80, maxZoom: Math.max(map.getZoom() + 2, 12), duration: 500 });
         };
       }
+      if (firstPins) el.classList.add('pin-in');
       markers.push(new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat(ll).addTo(map));
     }
+    firstPins = false;
   };
+  afterFly = () => { drawPins(); saveView(mine, sigNow); };
+  let sigNow = '';
   map.on('zoomend', drawPins);
   map.once('load', drawPins);
   drawPins();
   // Saklı görünümle açıldıysa ve o günden beri yeni bir yer eklendiyse (ya da silindiyse) hepsini gösterecek şekilde yumuşakça kayar
   const all = allOf(data);
-  const sig = all.map((c) => c.map((x) => x.toFixed(4)).join(',')).sort().join(';');
+  const sig = sigNow = all.map((c) => c.map((x) => x.toFixed(4)).join(',')).sort().join(';');
   if (saved && saved.sig !== sig && all.length) {
     const c = camFor(all);
     if (c.bounds) map.fitBounds(c.bounds, { ...c.fitBoundsOptions, duration: 700 }); else map.easeTo({ center: c.center, zoom: c.zoom, duration: 700 });
   }
-  map.on('moveend', () => { if (map === mine) saveView(mine, sig); });
-  if (!saved) saveView(mine, sig);
+  map.on('moveend', () => { if (map === mine && !flying) saveView(mine, sig); });
+  if (!saved && !flying) saveView(mine, sig);
   const noLoc = A.albums.filter((a) => !isLoose(a) && a.lat == null).length;
   const card = document.getElementById('map-card');
   if (!A.albums.some((a) => a.photo_count > 0 || !isLoose(a))) card.innerHTML = emptyState();
@@ -1014,6 +1042,9 @@ export async function pickLocation(album, onPick, opts = {}) {
 function attribI(m) {
   const shut = () => m.getContainer().querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show').forEach((e) => { e.classList.remove('maplibregl-compact-show'); e.removeAttribute('open'); });
   shut(); m.once('load', shut); m.once('idle', shut); setTimeout(shut, 1500);
+  // Açılışta kaynak yazısı kendiliğinden açılıp kapanmasın (harita artık hemen göründüğü için göze batıyordu)
+  const t0 = Date.now(), early = () => { if (Date.now() - t0 < 4000) shut(); else { m.off('sourcedata', early); m.off('styledata', early); } };
+  m.on('sourcedata', early); m.on('styledata', early);
   m.on('click', shut); m.on('dragstart', shut);
 }
 
