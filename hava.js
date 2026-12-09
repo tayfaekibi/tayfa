@@ -116,7 +116,8 @@ function surfaces() {
   { const sail = root.querySelector('.top-bar .hx-logo'), col = root.querySelector('.top-col'), hi = root.querySelector('.h3-row');
     if (sail && col && hi) {
       const s = sail.getBoundingClientRect(), k = col.getBoundingClientRect(), h = hi.getBoundingClientRect();
-      const top = Math.max(4, s.top - c.top - 4), bot = h.top - c.top - 8, right = k.left - c.left - 16, left = s.right - c.left + 16;
+      const gn = root.querySelector('.hx-gname'), lr = gn ? Math.max(s.right, gn.getBoundingClientRect().right) : s.right; // grup adı varsa güneş/ay onun da sağında kalır
+      const top = Math.max(4, s.top - c.top - 4), bot = h.top - c.top - 8, right = k.left - c.left - 16, left = lr - c.left + 16;
       const r = Math.max(10, Math.min(17, (bot - top) / 2 - 5, (right - left) / 2 - 5));
       FX.body = { x: Math.max(left + r + 4, right - r - 14), y: (top + bot) / 2, r };
     } else FX.body = null; }

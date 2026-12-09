@@ -667,8 +667,10 @@ function topPeople() {
   if (!others.length) return '<div id="top-people"></div>';
   const n = others.filter((m) => isOnline(m.user_id)).length;
   if (S.tab === 'home') {
-    // Kişi daireleri (Soru düğmesiyle aynı boyda, aralıklı): çevrimiçi olanlar önde ve yeşil halkalı, diğerleri soluk; sığmayanlar "+N"
-    const show = others.slice(0, window.innerWidth < 360 ? 3 : 4), more = others.length - show.length;
+    // Kişi daireleri (38 px, aralıklı): çevrimiçi olanlar önde ve yeşil halkalı, diğerleri soluk. Ekrana göre en çok 7 yer
+    // (390 px ve üstü 7, 360-389 px 6, daha darında 5); sığmazsa son yerde "+N"
+    const slots = Math.max(4, Math.min(7, Math.floor((window.innerWidth - 81) / 43)));
+    const show = others.length <= slots ? others.slice() : others.slice(0, slots - 1), more = others.length - show.length;
     // unvan sahibi görünen sıranın dışında kaldıysa içeri alınır (işaret hep görünsün)
     const tl = S.titles || {}, titled = (u) => u === tl.quiz || u === tl.game;
     others.filter((m) => titled(m.user_id) && !show.includes(m)).forEach((m) => { for (let k = show.length - 1; k >= 0; k--) if (!titled(show[k].user_id)) { show[k] = m; break; } });
@@ -1572,7 +1574,7 @@ function topBlock() {
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
   // Sağ üstten aşağı inen düğme sırası (eski yatay sıranın sağdan sola okunuşu): profil, yönetim, zil, radyo, etkinlik, hatırlat
   return `<section class="home-top" style="--tc:${isAdmin() ? 6 : 5}">
-    <header class="top-bar">${SAIL2}
+    <header class="top-bar">${SAIL2}${multiGroup() ? `<span class="hx-gname">${esc(String(S.ctx.group_name || '').toLocaleUpperCase('tr-TR'))}</span>` : ''}
       <nav class="top-col" aria-label="Kısayollar">
         <button class="me-btn" id="h-me" aria-label="Profil">${meFace()}${titleBadges(me())}</button>
         ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
@@ -1584,8 +1586,8 @@ function topBlock() {
     </header>
     <div class="h3-row"><h1 class="top-hi h3-hi">${greeting()}, <b class="hi-name">${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</b></h1></div>
     <div class="h3-rule"></div>
-    <div class="h3-meta"><span class="h3-cap">${esc(dayCap)}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</span><i class="h3-sep">|</i>${Hava.condHtml()}</div>
-    <div class="h3-prow">${topPeople()}${Quiz.chipHtml()}</div>
+    <div class="h3-meta"><span class="h3-cap">${esc(dayCap)}</span><i class="h3-sep">|</i>${Hava.condHtml()}<span class="grow"></span>${Quiz.chipHtml()}</div>
+    <div class="h3-prow">${topPeople()}</div>
     ${Kelime.cardHtml()}
     ${Hatirlat.todayHtml()}
   </section>`;
