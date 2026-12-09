@@ -636,8 +636,8 @@ function topPeople() {
   if (!others.length) return '<div id="top-people"></div>';
   const n = others.filter((m) => isOnline(m.user_id)).length;
   if (S.tab === 'home') {
-    // Baş harfli yuvarlaklar: çevrimiçi olanlar önde ve canlı, diğerleri soluk; dörtten fazlası "+N"
-    const show = others.slice(0, 4), more = others.length - show.length;
+    // Kişi daireleri (Soru düğmesiyle aynı boyda, aralıklı): çevrimiçi olanlar önde ve yeşil halkalı, diğerleri soluk; sığmayanlar "+N"
+    const show = others.slice(0, window.innerWidth < 360 ? 3 : 4), more = others.length - show.length;
     return `<button class="h3-ppl" id="top-people" aria-label="${n ? `${n} kişi çevrimiçi` : `${act.length} kişi`}, listeyi aç">${show.map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : 'away')).join('')}${more > 0 ? `<span class="h3-more">+${more}</span>` : ''}</button>`;
   }
   return `<div class="top-people" id="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')).join('')}</span>

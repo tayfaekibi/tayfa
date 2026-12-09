@@ -2746,3 +2746,13 @@ body.yz-open #toast { z-index: 300; }
 /* Pencere açıkken arkadaki hareketler (kar, nabız, bulut) durur */
 body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .quiz-box { animation: none; } }
+
+/* ---- 3.44: ana sayfada kişi daireleri Soru düğmesiyle aynı boyda (38), üst üste binmez; çevrimiçi olan yeşil halkalı ---- */
+.h3-prow .h3-ppl { gap: 7px; padding: 0; margin: -2px 0; }
+.h3-prow .h3-ppl .av, .h3-prow .h3-ppl .av:nth-child(n+4) { display: inline-flex; width: 38px; height: 38px; font-size: 14px; margin-left: 0; box-shadow: none; flex-shrink: 0; }
+.h3-prow .h3-ppl .av.away { opacity: .62; }
+/* halka dairenin kendi kenarı: boy aynı kalır (38), fotoğraf halkanın içinde durur */
+.h3-prow .h3-ppl .av { box-sizing: border-box; border: 2px solid rgba(255,255,255,.22); }
+.h3-prow .h3-ppl .av.online { border: 2.5px solid #4CD964; }
+.h3-prow .h3-ppl .av.online::after { display: none; }
+.h3-prow .h3-more { margin-left: 1px; font-size: 12px; }
