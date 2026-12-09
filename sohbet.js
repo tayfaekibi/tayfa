@@ -68,7 +68,7 @@ function emojiPicker(onPick, current) {
   openSheet(draw(), bind);
 }
 // İfade kümesinin yaklaşık genişliği: saat yazısı kümenin soluna kayar, altında kalmaz
-const rxWidth = (groups) => { const n = Object.keys(groups).length, c = Object.values(groups).filter((x) => x > 1).length; return 10 + n * 19 + Math.max(0, n - 1) * 3 + c * 2; };
+const rxWidth = (groups) => { const n = Object.keys(groups).length, c = Object.values(groups).filter((x) => x > 1).length; return 2 + n * 21 + Math.max(0, n - 1) * 3 + c * 3; };
 // İfade konulduktan 1 dakika sonra kilitlenir: değiştirilemez, kaldırılamaz (sunucu da aynı kuralı uygular).
 const RX_LOCK_MS = 60000;
 const rxLocked = (r) => !!r && Date.now() - new Date(r.created_at || 0).getTime() > RX_LOCK_MS;

@@ -2837,3 +2837,22 @@ body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !impor
 /* ---- 3.47.1: ifade sayısı yarı kalınlıkta (orta yazı, yarım piksel kenar) ---- */
 .b-wrap > .rx span b, .b-wrap > .rx span.on b, .sky-scope .b-wrap > .rx span b { font-weight: 500;
   text-shadow: 0 0 1.5px #0B1520, .5px 0 0 #0B1520, -.5px 0 0 #0B1520, 0 .5px 0 #0B1520, 0 -.5px 0 #0B1520; }
+
+/* ---- 3.48: ayın unvan işaretleri (üst köşelerde); ifadelerde zemin yok ---- */
+.tt { position: absolute; top: -6px; z-index: 2; font-style: normal; font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.55)); }
+.tt-b { right: -6px; } .tt-g { left: -6px; }
+.tt::after { content: ''; position: absolute; inset: -7px; } /* dokunma alanı işaretten biraz geniş */
+.h3-prow .h3-ppl .av.ttd.away { opacity: 1; } /* unvanlı kişi çevrimdışıyken de soluk durmaz (işaret solmasın) */
+.me-btn .tt { top: -6px; } .me-btn .tt-b { right: -6px; } .me-btn .tt-g { left: -6px; }
+.me-btn:has(.tt-b) .me-dot { top: auto; bottom: -2px; } /* öbür grup noktası beyinle çakışmasın */
+.tt-tip { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); z-index: 6; background: rgba(14,24,36,.94); color: #FFF; font-size: 12px; font-weight: 700; letter-spacing: 0;
+  line-height: 1; padding: 7px 10px; border-radius: 9px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.35); pointer-events: none; animation: ttIn .16s ease-out; transition: opacity .25s; }
+.tt-tip.out { opacity: 0; }
+@keyframes ttIn { from { opacity: 0; transform: translateX(-50%) translateY(4px); } }
+/* ifadeler: yuvarlak zemin ve çerçeve yok; emoji biraz büyük, hafif gölgeli */
+.b-wrap > .rx, .sky-scope .b-wrap > .rx { background: none; box-shadow: none; padding: 0; right: 8px; bottom: -11px; gap: 3px; }
+.b-wrap > .rx span, .b-wrap > .rx span.on, .sky-scope .b-wrap > .rx span { font-size: 16.5px; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.45)); }
+.tt { color: #000; } /* fotoğraflı yuvarlakta yazı rengi saydam; emoji onunla birlikte kaybolmasın */
+/* profil kutusu ekranın en üstünde: balon üstte değil, kutunun solunda açılır */
+.me-btn .tt-tip { left: auto; right: calc(100% + 10px); bottom: auto; top: 50%; transform: translateY(-50%); animation: ttInL .16s ease-out; font-weight: 700; }
+@keyframes ttInL { from { opacity: 0; transform: translateY(-50%) translateX(4px); } }

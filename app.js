@@ -180,6 +180,34 @@ function refreshFaces(force) {
     if (S.view === 'main' && S.tab === 'home' && !$sheet.firstElementChild) render();
   }).catch(() => {});
 }
+// ---- Ayın unvanları: o ayın o anki liderleri (sunucu hesaplar). quiz → beyin (sağ üst), game → zar (sol üst)
+const TT = { quiz: ['🧠', 'Ayın entelektüeli'], game: ['🎲', 'Ayın oyuncusu'] };
+let ttAt = 0;
+function loadTitles(force) {
+  if (S.ctx.status !== 'active' || (!force && Date.now() - ttAt < 60000)) return;
+  ttAt = Date.now();
+  rpc('month_titles').then((t) => {
+    const old = S.titles || {}, nu = t || {};
+    S.titles = nu;
+    if ((old.quiz || null) !== (nu.quiz || null) || (old.game || null) !== (nu.game || null)) {
+      if (S.view === 'main' && S.tab === 'home') { drawSocial(); const b = document.getElementById('h-me'); if (b) { b.querySelectorAll('.tt').forEach((x) => x.remove()); b.insertAdjacentHTML('beforeend', titleBadges(me())); } }
+    }
+  }).catch(() => {});
+}
+const titlesStale = () => { ttAt = 0; };
+const titleBadges = (uid) => { const t = S.titles || {}; return (t.game && t.game === uid ? `<i class="tt tt-g" data-tt="game" role="img" aria-label="${TT.game[1]}">${TT.game[0]}</i>` : '') + (t.quiz && t.quiz === uid ? `<i class="tt tt-b" data-tt="quiz" role="img" aria-label="${TT.quiz[1]}">${TT.quiz[0]}</i>` : ''); };
+// İşarete dokununca üstünde küçük balon: "Ayın entelektüeli" / "Ayın oyuncusu"
+function titleTip(badge) {
+  document.querySelectorAll('.tt-tip').forEach((x) => x.remove());
+  const host = badge.parentElement; if (!host) return;
+  const tip = document.createElement('span'); tip.className = 'tt-tip'; tip.textContent = TT[badge.dataset.tt]?.[1] || '';
+  host.appendChild(tip);
+  try { // ekran kenarına taşmasın
+    if (!ROT.on) { const r = tip.getBoundingClientRect(), over = Math.max(0, 8 - r.left) - Math.max(0, r.right - (innerWidth - 8)); if (over) tip.style.marginLeft = `${over}px`; }
+  } catch (_) { /* */ }
+  navigator.vibrate?.(8);
+  setTimeout(() => tip.classList.add('out'), 1900); setTimeout(() => tip.remove(), 2200);
+}
 const meFace = () => (faceUrl(me()) ? `<img class="me-ph" src="${faceUrl(me())}" alt="" draggable="false">` : esc(initialOf(S.ctx.display_name)));
 
 function avatar(name, id = '', cls = '') {
@@ -552,7 +580,7 @@ async function loadData() {
   if (mem.error) throw mem.error;
   S.events = ev.data || [];
   S.members = mem.data || [];
-  refreshFaces();
+  refreshFaces(); loadTitles();
   const ids = S.events.map((e) => e.id);
   if (ids.length) {
     const r = await sb.from('rsvps').select('*').in('event_id', ids);
@@ -620,7 +648,8 @@ setInterval(() => { pingOnline(); if (S.session && document.visibilityState === 
 const isOnline = (u) => u === me() || (S.online || []).includes(u);
 function bindPeople() {
   const el = document.getElementById('top-people'); if (!el || el.tagName !== 'BUTTON') return;
-  el.onclick = () => {
+  el.onclick = (ev) => {
+    const tt = ev.target.closest?.('[data-tt]'); if (tt) { titleTip(tt); return; }
     const act = activeMembers().filter((m) => m.user_id !== me()).sort((x, y) => isOnline(y.user_id) - isOnline(x.user_id));
     openSheet(`${sheetHead('Tayfa')}${act.map((m) => `<div class="si-row">${avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')}<span class="grow">${esc(m.display_name)}</span><small>${isOnline(m.user_id) ? 'çevrimiçi' : ''}</small></div>`).join('')}`);
   };
@@ -638,7 +667,11 @@ function topPeople() {
   if (S.tab === 'home') {
     // Kişi daireleri (Soru düğmesiyle aynı boyda, aralıklı): çevrimiçi olanlar önde ve yeşil halkalı, diğerleri soluk; sığmayanlar "+N"
     const show = others.slice(0, window.innerWidth < 360 ? 3 : 4), more = others.length - show.length;
-    return `<button class="h3-ppl" id="top-people" aria-label="${n ? `${n} kişi çevrimiçi` : `${act.length} kişi`}, listeyi aç">${show.map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : 'away')).join('')}${more > 0 ? `<span class="h3-more">+${more}</span>` : ''}</button>`;
+    // unvan sahibi görünen sıranın dışında kaldıysa içeri alınır (işaret hep görünsün)
+    const tl = S.titles || {}, titled = (u) => u === tl.quiz || u === tl.game;
+    others.filter((m) => titled(m.user_id) && !show.includes(m)).forEach((m) => { for (let k = show.length - 1; k >= 0; k--) if (!titled(show[k].user_id)) { show[k] = m; break; } });
+    const one = (m) => { const b = titleBadges(m.user_id), a = avatar(m.display_name, m.user_id, (isOnline(m.user_id) ? 'online' : 'away') + (b ? ' ttd' : '')); return b ? a.replace(/<\/span>$/, b + '</span>') : a; };
+    return `<button class="h3-ppl" id="top-people" aria-label="${n ? `${n} kişi çevrimiçi` : `${act.length} kişi`}, listeyi aç">${show.map(one).join('')}${more > 0 ? `<span class="h3-more">+${more}</span>` : ''}</button>`;
   }
   return `<div class="top-people" id="top-people"><span class="avatars">${others.slice(0, 6).map((m) => avatar(m.display_name, m.user_id, isOnline(m.user_id) ? 'online' : '')).join('')}</span>
       <span>${n ? `<b class="on-n">${n} çevrimiçi</b>` : `${act.length} kişi`}</span></div>`;
@@ -1398,13 +1431,13 @@ function header(title, subtitle, opts = {}) {
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
-      <button class="me-btn" id="h-me" aria-label="Profil">${meFace()}</button>
+      <button class="me-btn" id="h-me" aria-label="Profil">${meFace()}${titleBadges(me())}</button>
     </div></header>`;
 }
 function bindHeader() {
   document.getElementById('h-bell')?.addEventListener('click', () => { S.view = 'inbox'; render(); $app.scrollTop = 0; });
   document.getElementById('h-admin')?.addEventListener('click', () => { S.view = 'admin'; location.hash = 'yonetim'; render(); $app.scrollTop = 0; });
-  document.getElementById('h-me')?.addEventListener('click', showProfileSheet);
+  document.getElementById('h-me')?.addEventListener('click', (ev) => { const tt = ev.target.closest?.('[data-tt]'); if (tt) { titleTip(tt); return; } showProfileSheet(); });
   drawMeDot();
   Radio.bindAll();
   updateBell();
@@ -1531,7 +1564,7 @@ function topBlock() {
   return `<section class="home-top" style="--tc:${isAdmin() ? 6 : 5}">
     <header class="top-bar">${SAIL2}
       <nav class="top-col" aria-label="Kısayollar">
-        <button class="me-btn" id="h-me" aria-label="Profil">${meFace()}</button>
+        <button class="me-btn" id="h-me" aria-label="Profil">${meFace()}${titleBadges(me())}</button>
         ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
         <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
         <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
@@ -1700,6 +1733,7 @@ function bindHome() {
   $app.querySelectorAll('[data-go-game]').forEach((b) => b.onclick = () => route('#oyun/' + b.dataset.goGame));
   $app.querySelectorAll('[data-otd]').forEach((b) => b.onclick = () => route(b.dataset.loose === '1' ? '#anilar' : '#album/' + b.dataset.otd));
   Quiz.bindQuizCard($app);
+  loadTitles();
   Ozet.bindSummaryCard($app);
   document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast());
   document.getElementById('wx-cond')?.addEventListener('click', () => Hava.openForecast());
@@ -2257,7 +2291,7 @@ try { navigator.serviceWorker?.startMessages?.(); } catch (_) { /* */ }
 
 export {
   S, esc, svg, ICON, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead, field, val,
-  isAdmin, me, nameOf, activeMembers, faceUrl, setFace, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup, pushState, enablePush,
+  isAdmin, me, nameOf, activeMembers, faceUrl, setFace, titlesStale, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup, pushState, enablePush,
 };
 
 registerSW();

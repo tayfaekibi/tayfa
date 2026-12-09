@@ -1,5 +1,5 @@
 // Günün sorusu: tarih/coğrafya, günde 1 soru, 30 saniye, bir kere
-import { S, esc, svg, avatar, toast, errText, rpc, nameOf, me, render, activeMembers } from './app.js';
+import { S, esc, svg, avatar, toast, errText, rpc, nameOf, me, render, activeMembers, titlesStale } from './app.js';
 
 const SECS = 30;
 const Q = { data: null, day: null, busy: false, rows: null, rowsDay: null };
@@ -115,6 +115,7 @@ function drawQuestion(ov, d, close) {
       const r = await rpc('quiz_answer', { p_choice: i });
       Object.assign(d, { answered: true, choice: r.choice, correct: r.correct, ans: r.ans, info: r.info });
       Q.data = d;
+      titlesStale(); // ayın entelektüeli değişmiş olabilir: ana sayfaya dönünce yeniden sorulur
       navigator.vibrate?.(r.correct ? 30 : [40, 60, 40]);
       drawResult(ov, d, close, true);
     } catch (e) { toast(errText(e)); close(); }
