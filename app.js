@@ -748,13 +748,15 @@ function reloadQuiet() { try { sessionStorage.setItem('tayfa-yenilendi', '1'); }
 //  - geri dönüş: sayfa sağa çekilir, alttaki ekran yerine oturur
 // Çizim eskisi gibi anında yapılır (kod akışı değişmez); telefonda "hareketi azalt" açıksa geçiş yoktur.
 const PG = { ghost: null, anims: [], pillFrom: null, dragAt: 0 };
+// Belleği az telefonlarda (ucuz Android) cam bulanıklığı kaydırmayı ağırlaştırır: orada düz yarı saydam renk kullanılır
+try { if (navigator.deviceMemory && navigator.deviceMemory <= 3) document.documentElement.classList.add('lowfx'); } catch (_) { /* */ }
 const PG_EASE = 'cubic-bezier(.32,.72,0,1)';
 const noMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
 function pgClear() {
   PG.anims.forEach((a) => { try { a.cancel(); } catch (_) { /* */ } }); PG.anims = [];
   if (PG.ghost) { PG.ghost.remove(); PG.ghost = null; }
   $app.style.boxShadow = '';
-  document.querySelectorAll('.tab-ink').forEach((e) => e.remove());
+  document.querySelectorAll('.tab-ink, .tab-tip').forEach((e) => e.remove());
   document.querySelectorAll('.tabbar.inking').forEach((e) => e.classList.remove('inking'));
 }
 function pgSnapshot(type) {
@@ -796,7 +798,7 @@ function pgRun(type, snap) {
     if (bar && on && pill) {
       const br = bar.getBoundingClientRect(), nr = on.getBoundingClientRect(), cs = getComputedStyle(on);
       const ink = document.createElement('i'); ink.className = 'tab-ink';
-      ink.style.cssText = `top:${nr.top - br.top}px;height:${nr.height}px;background:${cs.backgroundColor};border-radius:${cs.borderRadius}`;
+      ink.style.cssText = `top:${nr.top - br.top}px;height:${nr.height}px;background:${cs.backgroundColor};border-radius:${cs.borderRadius};box-shadow:${cs.boxShadow}`;
       bar.prepend(ink); bar.classList.add('inking');
       A(ink, [{ left: `${pill.left - br.left}px`, width: `${pill.width}px` }, { left: `${nr.left - br.left}px`, width: `${nr.width}px` }], { duration: 320 });
     }
@@ -822,6 +824,11 @@ function bindTabDrag(bar) {
     const br = bar.getBoundingClientRect(), left = Math.max(6, Math.min(br.width - st.w - 6, x - br.left - st.w / 2));
     st.ink.style.transform = `translateX(${left}px)`;
     const aim = nearest(x); tabs().forEach((t) => t.classList.toggle('aim', t === aim));
+    if (st.tip && aim) {
+      if (st.tipKey !== aim.dataset.tab) { st.tipKey = aim.dataset.tab; const ic = aim.querySelector('svg'); st.tip.innerHTML = `${ic ? ic.outerHTML : ''}<b>${esc(aim.getAttribute('aria-label') || '')}</b>`; }
+      const tw = st.tip.offsetWidth || 76;
+      st.tip.style.transform = `translateX(${Math.max(2, Math.min(br.width - tw - 2, x - br.left - tw / 2))}px)`;
+    }
   };
   bar.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; st = { x: e.clientX, id: e.pointerId, drag: false }; });
   bar.addEventListener('pointermove', (e) => {
@@ -832,12 +839,13 @@ function bindTabDrag(bar) {
       pgClear();
       const br = bar.getBoundingClientRect(), r = on.getBoundingClientRect(), cs = getComputedStyle(on);
       const ink = document.createElement('i'); ink.className = 'tab-ink';
-      ink.style.cssText = `top:${r.top - br.top}px;height:${r.height}px;width:${r.width}px;background:${cs.backgroundColor};border-radius:${cs.borderRadius}`;
+      ink.style.cssText = `top:${r.top - br.top}px;height:${r.height}px;width:${r.width}px;background:${cs.backgroundColor};border-radius:${cs.borderRadius};box-shadow:${cs.boxShadow}`;
+      // Parmak ikonu kapattığı için çubuğun üstünde, parmağın hizasında hangi sekmede olunduğunu gösteren baloncuk
+      const tip = document.createElement('div'); tip.className = 'tab-tip'; tip.setAttribute('aria-hidden', 'true'); bar.append(tip); st.tip = tip;
       bar.prepend(ink); bar.classList.add('inking', 'dragging');
       try { bar.setPointerCapture(e.pointerId); } catch (_) { /* */ }
       bar.style.setProperty('--aim', cs.color);
-      st.drag = true; st.ink = ink; st.w = 76; // sürüklerken hap dar bir damla olur, tek ikonu sarar
-      requestAnimationFrame(() => { ink.style.width = '76px'; });
+      st.drag = true; st.ink = ink; st.w = r.width; // sekmeler eşit genişlikte: elips boyunu korur
     }
     e.preventDefault(); place(e.clientX);
   });
@@ -851,8 +859,9 @@ function bindTabDrag(bar) {
     // Aynı sekmede bırakıldı: hap yerine döner
     const on = bar.querySelector('.tab.on'), br = bar.getBoundingClientRect(), r = on && on.getBoundingClientRect();
     const fin = () => { s0.ink.remove(); bar.classList.remove('inking', 'dragging'); };
+    s0.tip?.remove();
     if (!r || noMotion() || !s0.ink.animate) { fin(); return; }
-    s0.ink.animate([{ transform: s0.ink.style.transform, width: '76px' }, { transform: `translateX(${r.left - br.left}px)`, width: `${r.width}px` }], { duration: 220, easing: PG_EASE, fill: 'forwards' }).finished.then(fin, fin);
+    s0.ink.animate([{ transform: s0.ink.style.transform }, { transform: `translateX(${r.left - br.left}px)` }], { duration: 220, easing: PG_EASE, fill: 'forwards' }).finished.then(fin, fin);
   };
   bar.addEventListener('pointerup', (e) => end(e, false));
   bar.addEventListener('pointercancel', (e) => end(e, true));
