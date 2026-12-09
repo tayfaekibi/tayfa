@@ -4,9 +4,13 @@
 // Şimdilik yalnız uygulamanın sahibinde görünür (deneme).
 import { S, esc, avatar, toast, rpc, me, nameOf } from './app.js';
 
-const ICON = `<svg viewBox="0 0 30 30" aria-hidden="true"><g fill="#FFD27A"><rect x="3" y="4" width="7" height="4" rx="1"/><rect class="qg-b1" x="11.5" y="4" width="7" height="4" rx="1"/><rect x="20" y="4" width="7" height="4" rx="1"/></g>
+// Düğmenin içinde iki küçük çizim var; dakikada bir yer değiştirirler (bir tuğla kırma, bir yılan). Saate bağlıdır:
+// ana sayfa yeniden çizilse de baştan başlamaz.
+const ICON_BRICK = `<svg class="qg-i qg-ia" viewBox="0 0 30 30" aria-hidden="true"><g fill="#FFD27A"><rect x="3" y="4" width="7" height="4" rx="1"/><rect class="qg-b1" x="11.5" y="4" width="7" height="4" rx="1"/><rect x="20" y="4" width="7" height="4" rx="1"/></g>
   <g fill="#E8855F"><rect class="qg-b2" x="3" y="9.5" width="7" height="4" rx="1"/><rect x="11.5" y="9.5" width="7" height="4" rx="1"/><rect x="20" y="9.5" width="7" height="4" rx="1"/></g>
   <circle class="qg-ball" cx="15" cy="22" r="2.2" fill="#fff"/><rect class="qg-pad" x="9" y="25.5" width="12" height="2.6" rx="1.3" fill="#fff"/></svg>`;
+const ICON_SNAKE = `<svg class="qg-i qg-ib" viewBox="0 0 30 30" aria-hidden="true"><path class="qg-sn" d="M4 22c5 0 5-8 10-8s5 8 10 8M4 22c5 0 5-8 10-8" fill="none" stroke="#7BE08A" stroke-width="4" stroke-linecap="round" stroke-dasharray="26 18"/><circle class="qg-fd" cx="23" cy="8" r="2.6" fill="#FF7A59"/></svg>`;
+const iconHtml = () => `<span class="qg-ic" style="--qd:-${(Date.now() / 1000 % 120).toFixed(1)}s">${ICON_BRICK}${ICON_SNAKE}</span>`;
 const GAMES = { yilan: ['🐍', 'Yılan', 'Kaydırarak yönlendir'], tugla: ['🧱', 'Tuğla kırma', 'Raketi sürükle'] };
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
 
@@ -20,7 +24,7 @@ export function mountFab() {
   if (!allowed() || !onHome()) return;
   const scr = document.querySelector('#app > .screen'); if (!scr || scr.querySelector('#qg-fab')) return;
   const b = document.createElement('button');
-  b.id = 'qg-fab'; b.className = 'qg-fab'; b.setAttribute('aria-label', 'Hızlı oyun'); b.innerHTML = ICON;
+  b.id = 'qg-fab'; b.className = 'qg-fab'; b.setAttribute('aria-label', 'Hızlı oyun'); b.innerHTML = iconHtml();
   scr.appendChild(b);
   b.onclick = (e) => { e.stopPropagation(); togglePicker(); };
   loadRecords();
@@ -64,6 +68,8 @@ function start(mode) {
   const top = Math.round(card.getBoundingClientRect().bottom + 10), bottom = Math.round(window.innerHeight - bar.getBoundingClientRect().top + 8);
   if (window.innerHeight - top - bottom < 220) { toast('Bu ekranda oyun için yer yok'); return; }
   end(true);
+  const sh = Q.shield = document.createElement('div'); sh.id = 'qg-shield'; sh.className = 'qg-shield';
+  document.body.appendChild(sh);
   const el = Q.el = document.createElement('div');
   el.id = 'qg'; el.className = 'qg-play'; el.style.top = `${top}px`; el.style.bottom = `${bottom}px`;
   el.innerHTML = `<div class="qg-hud"><span class="qg-sc">Puan <b id="qg-sc">0</b></span><span class="qg-hr" id="qg-hr"></span><span class="grow"></span><button id="qg-x" aria-label="Oyunu kapat">✕</button></div>
@@ -112,7 +118,7 @@ function end(silent) {
   clearInterval(Q.beat); Q.beat = 0;
   document.removeEventListener('visibilitychange', onVis);
   window.removeEventListener('resize', onResize); window.removeEventListener('orientationchange', onResize);
-  Q.el?.remove(); Q.el = null;
+  Q.el?.remove(); Q.el = null; Q.shield?.remove(); Q.shield = null;
   const was = Q.mode; Q.mode = null;
   document.body.classList.remove('qg-on');
   if (was && !silent) rpc('set_presence_place', { p_place: null }).catch(() => {});
@@ -136,20 +142,28 @@ function run() {
   const In = { down: null, move: null, up: null };
   const at = (c) => { const r = cv.getBoundingClientRect(); return { x: c.clientX - r.left, y: c.clientY - r.top }; };
   let tid = null;
-  const find = (list) => { for (const t of list) if (t.identifier === tid) return t; return null; };
-  el.addEventListener('touchstart', (e) => {
-    if (e.target.closest('button')) return; // ✕, Tekrar, Kapat normal dokunuşla çalışır
-    e.preventDefault();
-    if (tid != null) return;
+  // (dokunma listesi "for…of" ile gezilmez: iPhone'un tarayıcısı bunu desteklemeyebiliyor ve sürükleme hiç algılanmıyordu)
+  const find = (list) => { for (let i = 0; i < list.length; i++) if (list[i].identifier === tid) return list[i]; return null; };
+  const tStart = (e) => {
+    if (e.target.closest && e.target.closest('button')) return; // ✕, Tekrar, Kapat normal dokunuşla çalışır
+    if (e.cancelable) e.preventDefault();
+    if (tid != null && e.touches.length > 1) return;
     const t = e.changedTouches[0]; tid = t.identifier; In.down?.(at(t));
-  }, { passive: false });
-  el.addEventListener('touchmove', (e) => { e.preventDefault(); const t = find(e.changedTouches); if (t) In.move?.(at(t)); }, { passive: false });
-  const tEnd = (e) => { if (find(e.changedTouches)) { tid = null; In.up?.(); } };
-  el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd);
+  };
+  const tMove = (e) => { if (e.cancelable) e.preventDefault(); const t = find(e.changedTouches); if (t) In.move?.(at(t)); };
+  const tEnd = (e) => { const t = find(e.changedTouches); if (t || e.touches.length === 0) { tid = null; In.up?.(t ? at(t) : null); } };
+  // oyun alanı ve onu çevreleyen kalkan: ekranın neresinde sürüklenirse sürüklensin oyuna gider
+  for (const host of [el, Q.shield]) {
+    if (!host) continue;
+    host.addEventListener('touchstart', tStart, { passive: false });
+    host.addEventListener('touchmove', tMove, { passive: false });
+    host.addEventListener('touchend', tEnd); host.addEventListener('touchcancel', tEnd);
+  }
   let mdown = false;
-  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; mdown = true; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* */ } In.down?.(at(e)); });
-  cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (mdown || Q.mode === 'tugla') In.move?.(at(e)); });
-  cv.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') return; mdown = false; In.up?.(); });
+  const pDown = (e) => { if (e.pointerType === 'touch' || (e.target.closest && e.target.closest('button'))) return; mdown = true; In.down?.(at(e)); };
+  const pMove = (e) => { if (e.pointerType === 'touch' || !mdown) return; In.move?.(at(e)); };
+  const pUp = (e) => { if (e.pointerType === 'touch' || !mdown) return; mdown = false; In.up?.(at(e)); };
+  for (const host of [el, Q.shield]) { if (!host) continue; host.addEventListener('pointerdown', pDown); host.addEventListener('pointermove', pMove); host.addEventListener('pointerup', pUp); host.addEventListener('pointercancel', pUp); }
   (Q.mode === 'yilan' ? snake : brick)(cv, cx, W, H, In, guard);
 }
 
@@ -193,10 +207,20 @@ function snake(cv, cx, W, H, In, guard) {
     draw(acc / stepMs);
     Q.raf = requestAnimationFrame(loop);
   };
-  let o = null;
-  In.down = (p) => { o = p; };
-  In.move = (p) => { if (!o) return; const dx = p.x - o.x, dy = p.y - o.y; if (Math.hypot(dx, dy) < 12) return; if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1, 0); else turn(0, dy > 0 ? 1 : -1); o = p; };
-  In.up = () => { o = null; };
+  // Yönlendirme iki yolla: parmağı kaydırmak, ya da yılanın başına göre bir tarafa dokunmak (üstüne: yukarı, soluna: sola…)
+  let o = null, swiped = false;
+  In.down = (p) => { o = p; swiped = false; };
+  In.move = (p) => { if (!o) return; const dx = p.x - o.x, dy = p.y - o.y; if (Math.hypot(dx, dy) < 12) return; swiped = true; if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1, 0); else turn(0, dy > 0 ? 1 : -1); o = p; };
+  In.up = (p) => {
+    const q = p || o;
+    if (!swiped && q) {
+      const hx = ox + s[0].x * C + C / 2, hy = oy + s[0].y * C + C / 2, dx = q.x - hx, dy = q.y - hy;
+      // yılan yatay gidiyorsa yukarı/aşağı, dikey gidiyorsa sağa/sola döner (gittiği yöne ya da tersine dokunmak bir şey yapmaz)
+      const l = queue.length ? queue[queue.length - 1] : d;
+      if (l.x !== 0) { if (Math.abs(dy) > 6) turn(0, dy > 0 ? 1 : -1); } else if (Math.abs(dx) > 6) turn(dx > 0 ? 1 : -1, 0);
+    }
+    o = null;
+  };
   const key = (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); turn(m[0], m[1]); } };
   window.addEventListener('keydown', key);
   Q.stop = () => { window.removeEventListener('keydown', key); };
@@ -205,12 +229,12 @@ function snake(cv, cx, W, H, In, guard) {
 }
 
 // ---- Tuğla kırma: hareket saniyeye göre hesaplanır (60 ve 120 Hz ekranda aynı hız), top küçük adımlarla ilerler.
-// Her 6 tuğlada bir kapsül düşer: yeşil (+) raketi %25 büyütür, kırmızı (−) %25 küçültür; etki 12 sn sürer.
-// Top zamanla hafifçe hızlanır: her 10 saniyede %3, en fazla başlangıcın 1,4 katı.
+// Her 6 tuğlada bir kapsül düşer: yeşil (+) raketi %25 büyütür, kırmızı (−) %25 küçültür (kırmızı biraz daha sık); etki 12 sn sürer.
+// Top zamanla hızlanır: her 10 saniyede %4,5, en fazla başlangıcın 1,6 katı.
 function brick(cv, cx, W, H, In, guard) {
-  const pw0 = Math.round(W * .2), ph = 9, py = H - 26, r = 6, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
+  const pw0 = Math.round(W * .16), ph = 9, py = H - 26, r = 6, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
   const COL = ['#FFD27A', '#F2A65A', '#E8855F', '#7BE08A', '#9CC3EA'];
-  const sp0 = Math.max(260, H * .62), spMax = sp0 * 1.4, FX_MS = 12000;
+  const sp0 = Math.max(325, H * .775), spMax = sp0 * 1.6, FX_MS = 12000;
   let pf = 1, pw = pw0, fxLeft = 0, fxKind = 0; // pf: raket katsayısı (0,5 … 1,5); pw: çizilen genişlik (yumuşak geçer)
   let px = W / 2, bx = W / 2, by = py - 40, sp = sp0, vx = sp * .45, vy = -sp * .89, bricks = [], caps = [], broken = 0, last = 0, held = true, tick = 0;
   const build = () => { bricks = []; for (let j = 0; j < rowsN; j++) for (let i = 0; i < cols; i++) bricks.push({ x: 10 + i * (bw + gap), y: 16 + j * (bh + gap), c: COL[j % COL.length], a: 1 }); };
@@ -240,7 +264,7 @@ function brick(cv, cx, W, H, In, guard) {
     for (const b of bricks) {
       if (!b.a || bx + r <= b.x || bx - r >= b.x + bw || by + r <= b.y || by - r >= b.y + bh) continue;
       b.a = 0; setScore(Q.score + 10); broken++;
-      if (broken % 6 === 0) caps.push({ x: b.x + bw / 2, y: b.y + bh / 2, k: Math.random() < .5 ? 1 : -1 });
+      if (broken % 6 === 0) caps.push({ x: b.x + bw / 2, y: b.y + bh / 2, k: Math.random() < .4 ? 1 : -1 });
       // hangi yüzden çarptıysa o eksende seker
       const ovx = Math.min(bx + r - b.x, b.x + bw - (bx - r)), ovy = Math.min(by + r - b.y, b.y + bh - (by - r));
       if (ovx < ovy) vx = -vx; else vy = -vy;
@@ -257,7 +281,7 @@ function brick(cv, cx, W, H, In, guard) {
     if (held) { bx = px; by = py - r - 1; }
     else {
       const n = Math.max(1, Math.ceil(dt * sp / 4)); for (let i = 0; i < n; i++) sub(dt / n);
-      tick += dt; if (tick >= 10) { tick -= 10; setSpeed(sp * 1.03); }
+      tick += dt; if (tick >= 10) { tick -= 10; setSpeed(sp * 1.045); }
       if (fxLeft > 0) { fxLeft -= dt * 1000; if (fxLeft <= 0) { fxLeft = 0; pf = 1; } }
       for (let i = caps.length - 1; i >= 0; i--) {
         const c = caps[i]; c.y += 150 * dt;
@@ -270,9 +294,11 @@ function brick(cv, cx, W, H, In, guard) {
     if (by > H + 14) { gameOver(); return; }
     Q.raf = requestAnimationFrame(loop);
   };
-  In.move = (p) => { px = p.x; clampPx(); };
-  In.down = (p) => { px = p.x; clampPx(); if (held) { held = false; vx = (Math.random() < .5 ? -1 : 1) * sp * .45; vy = -sp * .89; } };
-  In.up = null;
+  // Raket parmağın altına atlamaz: parmak ne kadar kayarsa o kadar kayar (ekranın neresinden sürüklenirse sürüklensin)
+  let lx = null;
+  In.down = (p) => { lx = p.x; if (held) { held = false; vx = (Math.random() < .5 ? -1 : 1) * sp * .45; vy = -sp * .89; } };
+  In.move = (p) => { if (lx == null) { lx = p.x; return; } px += (p.x - lx) * 1.15; lx = p.x; clampPx(); };
+  In.up = () => { lx = null; };
   const key = (e) => { if (e.key === 'ArrowLeft') { px -= 26; clampPx(); e.preventDefault(); } if (e.key === 'ArrowRight') { px += 26; clampPx(); e.preventDefault(); } if (e.key === ' ' && held) { held = false; e.preventDefault(); } };
   window.addEventListener('keydown', key);
   Q.stop = () => { window.removeEventListener('keydown', key); };

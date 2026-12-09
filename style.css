@@ -2904,3 +2904,18 @@ body.qg-on .content.home-sky > *:not(.home-top):not(.wx-fx), body.qg-on .home-to
 body.qg-on .qg-fab, body.qg-on .inapp { display: none !important; }
 body.qg-on #app, body.qg-on #app * { animation-play-state: paused !important; }
 body.qg-on { overscroll-behavior: none; }
+
+/* ---- 3.49.2: hızlı oyun — dakikada bir değişen ikon, oyun sırasında ekranın geri kalanı kilitli ---- */
+.qg-fab svg.qg-i { position: absolute; left: 50%; top: 50%; margin: -15px 0 0 -15px; }
+.qg-ic { position: relative; display: block; width: 30px; height: 30px; }
+.qg-ic .qg-ia { animation: qgSwapA 120s linear infinite; animation-delay: var(--qd, 0s); }
+.qg-ic .qg-ib { animation: qgSwapB 120s linear infinite; animation-delay: var(--qd, 0s); opacity: 0; }
+@keyframes qgSwapA { 0%, 49.4% { opacity: 1; transform: scale(1); } 50%, 99.4% { opacity: 0; transform: scale(.7); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes qgSwapB { 0%, 49.4% { opacity: 0; transform: scale(.7); } 50%, 99.4% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.7); } }
+.qg-fab .qg-sn { animation: qgSl 1.3s linear infinite; } .qg-fab .qg-fd { animation: qgBl 1s infinite; }
+@keyframes qgSl { to { stroke-dashoffset: -44; } } @keyframes qgBl { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .qg-ic .qg-ia, .qg-ic .qg-ib { animation: none !important; } .qg-ic .qg-ia { opacity: 1; } }
+/* kalkan: oyun açıkken alt menü ve üstteki düğmeler dokunmaya kapalı; yanlışlıkla basınca oyundan çıkılmaz */
+.qg-shield { position: fixed; inset: 0; z-index: 200; background: transparent; touch-action: none; }
+.qg-play { z-index: 201; }
+body.qg-on #app .tabbar { opacity: .4; transition: opacity .2s; }
