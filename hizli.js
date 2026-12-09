@@ -4,13 +4,36 @@
 // Bütün etkin üyelerde görünür.
 import { S, esc, avatar, toast, rpc, me, nameOf, activeMembers, faceUrl } from './app.js';
 
-// Düğmenin içinde iki küçük çizim var; dakikada bir yer değiştirirler (bir tuğla kırma, bir yılan). Saate bağlıdır:
-// ana sayfa yeniden çizilse de baştan başlamaz.
-const ICON_BRICK = `<svg class="qg-i qg-ia" viewBox="0 0 30 30" aria-hidden="true"><g fill="#FFD27A"><rect x="3" y="4" width="7" height="4" rx="1"/><rect class="qg-b1" x="11.5" y="4" width="7" height="4" rx="1"/><rect x="20" y="4" width="7" height="4" rx="1"/></g>
+// Düğmede beş oyunun küçük hareketli çizimleri var; biri görünür. Uygulama her açıldığında rastgele biri seçilir (bu telefonda
+// bir önceki açılıştakinden farklı), açık kaldıkça 10 saniyede bir sıradakine yumuşakça geçer.
+const ICONS = [
+  // yılan
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><path class="qg-sn" d="M4 22c5 0 5-8 10-8s5 8 10 8M4 22c5 0 5-8 10-8" fill="none" stroke="#7BE08A" stroke-width="4" stroke-linecap="round" stroke-dasharray="26 18"/><circle class="qg-fd" cx="23" cy="8" r="2.6" fill="#FF7A59"/></svg>`,
+  // tuğla kırma
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><g fill="#FFD27A"><rect x="3" y="4" width="7" height="4" rx="1"/><rect class="qg-b1" x="11.5" y="4" width="7" height="4" rx="1"/><rect x="20" y="4" width="7" height="4" rx="1"/></g>
   <g fill="#E8855F"><rect class="qg-b2" x="3" y="9.5" width="7" height="4" rx="1"/><rect x="11.5" y="9.5" width="7" height="4" rx="1"/><rect x="20" y="9.5" width="7" height="4" rx="1"/></g>
-  <circle class="qg-ball" cx="15" cy="22" r="2.2" fill="#fff"/><rect class="qg-pad" x="9" y="25.5" width="12" height="2.6" rx="1.3" fill="#fff"/></svg>`;
-const ICON_SNAKE = `<svg class="qg-i qg-ib" viewBox="0 0 30 30" aria-hidden="true"><path class="qg-sn" d="M4 22c5 0 5-8 10-8s5 8 10 8M4 22c5 0 5-8 10-8" fill="none" stroke="#7BE08A" stroke-width="4" stroke-linecap="round" stroke-dasharray="26 18"/><circle class="qg-fd" cx="23" cy="8" r="2.6" fill="#FF7A59"/></svg>`;
-const iconHtml = () => `<span class="qg-ic" style="--qd:-${(Date.now() / 1000 % 120).toFixed(1)}s">${ICON_BRICK}${ICON_SNAKE}</span>`;
+  <circle class="qg-ball" cx="15" cy="22" r="2.2" fill="#fff"/><rect class="qg-pad" x="9" y="25.5" width="12" height="2.6" rx="1.3" fill="#fff"/></svg>`,
+  // köstebek vur: delikten çıkan yüz ve inen çekiç
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><defs><clipPath id="qgMoC"><rect x="0" y="0" width="30" height="24.5"/></clipPath></defs>
+  <ellipse cx="13" cy="24.5" rx="9" ry="2.8" fill="#0B1520" opacity=".75"/>
+  <g clip-path="url(#qgMoC)"><g class="qg-mo"><circle cx="13" cy="19" r="5.6" fill="#F2C3A0"/><circle cx="11" cy="18.2" r=".95" fill="#2A1C14"/><circle cx="15" cy="18.2" r=".95" fill="#2A1C14"/><path d="M11 21.2q2 1.3 4 0" stroke="#2A1C14" stroke-width=".9" fill="none" stroke-linecap="round"/></g></g>
+  <g class="qg-hm"><rect x="22.6" y="6" width="2.2" height="12" rx="1.1" fill="#C68A4E" transform="rotate(-28 23.7 18)"/><rect x="15.5" y="3" width="9" height="5" rx="1.6" fill="#E9EEF3" transform="rotate(-28 23.7 18)"/></g></svg>`,
+  // uçan yelken: dalgada sallanan yelkenli
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><g class="qg-bt"><path d="M14 4L8 17h6z" fill="#FFFFFF"/><path d="M15.5 6.5l5.5 10.5h-5.5z" fill="#F08A5D"/><path d="M6.5 19h17l-2.4 3H8.9z" fill="#FFFFFF"/></g>
+  <path class="qg-wv" d="M4 25q2.75-2.4 5.5 0t5.5 0 5.5 0 5.5 0" fill="none" stroke="#9CC3EA" stroke-width="2" stroke-linecap="round"/></svg>`,
+  // zıpla kaç: engelin üstünden zıplayan top
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 25.5h26" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/>
+  <circle class="qg-ob" cx="20" cy="22" r="3.4" fill="#E8855F"/><circle class="qg-rb" cx="10" cy="20.6" r="4.6" fill="#7BE08A"/></svg>`,
+];
+const IKON_KEY = 'tayfa-qg-ikon';
+let ikon = (() => { let last = -1; try { last = +(localStorage.getItem(IKON_KEY) ?? -1); } catch (_) { /* */ }
+  let k = Math.floor(Math.random() * ICONS.length); if (k === last) k = (k + 1 + Math.floor(Math.random() * (ICONS.length - 1))) % ICONS.length;
+  try { localStorage.setItem(IKON_KEY, String(k)); } catch (_) { /* */ } return k; })();
+const iconHtml = () => `<span class="qg-ic">${ICONS.map((x, i) => x.replace('class="qg-i"', `class="qg-i ${i === ikon ? 'on' : ''}"`)).join('')}</span>`;
+setInterval(() => {
+  ikon = (ikon + 1) % ICONS.length;
+  document.querySelectorAll('#qg-fab .qg-i').forEach((e, i) => e.classList.toggle('on', i === ikon));
+}, 10000);
 const GAMES = {
   yilan: ['🐍', 'Yılan', 'Yön tuşlarıyla oyna'], tugla: ['🧱', 'Tuğla kırma', 'Raketi sürükle'],
   kostebek: ['🔨', 'Köstebek vur', 'Arkadaşların yüzüne dokun'], yelken: ['⛵', 'Uçan yelken', 'Dokun, yüksel'], kosu: ['🏃', 'Zıpla kaç', 'Dokun, zıpla'],
@@ -417,14 +440,16 @@ function drawPops(cx, list, dt) {
 const hearts = (cx, n, max, W) => { cx.font = '15px system-ui, sans-serif'; cx.textAlign = 'right'; cx.textBaseline = 'top'; let s = ''; for (let i = 0; i < max; i++) s += i < n ? '❤️' : '🤍'; cx.fillText(s, W - 8, 6); };
 
 // ---- Köstebek vur: deliklerden arkadaşların yüzleri çıkar; kaçmadan dokun (+10). Kaçan yüz bir can götürür.
-// Arada senin yüzün çıkar: ona dokunursan can gider. 3 can. Oyun ilerledikçe yüzler daha sık çıkar, daha kısa kalır.
+// 2 arkadaş yüzü kaçırırsan oyun biter. Arada senin yüzün (kırmızı çerçeveli) çıkar: ona 2 kez vurursan da biter; ilkinde uyarı çıkar.
+// Oyun ilerledikçe yüzler daha sık çıkar, daha kısa kalır.
 function mole(cv, cx, W, H, In, guard) {
   const rowsN = H > 330 ? 4 : 3, colsN = 3, cw = W / colsN, chh = H / rowsN;
   const D = Math.min(74, cw * .62, chh * .62);
   const holes = []; for (let j = 0; j < rowsN; j++) for (let i = 0; i < colsN; i++) holes.push({ x: cw * (i + .5), y: chh * (j + .5) + D * .38, f: null });
   const others = othersSp(Math.round(D)), mine = sprite(me(), Math.round(D));
   const pool = others.length ? others : [mine];
-  let lives = 3, last = 0, t = 0, nextAt = .6, hits = 0, pops = [], started = false;
+  const MAXL = 2, MAXS = 2, mini = sprite(me(), 18);
+  let lives = MAXL, selfHits = 0, last = 0, t = 0, nextAt = .6, hits = 0, pops = [], started = false;
   const UP = .12;
   const spawn = () => {
     const free = holes.filter((h) => !h.f); if (!free.length) return;
@@ -447,7 +472,8 @@ function mole(cv, cx, W, H, In, guard) {
       cx.restore();
       cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(h.x, h.y, D * .58, D * .18, 0, 0, Math.PI); cx.fill(); // deliğin ön kenarı
     }
-    hearts(cx, lives, 3, W);
+    hearts(cx, lives, MAXL, W);
+    if (others.length) { const x0 = W - 8 - MAXL * 20 - 34; face(cx, mini, x0, 15, 18); cx.fillStyle = selfHits ? '#FF8A8A' : 'rgba(255,255,255,.7)'; cx.font = '700 12px system-ui, sans-serif'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(`${selfHits}/${MAXS}`, x0 + 12, 15); }
     if (!started) label(cx, 'Başlamak için dokun · kırmızı çerçeveli sensin, ona dokunma', W / 2, H - 14, 12);
   };
   const lose = () => { lives -= 1; navigator.vibrate?.(30); if (lives <= 0) return true; return false; };
@@ -467,7 +493,7 @@ function mole(cv, cx, W, H, In, guard) {
         if (f.t >= f.life) { h.f = null; if (!f.self && lose()) { draw(); gameOver(); return; } }
       }
     }
-    Q.dbg = { holes: holes.map((h) => ({ x: h.x, y: h.y, on: !!(h.f && !h.f.hit && h.f.t > UP * .6), self: !!h.f?.self })), lives, hits, D };
+    Q.dbg = { holes: holes.map((h) => ({ x: h.x, y: h.y, on: !!(h.f && !h.f.hit && h.f.t > UP * .6), self: !!h.f?.self })), lives, selfHits, hits, D };
     draw(); drawPops(cx, pops, dt);
     Q.raf = requestAnimationFrame(loop);
   };
@@ -477,7 +503,11 @@ function mole(cv, cx, W, H, In, guard) {
     for (const h of holes) { const f = h.f; if (!f || f.hit || f.t < UP * .4) continue; const fy = h.y + D * .55 - D * 1.05, d = Math.hypot(p.x - h.x, p.y - fy); if (d < bd) { bd = d; best = h; } }
     if (!best || bd > D * .75) return;
     const f = best.f; f.hit = .001;
-    if (f.self) { popText(pops, best.x, best.y - D, 'Kendine vurdun!', '#FF8A8A'); if (lose()) { draw(); gameOver(); } }
+    if (f.self) {
+      selfHits++; navigator.vibrate?.([30, 40, 30]);
+      if (selfHits >= MAXS) { popText(pops, best.x, best.y - D, 'Yine kendine vurdun!', '#FF8A8A'); draw(); gameOver(); return; }
+      popText(pops, W / 2, H * .45, 'Dikkat! Bir daha vurursan oyun biter', '#FF8A8A');
+    }
     else { hits++; setScore(Q.score + 10); popText(pops, best.x, best.y - D * 1.1, '+10'); navigator.vibrate?.(8); }
   };
   In.move = In.up = null;
