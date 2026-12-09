@@ -2919,3 +2919,13 @@ body.qg-on { overscroll-behavior: none; }
 .qg-shield { position: fixed; inset: 0; z-index: 200; background: transparent; touch-action: none; }
 .qg-play { z-index: 201; }
 body.qg-on #app .tabbar { opacity: .4; transition: opacity .2s; }
+
+/* ---- 3.50: hızlı oyun herkese açık; yılanda yön tuşları (sağ alt köşe, yarı saydam) ---- */
+.qg-dp { position: absolute; right: 8px; bottom: 8px; width: 134px; height: 134px; z-index: 2; pointer-events: none; }
+.qg-dp .qg-k { position: absolute; width: 42px; height: 42px; padding: 0; border: none; border-radius: 13px; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
+  color: #FFF; display: grid; place-items: center; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.qg-dp .qg-k svg { width: 22px; height: 22px; }
+.qg-dp .qg-k.on, .qg-dp .qg-k:active { background: rgba(255,255,255,.42); }
+.qg-dp .qg-ku { left: 46px; top: 0; } .qg-dp .qg-kd { left: 46px; bottom: 0; } .qg-dp .qg-kl { left: 0; top: 46px; } .qg-dp .qg-kr { right: 0; top: 46px; }
+.qg-dp .qg-kd svg { transform: rotate(180deg); } .qg-dp .qg-kl svg { transform: rotate(-90deg); } .qg-dp .qg-kr svg { transform: rotate(90deg); }
+.qg-play.over .qg-dp, .qg-ov.on ~ .qg-dp { display: none; }

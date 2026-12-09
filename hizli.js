@@ -1,7 +1,7 @@
 // Hızlı oyun: ana sayfada, alt menünün sağ üstündeki hareketli düğme. Yılan ya da Tuğla kırma;
 // seçilince kelime kutusunun altından alt menünün üstüne kadar olan aralıkta hemen başlar.
 // Oyun sırasında o aralıktaki kartlar ve düğme gizlenir, bildirim açılmaz. Grup rekoru sunucuda tutulur (044).
-// Şimdilik yalnız uygulamanın sahibinde görünür (deneme).
+// Bütün etkin üyelerde görünür.
 import { S, esc, avatar, toast, rpc, me, nameOf, activeMembers, faceUrl } from './app.js';
 
 // Düğmenin içinde iki küçük çizim var; dakikada bir yer değiştirirler (bir tuğla kırma, bir yılan). Saate bağlıdır:
@@ -14,7 +14,7 @@ const iconHtml = () => `<span class="qg-ic" style="--qd:-${(Date.now() / 1000 % 
 const GAMES = { yilan: ['🐍', 'Yılan', 'Kaydırarak yönlendir'], tugla: ['🧱', 'Tuğla kırma', 'Raketi sürükle'] };
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
 
-const allowed = () => !!S.ctx.owner && S.ctx.status === 'active';
+const allowed = () => S.ctx.status === 'active';
 const onHome = () => S.view === 'main' && S.tab === 'home';
 const rotated = () => /\brot-[lr]\b/.test(document.documentElement.className);
 export const isPlaying = () => !!Q.mode;
@@ -194,13 +194,35 @@ function snake(cv, cx, W, H, In, guard) {
   const headSp = sprite(me(), HD);
   const others = activeMembers().filter((m) => m.user_id !== me()).sort((a, b) => a.display_name.localeCompare(b.display_name, 'tr')).map((m) => sprite(m.user_id, FD));
   let fi = -1;
-  const food = () => { let p; do { p = { x: rnd(cols), y: rnd(rows) }; } while (s.some((q) => q.x === p.x && q.y === p.y)); fi++; return p; };
+  // Engeller: 15 saniyede bir, rastgele bir yerde diğer kullanıcılardan birinin büyük fotoğrafı (3 × 3 kare) belirir.
+  // 2 saniyede yavaşça koyulaşır ve o sürede zararsızdır; tam belirince çarpan yanar. Aynı anda en çok 4 engel:
+  // beşincisi gelirken en eskisi silinir. Yılanın üstüne, başının yakınına, yemin ve yön tuşlarının üstüne çıkmaz.
+  const OB = 3, OB_EVERY = 15000, OB_IN = 2000, OB_OUT = 900, OB_MAX = 4;
+  const otherIds = activeMembers().filter((m) => m.user_id !== me()).sort((a, b) => a.display_name.localeCompare(b.display_name, 'tr')).map((m) => m.user_id);
+  const obSp = otherIds.map((u) => sprite(u, OB * C - 4));
+  let obs = [], oi = 0, gt = 0, nextOb = OB_EVERY;
+  const padCells = Math.ceil(146 / C); // sağ alt köşedeki yön tuşlarının kapladığı alan
+  const inPad = (x, y) => x >= cols - padCells && y >= rows - padCells;
+  const inOb = (x, y, solidOnly) => obs.some((o) => !o.out && (!solidOnly || gt - o.t >= OB_IN) && x >= o.x && x < o.x + OB && y >= o.y && y < o.y + OB);
+  const spawnOb = () => {
+    for (let k = 0; k < 80; k++) {
+      const x = rnd(cols - OB + 1), y = rnd(rows - OB + 1), h = s[0];
+      const near = (qx, qy, m) => qx >= x - m && qx < x + OB + m && qy >= y - m && qy < y + OB + m;
+      if (near(h.x, h.y, 4) || near(f.x, f.y, 1) || s.some((q) => near(q.x, q.y, 0))) continue;
+      if (inPad(x + OB - 1, y + OB - 1) || obs.some((o) => !o.out && Math.abs(o.x - x) < OB + 1 && Math.abs(o.y - y) < OB + 1)) continue;
+      obs.push({ x, y, t: gt, sp: obSp.length ? obSp[oi++ % obSp.length] : null });
+      const live = obs.filter((o) => !o.out);
+      if (live.length > OB_MAX) { live[0].out = gt; }
+      return;
+    }
+  };
+  const food = () => { let p, n = 0; do { p = { x: rnd(cols), y: rnd(rows) }; } while (++n < 400 && (s.some((q) => q.x === p.x && q.y === p.y) || inOb(p.x, p.y) || inPad(p.x, p.y))); fi++; return p; };
   let f = food();
   const turn = (x, y) => { const l = queue.length ? queue[queue.length - 1] : d; if ((x === -l.x && y === -l.y) || (x === l.x && y === l.y) || queue.length > 2) return; queue.push({ x, y }); };
   const step = () => {
     if (queue.length) d = queue.shift();
     const h = { x: s[0].x + d.x, y: s[0].y + d.y };
-    if (h.x < 0 || h.y < 0 || h.x >= cols || h.y >= rows || s.slice(0, -1).some((q) => q.x === h.x && q.y === h.y)) return false;
+    if (h.x < 0 || h.y < 0 || h.x >= cols || h.y >= rows || s.slice(0, -1).some((q) => q.x === h.x && q.y === h.y) || inOb(h.x, h.y, true)) return false;
     prev = s.map((q) => ({ ...q }));
     s.unshift(h);
     if (h.x === f.x && h.y === f.y) { eaten++; setScore(Q.score + 10); f = food(); prev.push({ ...prev[prev.length - 1] }); if (eaten % 5 === 0) stepMs = Math.max(90, stepMs - 8); navigator.vibrate?.(8); }
@@ -212,6 +234,15 @@ function snake(cv, cx, W, H, In, guard) {
     cx.fillStyle = 'rgba(255,255,255,.035)';
     for (let i = 0; i < cols; i++) for (let j = (i % 2); j < rows; j += 2) cx.fillRect(ox + i * C, oy + j * C, C, C);
     cx.strokeStyle = 'rgba(255,255,255,.16)'; cx.lineWidth = 1; cx.strokeRect(ox + .5, oy + .5, cols * C - 1, rows * C - 1);
+    for (const o of obs) { // engel: belirirken soluk ve kesik çizgili (uyarı), tam belirince kırmızı kenarlı
+      const age = gt - o.t, a = o.out ? Math.max(0, 1 - (gt - o.out) / OB_OUT) : Math.min(1, age / OB_IN), solid = !o.out && age >= OB_IN;
+      const mx = ox + (o.x + OB / 2) * C, my = oy + (o.y + OB / 2) * C, d = OB * C - 4;
+      cx.globalAlpha = solid ? 1 : .12 + a * .6;
+      if (o.sp) cx.drawImage(o.sp, mx - d / 2, my - d / 2, d, d); else { cx.fillStyle = '#7A2E2E'; cx.beginPath(); cx.arc(mx, my, d / 2, 0, 7); cx.fill(); }
+      cx.globalAlpha = solid ? 1 : .35 + a * .5;
+      cx.strokeStyle = solid ? '#FF5A5F' : '#FFD27A'; cx.lineWidth = solid ? 3 : 2; cx.setLineDash(solid ? [] : [5, 5]);
+      cx.beginPath(); cx.arc(mx, my, d / 2, 0, 7); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
+    }
     const fx = ox + f.x * C + C / 2, fy = oy + f.y * C + C / 2;
     if (others.length) face(cx, others[fi % others.length], fx, fy, FD);
     else { cx.fillStyle = '#FF7A59'; cx.beginPath(); cx.arc(fx, fy, C * .34, 0, 7); cx.fill(); }
@@ -220,13 +251,15 @@ function snake(cv, cx, W, H, In, guard) {
       const a = prev[i] || s[i], b = s[i], x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
       cx.beginPath(); cx.arc(ox + x * C + C / 2, oy + y * C + C / 2, C * .43, 0, 7); cx.fill();
     }
-    { const a = prev[0] || s[0], b = s[0]; face(cx, headSp, ox + (a.x + (b.x - a.x) * t) * C + C / 2, oy + (a.y + (b.y - a.y) * t) * C + C / 2, HD); Q.dbg = { hx: ox + b.x * C + C / 2, hy: oy + b.y * C + C / 2, fx, fy, n: s.length, foods: others.length, fi }; }
+    { const a = prev[0] || s[0], b = s[0]; face(cx, headSp, ox + (a.x + (b.x - a.x) * t) * C + C / 2, oy + (a.y + (b.y - a.y) * t) * C + C / 2, HD); Q.dbg = { hx: ox + b.x * C + C / 2, hy: oy + b.y * C + C / 2, fx, fy, n: s.length, foods: others.length, fi, gt, C, ox, oy, cols, rows, obs: obs.map((o) => ({ x: o.x, y: o.y, solid: !o.out && gt - o.t >= OB_IN, out: !!o.out, age: Math.round(gt - o.t) })) }; }
   };
   const loop = (now) => {
     if (!guard()) return;
     if (Q.paused) { last = 0; return; }
     if (!last) last = now;
-    acc += Math.min(100, now - last); last = now;
+    const el = Math.min(100, now - last); acc += el; last = now; gt += el;
+    if (gt >= nextOb) { nextOb += OB_EVERY; spawnOb(); }
+    if (obs.length && obs[0].out && gt - obs[0].out > OB_OUT) obs.shift();
     while (acc >= stepMs) { acc -= stepMs; if (!step()) { draw(1); gameOver(); return; } }
     draw(acc / stepMs);
     Q.raf = requestAnimationFrame(loop);
@@ -247,7 +280,16 @@ function snake(cv, cx, W, H, In, guard) {
   };
   const key = (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); turn(m[0], m[1]); } };
   window.addEventListener('keydown', key);
-  Q.stop = () => { window.removeEventListener('keydown', key); };
+  // Yön tuşları (sağ alt köşe): yarı saydam, yılan altından geçerken görünür. Kaydırma ve dokunarak dönme de çalışır.
+  const pad = document.createElement('div'); pad.className = 'qg-dp';
+  pad.innerHTML = [['u', 0, -1, 'Yukarı'], ['l', -1, 0, 'Sol'], ['r', 1, 0, 'Sağ'], ['d', 0, 1, 'Aşağı']].map(([k, x, y, t]) => `<button class="qg-k qg-k${k}" data-x="${x}" data-y="${y}" aria-label="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('');
+  Q.el.appendChild(pad);
+  pad.querySelectorAll('button').forEach((b) => {
+    const go = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); turn(+b.dataset.x, +b.dataset.y); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); };
+    b.addEventListener('touchstart', go, { passive: false });
+    b.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') go(e); });
+  });
+  Q.stop = () => { window.removeEventListener('keydown', key); pad.remove(); };
   Q.resume = () => { last = 0; Q.raf = requestAnimationFrame(loop); };
   draw(1); Q.raf = requestAnimationFrame(loop);
 }
@@ -256,9 +298,9 @@ function snake(cv, cx, W, H, In, guard) {
 // Her 6 tuğlada bir kapsül düşer: yeşil (+) raketi %25 büyütür, kırmızı (−) %25 küçültür (kırmızı biraz daha sık); etki 12 sn sürer.
 // Top zamanla hızlanır: her 10 saniyede %5,5, en fazla başlangıcın 1,6 katı. Topun içinde oynayanın fotoğrafı var.
 function brick(cv, cx, W, H, In, guard) {
-  const pw0 = Math.round(W * .144), ph = 9, py = H - 26, r = 9, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
+  const pw0 = Math.round(W * .1584), ph = 9, py = H - 26, r = 9, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
   const COL = ['#FFD27A', '#F2A65A', '#E8855F', '#7BE08A', '#9CC3EA'];
-  const sp0 = Math.max(358, H * .853), spMax = sp0 * 1.6, FX_MS = 12000;
+  const sp0 = Math.max(322, H * .768), spMax = sp0 * 1.6, FX_MS = 12000;
   const ballSp = sprite(me(), r * 2), PITCH = bh + gap;
   let pf = 1, pw = pw0, fxLeft = 0, fxKind = 0; // pf: raket katsayısı (0,5 … 1,5); pw: çizilen genişlik (yumuşak geçer)
   let px = W / 2, bx = W / 2, by = py - 40, sp = sp0, vx = sp * .45, vy = -sp * .89, bricks = [], caps = [], broken = 0, last = 0, held = true, tick = 0;
