@@ -201,7 +201,7 @@ function snake(cv, cx, W, H, In, guard) {
   const otherIds = activeMembers().filter((m) => m.user_id !== me()).sort((a, b) => a.display_name.localeCompare(b.display_name, 'tr')).map((m) => m.user_id);
   const obSp = otherIds.map((u) => sprite(u, OB * C - 4));
   let obs = [], oi = 0, gt = 0, nextOb = OB_EVERY;
-  const padCells = Math.ceil(146 / C); // sağ alt köşedeki yön tuşlarının kapladığı alan
+  const padCells = Math.ceil(150 / C); // sağ alt köşedeki yön tuşlarının kapladığı alan
   const inPad = (x, y) => x >= cols - padCells && y >= rows - padCells;
   const inOb = (x, y, solidOnly) => obs.some((o) => !o.out && (!solidOnly || gt - o.t >= OB_IN) && x >= o.x && x < o.x + OB && y >= o.y && y < o.y + OB);
   const spawnOb = () => {
@@ -284,6 +284,9 @@ function snake(cv, cx, W, H, In, guard) {
   const pad = document.createElement('div'); pad.className = 'qg-dp';
   pad.innerHTML = [['u', 0, -1, 'Yukarı'], ['l', -1, 0, 'Sol'], ['r', 1, 0, 'Sağ'], ['d', 0, 1, 'Aşağı']].map(([k, x, y, t]) => `<button class="qg-k qg-k${k}" data-x="${x}" data-y="${y}" aria-label="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('');
   Q.el.appendChild(pad);
+  // Tuşlar oyun karesinin (çizgili ızgaranın) içinde kalır: ızgaranın sağ ve alt kenarından 10 px içeride
+  { const er = Q.el.getBoundingClientRect(), cr = cv.getBoundingClientRect(), IN = 10;
+    pad.style.right = Math.round(er.right - cr.right + ox + IN) + 'px'; pad.style.bottom = Math.round(er.bottom - cr.bottom + oy + IN) + 'px'; }
   pad.querySelectorAll('button').forEach((b) => {
     const go = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); turn(+b.dataset.x, +b.dataset.y); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); };
     b.addEventListener('touchstart', go, { passive: false });
