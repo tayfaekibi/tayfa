@@ -20,6 +20,8 @@ const FN = { king: 'king', batak: 'batak', okey: 'okey', okey101: 'okey', tavla:
 const GICON = { tavla: 'tavla', king: 'crown', batak: 'spade', okey: 'tile', okey101: 'tile' };
 const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101' };
 export const gameName = (k) => GNAME[k] || 'Oyun';
+// Yan çevirmeye izin verilen oyunlar: King, Batak, Okey, 101 (başka her yerde uygulama dik kalır)
+export const rotateOk = () => !!(G.game && ['king', 'batak', 'okey', 'okey101'].includes(G.game.kind));
 const G = { games: [], tours: [], tour: null, game: null, channel: null, done: [], sel: null, busy: false, view0: null, anim: null, animating: false, rollSeen: undefined };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

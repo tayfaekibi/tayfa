@@ -751,7 +751,51 @@ const PG = { ghost: null, anims: [], pillFrom: null, dragAt: 0 };
 // Belleği az telefonlarda (ucuz Android) cam bulanıklığı kaydırmayı ağırlaştırır: orada düz yarı saydam renk kullanılır
 try { if (navigator.deviceMemory && navigator.deviceMemory <= 3) document.documentElement.classList.add('lowfx'); } catch (_) { /* */ }
 const PG_EASE = 'cubic-bezier(.32,.72,0,1)';
-const noMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+const noMotion = () => { try { return ROT.on || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+// ---------------------------------------------------------------- ekran yönü
+// King, Batak, Okey ve 101 dışında uygulama dik kalır.
+//  - Android: ekran gerçekten dik kilitlenir.
+//  - iPhone: kilit yok; telefon yan çevrilince içerik ters yöne döndürülür, göze dönmemiş gibi dik görünür.
+const ROT = { on: false, apiOk: false, t: 0 };
+function applyOrient() {
+  let free = false;
+  try { free = S.view === 'game' && Oyunlar.rotateOk(); } catch (_) { /* */ }
+  try {
+    const so = window.screen && screen.orientation;
+    if (so && typeof so.lock === 'function') {
+      if (free) { if (ROT.apiOk && so.unlock) so.unlock(); }
+      else so.lock('portrait').then(() => { ROT.apiOk = true; if (ROT.on) applyOrient(); }, () => { ROT.apiOk = false; });
+    }
+  } catch (_) { /* */ }
+  const phone = (navigator.maxTouchPoints || 0) > 0 && Math.min(screen.width, screen.height) < 600;
+  const raw = typeof window.orientation === 'number' ? window.orientation : (window.screen && screen.orientation ? screen.orientation.angle : 0);
+  const ang = ((raw % 360) + 360) % 360;
+  const side = phone && !free && !ROT.apiOk && window.innerWidth > window.innerHeight ? (ang === 90 ? 'l' : ang === 270 ? 'r' : '') : '';
+  const h = document.documentElement, b = document.body;
+  if (side) {
+    if (!ROT.on) pgClear();
+    ROT.on = true; h.classList.toggle('rot-l', side === 'l'); h.classList.toggle('rot-r', side === 'r');
+    b.style.width = `${window.innerHeight}px`; b.style.height = `${window.innerWidth}px`;
+  } else if (ROT.on) {
+    ROT.on = false; h.classList.remove('rot-l', 'rot-r'); b.style.width = ''; b.style.height = '';
+  }
+  fitTopCol();
+}
+try { document.fonts && document.fonts.ready.then(() => fitTopCol()); } catch (_) { /* */ }
+const orientSoon = () => { clearTimeout(ROT.t); ROT.t = setTimeout(applyOrient, 60); setTimeout(applyOrient, 400); };
+window.addEventListener('orientationchange', orientSoon);
+window.addEventListener('resize', orientSoon);
+// Ana sayfada sağdaki düğme sırası: hep aynı yerden başlar; yöneticide kelime kutusunun altında,
+// diğerlerinde (bir düğme eksik) kelime kutusunun üstünde biter. Aradaki boşluk buna göre açılır.
+function fitTopCol() {
+  const col = document.querySelector('.home-top .top-col'), card = document.getElementById('word-card');
+  if (!col) return;
+  col.style.height = '';
+  if (!card || ROT.on) return;
+  const n = col.children.length, top = col.offsetTop, edge = card.offsetTop + (n >= 6 ? card.offsetHeight : 0);
+  const h = edge - top, min = n * 38 + (n - 1) * 3;
+  if (h >= min && h <= n * 38 + (n - 1) * 22) col.style.height = `${h}px`;
+}
 function pgClear() {
   PG.anims.forEach((a) => { try { a.cancel(); } catch (_) { /* */ } }); PG.anims = [];
   if (PG.ghost) { PG.ghost.remove(); PG.ghost = null; }
@@ -818,6 +862,7 @@ function pgRun(type, snap) {
 function bindTabDrag(bar) {
   if (!bar || !window.PointerEvent) return;
   let st = null;
+  const off = () => ROT.on; // içerik ters çevrilmişken parmak yönü şaşar: sürükleme kapalı, dokunma çalışır
   const tabs = () => [...bar.querySelectorAll('.tab')];
   const nearest = (x) => tabs().reduce((b, t) => { const r = t.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2)); return !b || d < b.d ? { t, d } : b; }, null)?.t;
   const place = (x) => {
@@ -830,7 +875,7 @@ function bindTabDrag(bar) {
       st.tip.style.transform = `translateX(${Math.max(2, Math.min(br.width - tw - 2, x - br.left - tw / 2))}px)`;
     }
   };
-  bar.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; st = { x: e.clientX, id: e.pointerId, drag: false }; });
+  bar.addEventListener('pointerdown', (e) => { if (off() || (e.pointerType === 'mouse' && e.button !== 0)) return; st = { x: e.clientX, id: e.pointerId, drag: false }; });
   bar.addEventListener('pointermove', (e) => {
     if (!st || e.pointerId !== st.id) return;
     if (!st.drag) {
@@ -881,6 +926,7 @@ function render() {
   const r = renderNow();
   hideSplash();
   if (snap) { try { pgRun(type, snap); } catch (_) { pgClear(); } }
+  try { applyOrient(); Promise.resolve(r).then(applyOrient, () => {}); } catch (_) { /* */ }
   return r;
 }
 function renderNow() {
