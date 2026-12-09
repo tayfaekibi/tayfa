@@ -26,8 +26,10 @@ function revealMap(m) {
   const c = m.getContainer(); c.classList.add('map-wait');
   const on = () => c.classList.remove('map-wait');
   const overlays = () => {
-    if (!m.getLayer('roads')) return;
-    ['roads', 'places'].forEach((id) => { if (m.getLayoutProperty(id, 'visibility') === 'none') m.setLayoutProperty(id, 'visibility', 'visible'); });
+    try { // harita bu arada kapatılmış olabilir (başka sekmeye geçildi)
+      if (!m.getLayer('roads')) return;
+      ['roads', 'places'].forEach((id) => { if (m.getLayoutProperty(id, 'visibility') === 'none') m.setLayoutProperty(id, 'visibility', 'visible'); });
+    } catch (_) { /* */ }
   };
   m.on('idle', () => { on(); overlays(); });
   setTimeout(() => { on(); overlays(); }, 4000);
@@ -194,27 +196,56 @@ function loadMapLibre() {
   return mlPromise;
 }
 
+// Son bakılan harita görünümü (grup başına) telefonda saklanır: sonraki açılışta harita beklemeden aynı yerde açılır
+const viewKey = () => 'tayfa-harita-gorunum:' + (S.ctx.group_id || '');
+function readView() {
+  try { const v = JSON.parse(localStorage.getItem(viewKey()) || 'null'); return v && Array.isArray(v.c) && v.c.length === 2 && v.c.every(Number.isFinite) && Number.isFinite(v.z) ? v : null; } catch (_) { return null; }
+}
+function saveView(m, sig) { try { const c = m.getCenter(); localStorage.setItem(viewKey(), JSON.stringify({ c: [+c.lng.toFixed(5), +c.lat.toFixed(5)], z: +m.getZoom().toFixed(2), sig })); } catch (_) { /* */ } }
+// Bütün noktaları gösteren açılış görünümü
+function camFor(all) {
+  if (!all.length) return { center: TR_CENTER, zoom: 4.6 };
+  if (all.length === 1) return { center: all[0], zoom: 10 };
+  const xs = all.map((c) => c[0]), ys = all.map((c) => c[1]);
+  return { bounds: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], fitBoundsOptions: { padding: 60, maxZoom: 11 } };
+}
+let mapSeq = 0;
 async function drawMap() {
+  const seq = ++mapSeq; // art arda iki çizim başlarsa yalnız sonuncusu harita kurar
   const box = document.getElementById('al-body');
   box.innerHTML = `<div class="map-wrap"><div id="map" class="map"></div></div><div id="map-card"></div>`;
+  // Konumlar haritayla aynı anda istenir. Harita, nerede açılacağı belli olunca oluşturulur:
+  // önce genel Türkiye görünümü çizilip sonra asıl yere atlamaz.
+  const pts = A.albums.filter((a) => !isLoose(a) && a.lat != null && a.lng != null);
+  const la = A.albums.find(isLoose);
+  const dataP = (async () => {
+    let loose = [];
+    if (la?.photo_count) {
+      const r = await sb.from('photos').select('*').eq('album_id', la.id).not('lat', 'is', null).order('taken_at', { ascending: true, nullsFirst: false });
+      loose = r.data || [];
+    }
+    let url = () => '';
+    try { url = await signed(pts.map((a) => a.cover_thumb).concat(loose.map((p) => p.thumb_path))); } catch (_) { /* küçük resimsiz iğne */ }
+    return { loose, url };
+  })().catch(() => ({ loose: [], url: () => '' }));
+  const saved = readView();
   let ml;
   try { ml = await loadMapLibre(); } catch (e) { box.innerHTML = `<div class="card"><p class="sub">${esc(e.message)}. İnternet bağlantını kontrol et.</p></div>`; return; }
-  if (!document.getElementById('map')) return;
+  let data = saved ? null : await dataP; // ilk açılış: konumları bekle; sonrakiler: saklı görünümle hemen aç
+  if (seq !== mapSeq || !document.getElementById('map')) return;
+  const allOf = (d) => pts.map((a) => [a.lng, a.lat]).concat(d.loose.map((p) => [p.lng, p.lat]));
+  const cam = saved ? { center: saved.c, zoom: saved.z } : camFor(allOf(data));
   if (map) { try { map.remove(); } catch (_) { /* */ } }
-  map = new ml.Map({ container: 'map', style: styleFor(mapKind()), center: TR_CENTER, zoom: 4.6, attributionControl: { compact: true } }); attribI(map); revealMap(map);
+  const mine = map = new ml.Map({ container: 'map', style: styleFor(mapKind()), ...cam, attributionControl: { compact: true } }); attribI(map); revealMap(map);
   addKindToggle(box.querySelector('.map-wrap'), map);
   addLiveLocation(ml, map, box.querySelector('.map-wrap'));
   map.touchPitch?.disable?.(); map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
-  map.on('load', () => map.resize());
-  setTimeout(() => map && map.resize(), 300);
-  const pts = A.albums.filter((a) => !isLoose(a) && a.lat != null && a.lng != null);
-  const la = A.albums.find(isLoose);
-  A.loose = [];
-  if (la?.photo_count) {
-    const r = await sb.from('photos').select('*').eq('album_id', la.id).not('lat', 'is', null).order('taken_at', { ascending: true, nullsFirst: false });
-    A.loose = r.data || [];
-  }
-  const url = await signed(pts.map((a) => a.cover_thumb).concat(A.loose.map((p) => p.thumb_path)));
+  map.on('load', () => mine.resize());
+  setTimeout(() => map === mine && mine.resize(), 300);
+  if (!data) data = await dataP;
+  if (seq !== mapSeq || map !== mine || !document.getElementById('map')) return;
+  A.loose = data.loose;
+  const url = data.url;
   // Haritadaki noktalar: albümler + yakın albümsüz fotoğraf grupları. Uzaklaştırınca üst üste binenler birleşir.
   const items = groupNearby(A.loose).map((g) => ({
     lng: g.lng, lat: g.lat, n: g.photos.length, thumb: g.photos[0].thumb_path, single: true,
@@ -272,13 +303,15 @@ async function drawMap() {
   map.on('zoomend', drawPins);
   map.once('load', drawPins);
   drawPins();
-  const all = pts.map((a) => [a.lng, a.lat]).concat(A.loose.map((p) => [p.lng, p.lat]));
-  if (all.length === 1) map.jumpTo({ center: all[0], zoom: 10 });
-  else if (all.length > 1) {
-    const b = new ml.LngLatBounds();
-    all.forEach((c) => b.extend(c));
-    map.fitBounds(b, { padding: 60, maxZoom: 11, duration: 0 });
+  // Saklı görünümle açıldıysa ve o günden beri yeni bir yer eklendiyse (ya da silindiyse) hepsini gösterecek şekilde yumuşakça kayar
+  const all = allOf(data);
+  const sig = all.map((c) => c.map((x) => x.toFixed(4)).join(',')).sort().join(';');
+  if (saved && saved.sig !== sig && all.length) {
+    const c = camFor(all);
+    if (c.bounds) map.fitBounds(c.bounds, { ...c.fitBoundsOptions, duration: 700 }); else map.easeTo({ center: c.center, zoom: c.zoom, duration: 700 });
   }
+  map.on('moveend', () => { if (map === mine) saveView(mine, sig); });
+  if (!saved) saveView(mine, sig);
   const noLoc = A.albums.filter((a) => !isLoose(a) && a.lat == null).length;
   const card = document.getElementById('map-card');
   if (!A.albums.some((a) => a.photo_count > 0 || !isLoose(a))) card.innerHTML = emptyState();
