@@ -2833,3 +2833,7 @@ body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !impor
 @media (max-width: 720px) { .ol-strip .ol-hint .hp { display: none; } .ol-screen .ol-strip .ol-hint { font-size: 11px; padding: 5px 10px; } }
 /* balon artık sarmalayıcının içinde: saat yazısını (float) eskisi gibi içinde tutsun */
 .b-wrap > .bubble { display: flow-root; }
+
+/* ---- 3.47.1: ifade sayısı yarı kalınlıkta (orta yazı, yarım piksel kenar) ---- */
+.b-wrap > .rx span b, .b-wrap > .rx span.on b, .sky-scope .b-wrap > .rx span b { font-weight: 500;
+  text-shadow: 0 0 1.5px #0B1520, .5px 0 0 #0B1520, -.5px 0 0 #0B1520, 0 .5px 0 #0B1520, 0 -.5px 0 #0B1520; }
