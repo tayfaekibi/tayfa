@@ -2596,3 +2596,21 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .tab-tip b { font-size: 12px; font-weight: 700; color: #FFF; white-space: nowrap; line-height: 1; }
 .lowfx .tab-tip { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(14,24,36,.94); }
 @keyframes tipIn { from { opacity: 0; margin-bottom: -6px; } to { opacity: 1; margin-bottom: 0; } }
+/* 3.39.1: seçili ikon da beyaz, çubuk alt boşluğun yarısı kadar aşağıda ve yarı yarıya daha saydam */
+#app .tabbar { bottom: calc((var(--safe-bottom) + 10px) / 2); background: rgba(14,24,36,.20); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 8px 24px rgba(0,0,0,.18); }
+#app .tab { color: rgba(255,255,255,.8); }
+#app .tab svg { filter: drop-shadow(0 0 2px rgba(0,0,0,.42)); }
+#app .tab span { color: rgba(255,255,255,.82); text-shadow: 0 0 3px rgba(0,0,0,.5), 0 1px 1px rgba(0,0,0,.25); }
+#app .tab.on { color: #FFF; background: rgba(255,255,255,.10); box-shadow: inset 0 0 0 1px rgba(255,255,255,.24), inset 0 1px 0 rgba(255,255,255,.3), 0 2px 10px rgba(0,0,0,.08); }
+.tab-tip { color: #FFF; background: rgba(14,24,36,.34); }
+.tab-tip b { text-shadow: 0 0 3px rgba(0,0,0,.5); }
+.tab-tip svg { filter: drop-shadow(0 0 2px rgba(0,0,0,.42)); }
+.lowfx #app .tabbar { background: rgba(14,24,36,.78); }
+.lowfx .tab-tip { background: rgba(14,24,36,.9); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { #app .tabbar { background: rgba(14,24,36,.78); } }
+/* Çubuk aşağı indiği için hemen üstünde duran parçalar da aynı aralıkla onu izler */
+.chat-wrap { bottom: calc(var(--safe-bottom) / 2 + 81px); }
+#map-card { bottom: calc(var(--safe-bottom) / 2 + 81px); }
+.al-full .maplibregl-ctrl-bottom-right { bottom: calc(var(--safe-bottom) / 2 + 79px); }
+.content.games-page { padding-bottom: calc(var(--safe-bottom) / 2 + 77px); }
+.fab, .g-watch.floating { bottom: calc(var(--safe-bottom) / 2 + 85px); }
