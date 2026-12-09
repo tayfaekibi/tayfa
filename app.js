@@ -1418,18 +1418,22 @@ function topBlock() {
   const dp = Object.fromEntries(new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   const dayCap = `${dp.weekday} · ${dp.day} ${dp.month}`.toLocaleUpperCase('tr-TR');
   const adminDot = pendingMembers().length + pendingEvents().length > 0 ? '<span class="dot"></span>' : '';
-  return `<section class="home-top">
-    <header class="top-bar">${SAIL2}<span class="grow"></span>
-      <button class="icon-btn add-top rem-top" id="rem-add" aria-label="Hatırlatıcı ekle"><span>Hatırlat</span>${svg('plus')}</button>
-      <button class="icon-btn add-top" id="fab" aria-label="${isAdmin() ? 'Etkinlik ekle' : 'Etkinlik öner'}"><span>Etkinlik</span>${svg('plus')}</button>
-      <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
-      <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
-      ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
-      <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
+  // Sağ üstten aşağı inen düğme sırası (eski yatay sıranın sağdan sola okunuşu): profil, yönetim, zil, radyo, etkinlik, hatırlat
+  return `<section class="home-top" style="--tc:${isAdmin() ? 6 : 5}">
+    <header class="top-bar">${SAIL2}
+      <nav class="top-col" aria-label="Kısayollar">
+        <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
+        ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
+        <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
+        <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
+        <button class="icon-btn add-top" id="fab" aria-label="${isAdmin() ? 'Etkinlik ekle' : 'Etkinlik öner'}"><span>Etkinlik</span>${svg('plus')}</button>
+        <button class="icon-btn add-top rem-top" id="rem-add" aria-label="Hatırlatıcı ekle"><span>Hatırlat</span>${svg('plus')}</button>
+      </nav>
     </header>
     <div class="h3-row"><h1 class="top-hi h3-hi">${greeting()}, <b class="hi-name">${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</b></h1>${Quiz.chipHtml()}</div>
     <div class="h3-rule"></div>
-    <div class="h3-meta"><span class="h3-cap">${esc(dayCap)}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</span><i class="h3-sep">|</i>${Hava.condHtml()}<span class="grow"></span>${topPeople()}</div>
+    <div class="h3-meta"><span class="h3-cap">${esc(dayCap)}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</span><i class="h3-sep">|</i>${Hava.condHtml()}</div>
+    <div class="h3-prow">${topPeople()}</div>
     ${Kelime.cardHtml()}
     ${Hatirlat.todayHtml()}
   </section>`;

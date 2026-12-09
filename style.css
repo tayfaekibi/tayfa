@@ -2614,3 +2614,32 @@ html, body { background-color: #13324B; background-image: linear-gradient(var(--
 .al-full .maplibregl-ctrl-bottom-right { bottom: calc(var(--safe-bottom) / 2 + 79px); }
 .content.games-page { padding-bottom: calc(var(--safe-bottom) / 2 + 77px); }
 .fab, .g-watch.floating { bottom: calc(var(--safe-bottom) / 2 + 85px); }
+
+/* ---- 3.40: ana sayfada düğmeler sağ üstten aşağı inen sıra; üst bölüm biraz ferah ---- */
+.home-sky .home-top { padding-right: 62px; min-height: calc(var(--safe-top) + 20px + var(--tc, 6) * 44px); box-sizing: border-box; }
+.home-sky .top-bar { min-height: 42px; }
+.top-col { position: absolute; right: 14px; top: calc(var(--safe-top) + 14px); display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 3; }
+.home-sky .top-bar .top-col .icon-btn, .home-sky .top-bar .top-col .me-btn { width: 38px; height: 38px; }
+.home-sky .top-bar .top-col .icon-btn.add-top span { font-size: 8px; letter-spacing: -.25px; }
+.home-sky .top-bar .top-col .icon-btn.add-top svg { width: 16px; height: 16px; }
+.h3-row { margin-top: 8px; }
+.h3-rule { margin-top: 0; margin-bottom: -1px; }
+.h3-prow { display: flex; align-items: center; min-height: 26px; margin: -4px 2px 0; position: relative; z-index: 1; }
+.h3-prow:has(> div#top-people) { display: none; }
+.h3-prow .h3-ppl { padding-left: 2px; }
+.home-sky .wd-card { margin-top: 4px; }
+/* Alt menü: boşluğun yarısı kadar yukarı, arkası görünecek kadar saydam (az bulanıklık) */
+#app .tabbar { bottom: calc((var(--safe-bottom) + 10px) * .75); background: rgba(14,24,36,.09);
+  -webkit-backdrop-filter: blur(7px) saturate(1.35); backdrop-filter: blur(7px) saturate(1.35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 6px 18px rgba(0,0,0,.14); }
+#app .tab svg { filter: drop-shadow(0 0 2.5px rgba(0,0,0,.6)); }
+#app .tab span { text-shadow: 0 0 4px rgba(0,0,0,.7), 0 1px 1px rgba(0,0,0,.4); }
+#app .tab.on { background: rgba(255,255,255,.12); }
+.tab-tip { background: rgba(14,24,36,.28); -webkit-backdrop-filter: blur(9px) saturate(1.35); backdrop-filter: blur(9px) saturate(1.35); }
+.lowfx #app .tabbar { background: rgba(14,24,36,.7); }
+.chat-wrap, #map-card { bottom: calc(var(--safe-bottom) * .75 + 84px); }
+.al-full .maplibregl-ctrl-bottom-right { bottom: calc(var(--safe-bottom) * .75 + 82px); }
+.content.games-page { padding-bottom: calc(var(--safe-bottom) * .75 + 80px); }
+.fab, .g-watch.floating { bottom: calc(var(--safe-bottom) * .75 + 88px); }
+.home-sky .home-top > .top-bar { position: static !important; }
+.home-sky .top-bar > svg, .home-sky .top-bar > .logo { position: relative; z-index: 1; }
