@@ -67,6 +67,8 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - 45 * 1000).toISOString();
     const { data: pres } = await db.from("presence").select("user_id, game_id, place").gt("seen_at", since).in("user_id", userIds);
     const viewing = new Map((pres ?? []).filter((r) => r.game_id).map((r) => [r.user_id, r.game_id]));
+    // Hızlı oyun (Yılan / Tuğla kırma) oynayan kişiye o sırada telefon bildirimi gitmez; bildirim kutusunda birikir
+    const quickPlay = new Set((pres ?? []).filter((r) => r.place === "hizli").map((r) => r.user_id));
     // Sohbet ekranı açık olanlar: tek gruplu kişide "sohbet", birden fazla grubu olanda "sohbet:<grup>"
     const inChat = new Map((pres ?? []).filter((r) => typeof r.place === "string" && r.place.startsWith("sohbet")).map((r) => [r.user_id, r.place as string]));
     const groupOf = (item: { url?: string | null; tag?: string | null }) =>
@@ -89,6 +91,8 @@ Deno.serve(async (req) => {
         if (!(item.user_ids as string[]).includes(sub.user_id)) continue;
         // Kişisel hatırlatıcının saatini kişi kendisi seçer: sessiz saatlerde de gelir
         if (sleeping.has(sub.user_id) && !item.tag?.startsWith("hatirlat-")) continue;
+        // (kişisel hatırlatıcı hariç: saatini kişi kendisi seçti, kaçmasın)
+        if (quickPlay.has(sub.user_id) && !item.tag?.startsWith("hatirlat-")) continue;
         // Masa sohbeti mesajları telefona bildirim olarak gelmez (oyuna girince sohbet tuşunda sayı görünür)
         if (item.tag?.startsWith("oyun-sohbet-")) continue;
         const g = gameOf(item.tag);

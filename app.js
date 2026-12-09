@@ -14,6 +14,7 @@ import * as Hatirlat from './hatirlat.js';
 import * as Kelime from './kelime.js';
 import { ensureDevice } from './e2e.js';
 import * as Yuz from './yuz.js';
+import * as Hizli from './hizli.js';
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
 // Sunucu üyeliği doğrular; tek grubu olan kişide bu kayıt hiç tutulmaz.
@@ -432,6 +433,7 @@ function atTarget(url) {
   return false;
 }
 function showInApp(i) {
+  if (Hizli.isPlaying()) return; // hızlı oyun sırasında bildirim açılmaz (zil kutusunda birikir)
   if (document.visibilityState !== 'visible' || atTarget(i.url)) return;
   if (pushState() === 'granted') return; // telefon bildirimi zaten geliyor, ikinci kez gösterme
   document.querySelector('.inapp')?.remove();
@@ -1023,6 +1025,7 @@ function render() {
   hideSplash();
   if (snap) { try { pgRun(type, snap); } catch (_) { pgClear(); } }
   try { applyOrient(); Promise.resolve(r).then(applyOrient, () => {}); } catch (_) { /* */ }
+  try { Hizli.sync(); } catch (_) { /* */ }
   return r;
 }
 function renderNow() {
@@ -1734,6 +1737,7 @@ function bindHome() {
   $app.querySelectorAll('[data-otd]').forEach((b) => b.onclick = () => route(b.dataset.loose === '1' ? '#anilar' : '#album/' + b.dataset.otd));
   Quiz.bindQuizCard($app);
   loadTitles();
+  Hizli.mountFab();
   Ozet.bindSummaryCard($app);
   document.getElementById('wx-chip')?.addEventListener('click', () => Hava.openForecast());
   document.getElementById('wx-cond')?.addEventListener('click', () => Hava.openForecast());
