@@ -36,42 +36,26 @@ function at(idx) {
 }
 export const current = () => at(nowIdx());
 
-// Türkçe hece bölme: kelimelere yalnız bölünebilecekleri yerlere görünmez tire (­) konur; telefon kelimeyi
-// ancak satıra sığmazsa orada böler ve sonuna tire koyar. Kural: her hecede bir ünlü olur; iki ünlü arasındaki
-// ünsüzlerden yalnız sonuncusu sonraki heceye geçer (an-laş-ma, Türk-çe, kont-rol). Satır sonunda tek harf, yeni satırda
-// üç harften kısa parça kalmaz; kesme işaretinin yanından ve rakam içeren kelimelerden bölünmez.
-const VOW = 'aeıioöuüâîûAEIİOÖUÜÂÎÛ';
-function hyWord(w) {
-  if (/\d/.test(w) || w.length < 5) return w;
-  // kesme işaretinden sonrası ve sondaki noktalama bölmeye karışmaz (parça uzunluğu yalnız harflerle sayılır)
-  let ap = w.search(/['’]/); if (ap < 0) { const m = w.match(/[^\p{L}]+$/u); ap = m ? w.length - m[0].length : -1; }
-  const head = ap < 0 ? w : w.slice(0, ap), tail = ap < 0 ? '' : w.slice(ap);
-  const vs = []; for (let i = 0; i < head.length; i++) if (VOW.includes(head[i])) vs.push(i);
-  let out = '', last = 0;
-  for (let k = 1; k < vs.length; k++) {
-    const c = vs[k] - vs[k - 1] === 1 ? vs[k] : vs[k] - 1;
-    if (c < 2 || head.length - c < 3 || !/\p{L}/u.test(head[c - 1]) || !/\p{L}/u.test(head[c])) continue;
-    out += head.slice(last, c) + '­'; last = c;
-  }
-  return out + head.slice(last) + tail;
-}
-const hy = (t) => esc(String(t).split(' ').map(hyWord).join(' ')); // önce bölme yerleri, sonra kaçış (kesme işareti görünsün diye)
+// Bilgi yazıları iki yana yaslı, hece bölmesi yok (kelimeler bölünmez)
+const hy = (t) => esc(t);
 
 
 const tile = (b) => `background:linear-gradient(145deg,${b.col},color-mix(in srgb,${b.col} 62%,#0B1622))`;
-const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="M12.5 6.5 18 12l-5.5 5.5"/></svg>';
+const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6 15.5 12l-6 6"/></svg>';
 const XBTN = '<button class="icon-btn x-btn" data-close aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
 
 export function cardHtml() {
   const b = current(); if (!b) return '';
-  // Kutu boyu sabit (konu adı + 3 satır); yazı dikeyde ortalanır. Ok sabit: sağ altta, beyin yuvarlağının hizasında.
-  return `<div class="wd-card bg-card" id="word-card" data-b="${b.id}">
+  // Kutu boyu sabit (konu adı + 3 satır); yazı dikeyde ortalanır ve sağ kenara kadar uzanır. Kutunun tamamı dokunulabilir;
+  // sağ üst köşedeki küçük "›" açıklamanın açıldığını gösterir.
+  return `<div class="wd-card bg-card" id="word-card" data-b="${b.id}" role="button" tabindex="0" aria-label="${esc(b.cat)}: ${esc(b.s)} · Açıklamayı aç">
     <span class="bg-g"><span class="bg-cat">${esc(b.cat)}</span><span class="bg-s">${hy(b.s)}</span></span>
-    <button class="bg-go" id="bg-go" aria-label="Açıklamayı aç">${ARROW}</button></div>`;
+    <span class="bg-more" aria-hidden="true">${CHEV}</span></div>`;
 }
 export function bind() {
-  const g = document.getElementById('bg-go'); if (!g) return;
-  g.onclick = (e) => { e.stopPropagation(); openInfo(); };
+  const c = document.getElementById('word-card'); if (!c) return;
+  c.onclick = () => openInfo();
+  c.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openInfo(); } };
 }
 function refresh() { const c = document.getElementById('word-card'); if (c) { c.outerHTML = cardHtml(); bind(); } }
 // 13:30'da bilgi değişince kutu kendiliğinden yenilenir

@@ -487,16 +487,16 @@ function mole(cv, cx, W, H, In, guard) {
 }
 
 // ---- Uçan yelken: dokununca yelkenli yükselir, bırakınca düşer; direklerin arasından geç (+10). Denize ya da direğe değersen biter.
-// Yelkenin altında oynayanın fotoğrafı, direklerin tepesinde arkadaşların yüzleri var.
+// Yelkenin altında oynayanın fotoğrafı var; direkler sade.
 function sail(cv, cx, W, H, In, guard) {
   const px = Math.round(W * .28), R = 15, sea = H - 22;
   const g = H * 2.3, flap = -H * .74;
-  const mineSp = sprite(me(), R * 2), others = othersSp(26);
+  const mineSp = sprite(me(), R * 2);
   let y = H * .45, vy = 0, last = 0, started = false, pipes = [], t = 0, dist = 0, pops = [], wave = 0, tilt = 0;
   const gap0 = Math.max(118, H * .36), speed0 = Math.max(150, W * .44), spacing = Math.max(190, W * .62), pw = 46;
   const gapNow = () => Math.max(Math.max(96, H * .27), gap0 - Q.score * .35);
   const speedNow = () => Math.min(speed0 * 1.5, speed0 * (1 + Q.score / 900));
-  const addPipe = (x) => { const gp = gapNow(), top = 24 + Math.random() * Math.max(10, sea - 24 - gp - 24); pipes.push({ x, top, gp, done: false, sp: others.length ? others[Math.floor(Math.random() * others.length)] : null }); };
+  const addPipe = (x) => { const gp = gapNow(), top = 24 + Math.random() * Math.max(10, sea - 24 - gp - 24); pipes.push({ x, top, gp, done: false }); };
   const rr = (x, y0, w, h, q) => { cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y0, w, h, q); else cx.rect(x, y0, w, h); cx.fill(); };
   const boat = () => {
     cx.save(); cx.translate(px, y); cx.rotate(tilt);
@@ -510,7 +510,6 @@ function sail(cv, cx, W, H, In, guard) {
     for (const p of pipes) {
       cx.fillStyle = '#8A5A2B'; rr(p.x, -6, pw, p.top + 6, 6); rr(p.x, p.top + p.gp, pw, sea - p.top - p.gp + 8, 6);
       cx.fillStyle = '#A8733F'; rr(p.x - 4, p.top - 12, pw + 8, 12, 4); rr(p.x - 4, p.top + p.gp, pw + 8, 12, 4);
-      if (p.sp) face(cx, p.sp, p.x + pw / 2, p.top + p.gp + 26, 24);
     }
     // deniz
     cx.fillStyle = 'rgba(90,170,220,.35)'; cx.beginPath(); cx.moveTo(0, H);
