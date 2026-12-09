@@ -2982,3 +2982,6 @@ body.qg-on #app .tabbar { opacity: .4; transition: opacity .2s; }
 /* 3.52: puan tablolarında (King, Batak, Okey, 101) isim satırı aşağı kaydırırken üstte sabit kalır */
 .k-score { overflow: auto; max-height: 58vh; overscroll-behavior: contain; }
 .k-score thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); box-shadow: inset 0 -1px 0 var(--line); }
+/* 3.53: yılanın yön tuşları — geniş dokunma alanı (tuşların çevresi ve arası da sayılır); tuşlar yalnız görüntü */
+.qg-dp .qg-k { pointer-events: none; }
+.qg-dp .qg-dpz { position: absolute; inset: -14px; pointer-events: auto; touch-action: none; z-index: 3; }
