@@ -13,6 +13,7 @@ import * as Hava from './hava.js';
 import * as Hatirlat from './hatirlat.js';
 import * as Kelime from './kelime.js';
 import { ensureDevice } from './e2e.js';
+import * as Yuz from './yuz.js';
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
 // Sunucu üyeliği doğrular; tek grubu olan kişide bu kayıt hiç tutulmaz.
@@ -134,12 +135,59 @@ const ICON = {
 const svg = (n, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICON[n]}</svg>`;
 
 const AV_COLORS = [['#F3D9CC', '#7A2E14'], ['#D9E7F5', '#1D4E7A'], ['#DDEFD9', '#2E5E1F'], ['#EDE1F5', '#5A2E7A'], ['#F5EBCF', '#6B4A00'], ['#D7EEEC', '#155E58']];
+// ---- Kişi fotoğrafları: baş harf yerine görünen küçük yüz. Telefonda saklanır, yalnız değişen indirilir.
+const AV_KEY = 'tayfa-yuz';
+const AV = new Map(); // kişi → { v, d (veri), url (bellekteki kısa adres) }
+function avPut(uid, v, d) {
+  try {
+    const bin = atob(String(d).split(',')[1] || ''), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const old = AV.get(uid)?.url;
+    AV.set(uid, { v, d, url: URL.createObjectURL(new Blob([u8], { type: 'image/jpeg' })) });
+    if (old) setTimeout(() => { try { URL.revokeObjectURL(old); } catch (_) { /* */ } }, 4000);
+  } catch (_) { /* bozuk kayıt: baş harf görünür */ }
+}
+function avSave() { try { localStorage.setItem(AV_KEY, JSON.stringify(Object.fromEntries([...AV].map(([k, x]) => [k, { v: x.v, d: x.d }])))); } catch (_) { /* */ } }
+function avClear() { AV.clear(); try { localStorage.removeItem(AV_KEY); } catch (_) { /* */ } }
+try { for (const [k, x] of Object.entries(JSON.parse(localStorage.getItem(AV_KEY) || '{}'))) if (x && x.d) avPut(k, x.v, x.d); } catch (_) { /* */ }
+const faceUrl = (uid) => AV.get(uid)?.url || '';
+function setFace(uid, v, d) { if (d) avPut(uid, v, d); else AV.delete(uid); avSave(); }
+let avAt = 0;
+async function loadFaces(force) {
+  if (!force && Date.now() - avAt < 120000) return false;
+  const ids = S.members.filter((m) => m.status === 'active').map((m) => m.user_id);
+  if (!ids.length) return false;
+  avAt = Date.now();
+  const { data, error } = await sb.from('avatars').select('user_id,v').in('user_id', ids);
+  if (error) return false;
+  const have = new Map((data || []).map((r) => [r.user_id, r.v]));
+  let ch = false;
+  for (const id of ids) if (AV.has(id) && !have.has(id)) { AV.delete(id); ch = true; }
+  const need = [...have].filter(([id, v]) => AV.get(id)?.v !== v).map(([id]) => id);
+  if (need.length) {
+    const r = await sb.from('avatars').select('user_id,v,img').in('user_id', need);
+    if (!r.error) for (const x of r.data || []) { avPut(x.user_id, x.v, x.img); ch = true; }
+  }
+  if (ch) avSave();
+  return ch;
+}
+// Yeni fotoğraf geldiyse ekranı tazele (yazı yazılırken ya da oyun sırasında araya girmez; sonraki çizimde görünür)
+function refreshFaces(force) {
+  loadFaces(force).then((ch) => {
+    if (!ch) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+    if (S.view === 'main' && S.tab === 'home' && !$sheet.firstElementChild) render();
+  }).catch(() => {});
+}
+const meFace = () => (faceUrl(me()) ? `<img class="me-ph" src="${faceUrl(me())}" alt="" draggable="false">` : esc(initialOf(S.ctx.display_name)));
+
 function avatar(name, id = '', cls = '') {
   let h = 0; for (const ch of String(id || name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const [bg, fg] = AV_COLORS[h % AV_COLORS.length];
   const ini = String(name || '?').trim().charAt(0).toLocaleUpperCase('tr-TR');
-  const bot = isBot(id);
-  return `<span class="av ${cls} ${bot ? 'is-bot' : ''}" style="background:${bot ? '#DCE6EF' : bg};color:${bot ? '#1D4E7A' : fg}" title="${esc(name)}">${esc(ini)}${bot ? '<i class="av-bot">🤖</i>' : ''}</span>`;
+  const bot = isBot(id), f = bot ? '' : faceUrl(id);
+  return `<span class="av ${cls} ${bot ? 'is-bot' : ''}${f ? ' ph' : ''}" style="background:${bot ? '#DCE6EF' : bg};color:${bot ? '#1D4E7A' : fg}" title="${esc(name)}">${f ? `<img src="${f}" alt="" draggable="false">` : esc(ini)}${bot ? '<i class="av-bot">🤖</i>' : ''}</span>`;
 }
 
 function toast(msg, ms = 2600) {
@@ -504,6 +552,7 @@ async function loadData() {
   if (mem.error) throw mem.error;
   S.events = ev.data || [];
   S.members = mem.data || [];
+  refreshFaces();
   const ids = S.events.map((e) => e.id);
   if (ids.length) {
     const r = await sb.from('rsvps').select('*').in('event_id', ids);
@@ -1335,7 +1384,7 @@ function header(title, subtitle, opts = {}) {
       <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
       ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
-      <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
+      <button class="me-btn" id="h-me" aria-label="Profil">${meFace()}</button>
     </div></header>`;
 }
 function bindHeader() {
@@ -1468,7 +1517,7 @@ function topBlock() {
   return `<section class="home-top" style="--tc:${isAdmin() ? 6 : 5}">
     <header class="top-bar">${SAIL2}
       <nav class="top-col" aria-label="Kısayollar">
-        <button class="me-btn" id="h-me" aria-label="Profil">${esc(initialOf(S.ctx.display_name))}</button>
+        <button class="me-btn" id="h-me" aria-label="Profil">${meFace()}</button>
         ${isAdmin() ? `<button class="icon-btn" id="h-admin" aria-label="Yönetim">${svg('shield')}${adminDot}</button>` : ''}
         <button class="icon-btn" id="h-bell" aria-label="Bildirimler">${svg('bell')}</button>
         <button class="icon-btn rd-top ${Radio.state().playing ? 'on' : ''}" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
@@ -1727,8 +1776,13 @@ function renderAdmin() {
         <button class="btn small" data-pwc="${m.user_id}">Şifre kodu</button>
         ${m.user_id !== me() ? `<button class="btn small danger" data-rm="${m.user_id}">Çıkar</button>` : ''}</div>`).join('')}
     </section>
+    ${S.ctx.owner ? `<section class="card"><h2>Kişi fotoğrafları</h2>
+      <p class="small">Baş harf yerine görünen yüz fotoğrafı. Albümden bir fotoğraf açıp her kişinin yüzünü sen seçersin.</p>
+      <div class="yz-strip">${act.map((m) => avatar(m.display_name, m.user_id, 'lg')).join('')}</div>
+      <button class="btn primary block" id="yz-open">${svg('camera')}Fotoğrafları düzenle</button></section>` : ''}
     ${canDeleteGroup() ? `<button class="btn block danger" id="g-del">Grubu sil</button>` : ''}
   </main></div>`;
+  document.getElementById('yz-open')?.addEventListener('click', () => Yuz.open(() => { if (S.view === 'admin') renderAdmin(); }));
   document.getElementById('g-del')?.addEventListener('click', showDeleteGroupSheet);
 
   document.getElementById('back').onclick = () => { S.view = 'main'; history.replaceState(null, '', location.pathname); render(); };
@@ -2104,7 +2158,7 @@ async function onSession(session) {
   S.session = session;
   if (!session) {
     if (channel) { sb.removeChannel(channel); channel = null; }
-    S.ctx = {}; S.events = []; S.members = []; S.view = 'main';
+    S.ctx = {}; S.events = []; S.members = []; S.view = 'main'; avClear();
     try { S.setupNeeded = await rpc('setup_needed'); } catch (_) { S.setupNeeded = false; }
     return render();
   }
@@ -2189,7 +2243,7 @@ try { navigator.serviceWorker?.startMessages?.(); } catch (_) { /* */ }
 
 export {
   S, esc, svg, ICON, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead, field, val,
-  isAdmin, me, nameOf, activeMembers, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup, pushState, enablePush,
+  isAdmin, me, nameOf, activeMembers, faceUrl, setFace, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup, pushState, enablePush,
 };
 
 registerSW();

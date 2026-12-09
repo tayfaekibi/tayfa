@@ -2671,3 +2671,69 @@ html.rot-l .wx-fx, html.rot-r .wx-fx { display: none; } /* hava efekti ekran koo
 /* düğmenin üstünde ve altında eşit boşluk (12 / 12) */
 .h3-prow { margin-top: 0; }
 .home-sky .wd-card { margin-top: 0; }
+
+/* ---- 3.43: Soru düğmesinde rozet yok, durum çerçevede; sağ sıra tek tip cam; kişi fotoğrafları ---- */
+/* Soru: bekliyorsa beyaz halka nabız gibi atar, doğruysa yeşil, yanlışsa kırmızı çerçeve */
+.h3-prow .qz-chip .qz-mark, .h3-prow .qz-chip .qz-dot { display: none; }
+.h3-prow .qz-chip { border-width: 2px; }
+.h3-prow .qz-chip.new { border-color: rgba(255,255,255,.9); animation: qzRing 1.15s ease-out infinite; }
+.h3-prow .qz-chip.ok { border-color: #3DBE78; }
+.h3-prow .qz-chip.bad { border-color: #E5484D; }
+@keyframes qzRing { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.75); } 70% { box-shadow: 0 0 0 11px rgba(255,255,255,0); } 100% { box-shadow: 0 0 0 11px rgba(255,255,255,0); } }
+@media (prefers-reduced-motion: reduce) { .h3-prow .qz-chip.new { animation: none; box-shadow: 0 0 0 3px rgba(255,255,255,.3); } }
+/* Sağ sıra: Etkinlik, Hatırlat ve profil de radyo düğmesiyle aynı cam kutu */
+.home-sky .top-bar .top-col .icon-btn.add-top, .home-sky .top-bar .top-col .icon-btn.rem-top, .home-sky .top-bar .top-col .me-btn {
+  background: rgba(255,255,255,.1); box-shadow: inset 0 0.5px 0 rgba(255,255,255,.35); color: #FFF; }
+.home-sky .top-bar .top-col .me-btn { border-radius: 13px; font-weight: 700; }
+.home-sky .top-bar .top-col .icon-btn:active, .home-sky .top-bar .top-col .me-btn:active { background: rgba(255,255,255,.24); }
+/* Yüz fotoğrafı: dairenin (ya da profil kutusunun) içini doldurur */
+.av.ph { color: transparent !important; }
+.av > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
+.me-btn { padding: 0; }
+.me-btn .me-ph { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; pointer-events: none; }
+.yz-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.yz-strip .av { margin-left: 0; }
+/* Kişi fotoğrafları ekranı (yalnız uygulamanın sahibi) */
+body.yz-open { overflow: hidden; }
+.yz-ov { position: fixed; inset: 0; z-index: 240; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; padding-top: var(--safe-top); animation: fade .18s ease; }
+.yz-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; flex-shrink: 0; }
+.yz-head h2 { flex: 1; min-width: 0; font-size: 19px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yz-nav, .yz-nav-sp { width: 42px; height: 42px; flex-shrink: 0; }
+.yz-nav { border: none; border-radius: 13px; background: var(--card); box-shadow: var(--shadow); color: var(--ink); display: grid; place-items: center; padding: 0; }
+.yz-nav svg { width: 21px; height: 21px; }
+.yz-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; gap: 12px; }
+.yz-info { font-size: 14px; line-height: 1.45; color: var(--sub); }
+.yz-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.yz-two .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; font-size: 15px; }
+.yz-two .btn svg, #yz-open svg { width: 19px; height: 19px; flex-shrink: 0; }
+#yz-open { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.yz-list { display: flex; flex-direction: column; gap: 8px; }
+.yz-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 8px 10px 8px 12px; border: none; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); color: var(--ink); text-align: left; font: inherit; }
+.yz-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.yz-row b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yz-row small { font-size: 12.5px; color: var(--sub); }
+.yz-row .btn.small { flex-shrink: 0; padding: 0 10px; }
+.yz-cover { width: 46px; height: 46px; border-radius: 11px; overflow: hidden; background: var(--line); color: var(--sub); display: grid; place-items: center; flex-shrink: 0; }
+.yz-cover img { width: 100%; height: 100%; object-fit: cover; display: block; } .yz-cover svg { width: 20px; height: 20px; }
+.yz-go { width: 18px; height: 18px; transform: rotate(180deg); color: var(--sub); flex-shrink: 0; }
+.yz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.yz-grid button { position: relative; aspect-ratio: 1; border: none; padding: 0; border-radius: 8px; overflow: hidden; background: var(--line); }
+.yz-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yz-grid button.wait::after { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,.55); }
+.yz-grid button.wait::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; z-index: 1; }
+.yz-chips { display: flex; gap: 8px; padding: 2px 14px 10px; overflow-x: auto; flex-shrink: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.yz-chips::-webkit-scrollbar { display: none; }
+.yz-chip { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 13px 0 6px; border-radius: 21px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14.5px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
+.yz-chip .av { margin-left: 0; }
+.yz-chip.on { border-color: var(--accent); background: var(--accent); color: #FFF; }
+.yz-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0B121A; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.yz-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; will-change: transform; pointer-events: none; -webkit-user-drag: none; }
+.yz-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #FFF; box-sizing: border-box; box-shadow: 0 0 0 2000px rgba(8,14,22,.62); pointer-events: none; }
+.yz-hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.85); text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; transition: opacity .3s; }
+.yz-stage.touched .yz-hint { opacity: 0; }
+.yz-zoom { display: flex; align-items: center; gap: 10px; padding: 10px 16px 4px; flex-shrink: 0; }
+.yz-zoom button { width: 40px; height: 40px; border-radius: 12px; border: none; background: var(--card); box-shadow: var(--shadow); color: var(--ink); font-size: 22px; line-height: 1; flex-shrink: 0; padding: 0; }
+.yz-zoom input { flex: 1; min-width: 0; accent-color: var(--accent); height: 32px; }
+.yz-foot { padding: 8px 16px calc(var(--safe-bottom) + 14px); flex-shrink: 0; }
+.yz-foot .btn { height: 52px; font-size: 16px; }
+body.yz-open #toast { z-index: 300; }

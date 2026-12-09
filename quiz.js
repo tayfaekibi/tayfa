@@ -24,12 +24,12 @@ export function quizCard() {
     <span class="go">${done ? 'Gör' : 'Başla'}</span></button>`;
 }
 
-// Ana sayfada kişi satırının sağındaki yuvarlak düğme: cevaplanmadıysa kırmızı nokta, doğruysa yeşil ✓, yanlışsa kırmızı ✗
+// Ana sayfada kişi satırının sağındaki yuvarlak düğme. Durum çerçevede: bekliyorsa beyaz halka atar, doğruysa yeşil, yanlışsa kırmızı
 export function chipHtml() {
   const d = Q.data;
   if (!d) return '';
   const done = d.answered;
-  return `<button class="qz-chip ${done ? (d.correct ? 'ok' : 'bad') : 'new'}" id="quiz-chip" aria-label="Günün sorusu${done ? ', cevaplandı' : ', cevap bekliyor'}">
+  return `<button class="qz-chip ${done ? (d.correct ? 'ok' : 'bad') : 'new'}" id="quiz-chip" aria-label="Günün sorusu${done ? (d.correct ? ', doğru cevapladın' : ', yanlış cevapladın') : ', cevap bekliyor'}">
     <span>🧠</span><b>Soru</b>${done ? `<i class="qz-mark">${d.correct ? '✓' : '✗'}</i>` : '<i class="qz-dot"></i>'}</button>`;
 }
 
