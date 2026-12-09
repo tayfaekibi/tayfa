@@ -222,7 +222,8 @@ function fxFrame(t) {
   FX.raf = 0;
   const cv = FX.cv;
   if (!cv || !cv.isConnected) { FX.cv = null; return; }
-  if (document.hidden) { FX.raf = requestAnimationFrame(fxFrame); FX.t0 = t; return; }
+  // Arka plandayken ya da soru penceresi açıkken çizim durur (pencere akıcı açılsın)
+  if (document.hidden || document.body.classList.contains('quiz-open')) { FX.raf = requestAnimationFrame(fxFrame); FX.t0 = t; return; }
   const dt = Math.min(40, t - (FX.t0 || t)) / 16.7; FX.t0 = t;
   const { x, W, H, k } = FX;
   const SX = W - 44, SY = Math.min(100, H * 0.4); // güneş/ay: selamlamanın sağındaki boşluk

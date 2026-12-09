@@ -1,8 +1,9 @@
 // Günün sorusu: tarih/coğrafya, günde 1 soru, 30 saniye, bir kere
-import { S, esc, svg, avatar, toast, errText, rpc, nameOf, me, render } from './app.js';
+import { S, esc, svg, avatar, toast, errText, rpc, nameOf, me, render, activeMembers } from './app.js';
 
 const SECS = 30;
-const Q = { data: null, day: null, busy: false };
+const Q = { data: null, day: null, busy: false, rows: null, rowsDay: null };
+const todayTR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
 
 export async function loadQuiz(force) {
   try {
@@ -43,32 +44,43 @@ export async function openQuiz() {
   if (document.getElementById('quiz')) return;
   const ov = document.createElement('div');
   ov.id = 'quiz'; ov.className = 'quiz-ov';
-  ov.innerHTML = '<div class="quiz-box"><p class="qz-load">Soru yükleniyor…</p></div>';
-  document.body.appendChild(ov);
-  document.body.classList.add('quiz-open');
+  ov.innerHTML = '<div class="quiz-box"></div>';
+  const box = ov.firstElementChild;
   const close = () => { clearInterval(Q.timer); ov.remove(); document.body.classList.remove('quiz-open'); render(); };
   ov.addEventListener('click', (e) => { if (e.target === ov) e.stopPropagation(); });
-  try {
-    await loadQuiz(false);
-    const d = Q.data;
-    if (!d) { ov.querySelector('.quiz-box').innerHTML = `<p class="qz-load">Bugün soru yok.</p><button class="btn block" id="qz-close">Kapat</button>`; ov.querySelector('#qz-close').onclick = close; return; }
+  let acted = false; // Başla'ya basıldıysa arkadan gelen eski bilgi ekranı geri almasın
+  const show = (d) => {
+    if (!d) { box.innerHTML = `<p class="qz-load">Bugün soru yok.</p><button class="btn block" id="qz-close">Kapat</button>`; box.querySelector('#qz-close').onclick = close; return; }
     if (d.answered) { drawResult(ov, d, close); return; }
+    if (d.opened_at) { drawQuestion(ov, d, close); return; }
     // Başlamadan önce uyar: açınca süre başlar
-    if (!d.opened_at) {
-      ov.querySelector('.quiz-box').innerHTML = `${head(d, close)}
-        <div class="qz-start"><div class="qz-big">${svg('bulb')}</div>
-        <b>${esc(d.cat)} sorusu</b><p>Başla'ya basınca soru açılır ve <b>${SECS} saniye</b> içinde cevaplaman gerekir. Tek hakkın var.</p>
-        <button class="btn primary block" id="qz-go">Başla</button></div>`;
-      bindHead(ov, close);
-      ov.querySelector('#qz-go').onclick = async (e) => {
-        e.target.disabled = true;
-        try { d.opened_at = await rpc('quiz_open'); d.now = new Date().toISOString(); drawQuestion(ov, d, close); }
-        catch (er) { toast(errText(er)); e.target.disabled = false; }
-      };
-      return;
-    }
-    drawQuestion(ov, d, close);
-  } catch (e) { toast(errText(e)); close(); }
+    box.innerHTML = `${head(d, close)}
+      <div class="qz-start"><div class="qz-big">${svg('bulb')}</div>
+      <b>${esc(d.cat)} sorusu</b><p>Başla'ya basınca soru açılır ve <b>${SECS} saniye</b> içinde cevaplaman gerekir. Tek hakkın var.</p>
+      <button class="btn primary block" id="qz-go">Başla</button></div>`;
+    bindHead(ov, close);
+    box.querySelector('#qz-go').onclick = async (e) => {
+      e.target.disabled = true; acted = true;
+      try { d.opened_at = await rpc('quiz_open'); d.now = new Date().toISOString(); Q.data = d; drawQuestion(ov, d, close); }
+      catch (er) { toast(errText(er)); e.target.disabled = false; acted = false; }
+    };
+  };
+  const sig = (d) => (d ? `${d.day}|${!!d.answered}|${d.opened_at || ''}|${d.choice ?? ''}` : '');
+  // Pencere tek seferde, tam boyunda açılsın: soru zaten eldeyse onunla çizilir, sunucuya arkadan sorulur.
+  // (Süresi işlemeye başlamış soru hariç: kalan süre için sunucu saati gerekir.)
+  const cached = Q.data && Q.data.day === todayTR() ? Q.data : null;
+  const instant = !!cached && (cached.answered || !cached.opened_at);
+  if (instant) show(cached); else box.innerHTML = '<p class="qz-load">Soru yükleniyor…</p>';
+  document.body.appendChild(ov);
+  document.body.classList.add('quiz-open');
+  const before = sig(cached);
+  try {
+    const d = await rpc('quiz_today');
+    if (!ov.isConnected) { if (!acted) { Q.data = d; Q.day = d?.day || null; } return; }
+    if (acted) return;
+    Q.data = d; Q.day = d?.day || null;
+    if (!instant || sig(d) !== before) show(d);
+  } catch (e) { if (!instant && ov.isConnected) { toast(errText(e)); close(); } }
 }
 
 function head(d, close) {
@@ -112,6 +124,21 @@ function drawQuestion(ov, d, close) {
   tick(); Q.timer = setInterval(tick, 200);
 }
 
+// Kimin ne cevapladığı. Liste henüz gelmediyse aynı yükseklikte bekleme satırları çizilir; pencere sonradan büyümez.
+function whoHtml(rows) {
+  if (!rows) {
+    const ms = activeMembers();
+    return `<p class="qz-sum">Sonuçlar yükleniyor…</p>${ms.map((m) => `<div class="qz-p">${avatar(m.display_name, m.user_id)}<b>${esc(String(m.display_name).split(' ')[0])}${m.user_id === me() ? ' (sen)' : ''}</b><span class="wait">…</span></div>`).join('')}`;
+  }
+  const pick = (r) => r.choice == null ? 'boş' : 'ABCD'[r.choice];
+  const order = (r) => (r.answered ? (r.correct ? 0 : 1) : 2);
+  const list = rows.slice().sort((a, b) => order(a) - order(b));
+  const ok = list.filter((r) => r.correct).length, ans = list.filter((r) => r.answered).length;
+  return `<p class="qz-sum">${ans} kişi cevapladı · ${ok} doğru</p>
+    ${list.map((r) => `<div class="qz-p">${avatar(nameOf(r.user_id), r.user_id)}<b>${esc(nameOf(r.user_id).split(' ')[0])}${r.user_id === me() ? ' (sen)' : ''}</b>
+      <span class="${r.answered ? (r.correct ? 'ok' : 'bad') : 'wait'}">${r.answered ? (r.correct ? `✓ Doğru` : `✗ ${pick(r)}`) : 'Henüz cevaplamadı'}</span></div>`).join('')}`;
+}
+
 async function drawResult(ov, d, close, fresh) {
   const verdict = d.correct ? '<b class="qz-v ok">Doğru! 🎉</b>' : d.choice == null ? '<b class="qz-v bad">Süre doldu ⏱️</b>' : '<b class="qz-v bad">Yanlış 😕</b>';
   ov.querySelector('.quiz-box').innerHTML = `${head(d, close)}
@@ -119,18 +146,13 @@ async function drawResult(ov, d, close, fresh) {
     <h2 class="qz-q">${esc(d.q)}</h2>
     <div class="qz-opts">${d.opts.map((o, i) => `<div class="qz-opt ${i === d.ans ? 'right' : i === d.choice ? 'wrong' : 'dim'}"><i>${'ABCD'[i]}</i><span>${esc(o)}</span></div>`).join('')}</div>
     <div class="qz-res ${fresh ? 'pop' : ''}">${verdict}${d.info ? `<p>${esc(d.info)}</p>` : ''}</div>
-    <div class="qz-who" id="qz-who"><p class="small">Sonuçlar yükleniyor…</p></div>
+    <div class="qz-who" id="qz-who">${whoHtml(Q.rowsDay === d.day && Q.rows ? Q.rows : null)}</div>
     <button class="btn block" id="qz-done">Kapat</button>`;
   bindHead(ov, close);
   ov.querySelector('#qz-done').onclick = close;
   try {
     const rows = (await rpc('quiz_results')) || [];
-    const pick = (r) => r.choice == null ? 'boş' : 'ABCD'[r.choice];
-    const order = (r) => (r.answered ? (r.correct ? 0 : 1) : 2);
-    rows.sort((a, b) => order(a) - order(b));
-    const ok = rows.filter((r) => r.correct).length, ans = rows.filter((r) => r.answered).length;
-    ov.querySelector('#qz-who').innerHTML = `<p class="qz-sum">${ans} kişi cevapladı · ${ok} doğru</p>
-      ${rows.map((r) => `<div class="qz-p">${avatar(nameOf(r.user_id), r.user_id)}<b>${esc(nameOf(r.user_id).split(' ')[0])}${r.user_id === me() ? ' (sen)' : ''}</b>
-        <span class="${r.answered ? (r.correct ? 'ok' : 'bad') : 'wait'}">${r.answered ? (r.correct ? `✓ Doğru` : `✗ ${pick(r)}`) : 'Henüz cevaplamadı'}</span></div>`).join('')}`;
-  } catch (_) { ov.querySelector('#qz-who').innerHTML = ''; }
+    Q.rows = rows; Q.rowsDay = d.day;
+    const who = ov.querySelector('#qz-who'); if (who) who.innerHTML = whoHtml(rows);
+  } catch (_) { const who = ov.querySelector('#qz-who'); if (who && !(Q.rowsDay === d.day && Q.rows)) who.innerHTML = ''; }
 }

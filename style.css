@@ -2737,3 +2737,12 @@ body.yz-open { overflow: hidden; }
 .yz-foot { padding: 8px 16px calc(var(--safe-bottom) + 14px); flex-shrink: 0; }
 .yz-foot .btn { height: 52px; font-size: 16px; }
 body.yz-open #toast { z-index: 300; }
+
+/* ---- 3.43.1: soru penceresi takılmadan açılır ---- */
+/* Bulanıklık yok (her karede bütün sayfayı yeniden hesaplatıyordu), düz koyu perde; pencere tek hareketle alttan gelir */
+.quiz-ov { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(8,16,26,.84); animation: qzFade .22s ease-out; }
+.quiz-box { animation: qzUp2 .32s cubic-bezier(.2,.8,.2,1); will-change: transform; }
+@keyframes qzUp2 { from { transform: translate3d(0, 100%, 0); } }
+/* Pencere açıkken arkadaki hareketler (kar, nabız, bulut) durur */
+body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .quiz-box { animation: none; } }
