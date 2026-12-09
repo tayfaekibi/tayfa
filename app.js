@@ -1476,10 +1476,10 @@ function topBlock() {
         <button class="icon-btn add-top rem-top" id="rem-add" aria-label="Hatırlatıcı ekle"><span>Hatırlat</span>${svg('plus')}</button>
       </nav>
     </header>
-    <div class="h3-row"><h1 class="top-hi h3-hi">${greeting()}, <b class="hi-name">${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</b></h1>${Quiz.chipHtml()}</div>
+    <div class="h3-row"><h1 class="top-hi h3-hi">${greeting()}, <b class="hi-name">${esc(first)}${newYear() ? ' <span class="ny">✨</span>' : ''}</b></h1></div>
     <div class="h3-rule"></div>
     <div class="h3-meta"><span class="h3-cap">${esc(dayCap)}${multiGroup() ? ` · <b>${esc(S.ctx.group_name)}</b>` : ''}</span><i class="h3-sep">|</i>${Hava.condHtml()}</div>
-    <div class="h3-prow">${topPeople()}</div>
+    <div class="h3-prow">${topPeople()}${Quiz.chipHtml()}</div>
     ${Kelime.cardHtml()}
     ${Hatirlat.todayHtml()}
   </section>`;

@@ -24,7 +24,7 @@ export function quizCard() {
     <span class="go">${done ? 'Gör' : 'Başla'}</span></button>`;
 }
 
-// Ana sayfanın üstündeki küçük düğme: cevaplanmadıysa nokta, cevaplandıysa ✓
+// Ana sayfada kişi satırının sağındaki yuvarlak düğme: cevaplanmadıysa kırmızı nokta, doğruysa yeşil ✓, yanlışsa kırmızı ✗
 export function chipHtml() {
   const d = Q.data;
   if (!d) return '';

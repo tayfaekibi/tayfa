@@ -2654,3 +2654,20 @@ html.rot-r body { transform: rotate(90deg) translateY(-100%); }
 html.rot-l { --safe-top: env(safe-area-inset-left, 0px); --safe-bottom: env(safe-area-inset-right, 0px); }
 html.rot-r { --safe-top: env(safe-area-inset-right, 0px); --safe-bottom: env(safe-area-inset-left, 0px); }
 html.rot-l .wx-fx, html.rot-r .wx-fx { display: none; } /* hava efekti ekran koordinatıyla çizildiği için bu durumda kapalı */
+
+/* ---- 3.42: Soru düğmesi kişi satırında, ses düğmesinin tam üstünde ve onunla aynı boyda; sağ sırayı ayıran ince çizgi ---- */
+.h3-prow { min-height: 34px; }
+.h3-prow:has(> div#top-people):has(> .qz-chip) { display: flex; }
+/* sağ boşluk: kelime kutusunun kenarı (1) + iç boşluğu (10) - satırın kendi kenar payı (2) = ses düğmesiyle aynı dikey eksen */
+.h3-prow .qz-chip { width: 38px; height: 38px; padding: 0; margin: -2px 9px -2px auto; border-radius: 50%; justify-content: center; flex-shrink: 0; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); font-size: 17px; }
+.h3-prow .qz-chip:active { background: rgba(255,255,255,.28); }
+.h3-prow .qz-chip b { display: none; }
+.h3-prow .qz-chip.new { background: rgba(255,255,255,.14); }
+.h3-prow .qz-chip .qz-mark { position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; line-height: 1; color: #FFF !important; background: #3FAE6A; box-shadow: 0 0 0 2px rgba(18,28,40,.6); }
+.h3-prow .qz-chip.bad .qz-mark { background: #D9534F; }
+.h3-prow .qz-chip .qz-dot { top: -1px; right: -1px; width: 11px; height: 11px; background: #E5383B; box-shadow: 0 0 0 2px rgba(18,28,40,.6); }
+/* Dikey çizgi: selamın altındaki çizgiyle aynı solma; içerik sağdan 62 pikselde bittiği için iki çizgi köşede birleşmez */
+.home-sky .top-col::before { content: ''; position: absolute; left: -6px; top: 0; bottom: 0; width: 1px; background: linear-gradient(180deg, rgba(255,255,255,.36), rgba(255,255,255,0)); pointer-events: none; }
+/* düğmenin üstünde ve altında eşit boşluk (12 / 12) */
+.h3-prow { margin-top: 0; }
+.home-sky .wd-card { margin-top: 0; }
