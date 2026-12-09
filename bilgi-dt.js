@@ -37,7 +37,7 @@ export const DATA = `
 📖|İskenderiye Kütüphanesi tek bir yangında yok olmadı.|MÖ 48'de Sezar'ın kuşatmasında bir bölümü yandı. Kütüphane sonraki yüzyıllarda bütçe kesintileri ve çatışmalarla yavaş yavaş eridi.
 🪦|Tutankamon'un mezarı neredeyse el değmemiş halde bulundu.|Howard Carter 4 Kasım 1922'de Krallar Vadisi'nde mezarın girişini buldu. İçinden 5 binden fazla eşya çıktı; firavun 19 yaşında ölmüştü.
 🔤|Mısır hiyeroglifleri Rosetta Taşı sayesinde çözüldü.|Taş 1799'da Fransız askerleri tarafından bulundu ve üzerinde aynı metin üç yazıyla yazılıydı. Jean-François Champollion 1822'de hiyerogliflerin şifresini çözdüğünü duyurdu.
-🏺|Terracotta Ordusu bir köylünün kuyu kazarken bulduğu parçalarla ortaya çıktı.|Çin'in Şian kenti yakınında 1974'te bulunan 8 binden fazla pişmiş toprak asker, İmparator Qin Shi Huang'ın mezarını korumak için yapıldı. Her askerin yüzü farklıdır.
+🏺|Terracotta Ordusu, kuyu kazan köylülerce bulundu.|Çin'in Şian kenti yakınında 1974'te bulunan 8 binden fazla pişmiş toprak asker, İmparator Qin Shi Huang'ın mezarını korumak için yapıldı. Her askerin yüzü farklıdır.
 🪙|Kâğıt para ilk kez Çin'de kullanıldı.|Song Hanedanı döneminde, 11. yüzyılda devlet onaylı kâğıt para basıldı. Marco Polo 13. yüzyılda bunu görünce şaşkınlıkla anlattı.
 🍫|Aztekler kakao çekirdeğini para olarak kullanırdı.|Bir hindi yaklaşık 100 çekirdek, bir domates bir çekirdek ederdi. Kakaodan baharatlı ve acı bir içecek yaparlardı; şekerli çikolata Avrupa'da gelişti.
 🚢|Kolomb Amerika'ya vardığında Hindistan'a geldiğini sandı.|1492'de Bahamalar'a ulaştı ve ömrünün sonuna kadar Asya'ya ulaştığına inandı. Kıtaya adını veren Amerigo Vespucci, buranın yeni bir kıta olduğunu ilk savunanlardandı.
@@ -76,7 +76,7 @@ export const DATA = `
 ⚽|1914 Noel'inde cephede düşman askerleri birlikte futbol oynadı.|Batı Cephesi'nin bazı bölgelerinde İngiliz ve Alman askerleri kendiliğinden ateşkes yaptı. Hediyeleştiler ve bazı yerlerde top oynadılar.
 🐦|Bir güvercin, Birinci Dünya Savaşı'nda 194 askerin hayatını kurtardı.|Cher Ami adlı posta güvercini 1918'de kuşatılmış bir Amerikan taburunun mesajını yaralı halde ulaştırdı. Kuşun doldurulmuş bedeni Smithsonian'da sergileniyor.
 🗞️|İkinci Dünya Savaşı'nda bir Japon asker 29 yıl teslim olmadı.|Hiroo Onoda savaşın bittiğine inanmayarak Filipinler'in Lubang adasında ormanda saklandı. Ancak 1974'te eski komutanı gelip emir verince silahını bıraktı.
-💣|Avrupa'da İkinci Dünya Savaşı'ndan kalan bombalar yüzünden hâlâ tahliyeler yapılıyor.|İkinci Dünya Savaşı'ndan patlamamış bombalar Almanya'da her yıl yüzlerce kez bulunuyor. Bulunduğunda çevredeki binlerce kişi geçici olarak boşaltılıyor.
+💣|Avrupa'da savaştan kalan bombalar yüzünden hâlâ tahliye yapılıyor.|İkinci Dünya Savaşı'ndan patlamamış bombalar Almanya'da her yıl yüzlerce kez bulunuyor. Bulunduğunda çevredeki binlerce kişi geçici olarak boşaltılıyor.
 🧩|Enigma şifresinin çözülmesine Polonyalı matematikçiler öncülük etti.|Marian Rejewski ve arkadaşları 1932'de ilk Enigma makinelerinin şifresini çözdü. Bulgularını 1939'da İngilizlere verdiler; çalışmalar Alan Turing'in ekibiyle sürdü.
 🕊️|Birleşmiş Milletler'in kuruluşu 51 ülkeyle başladı.|BM Antlaşması 26 Haziran 1945'te San Francisco'da imzalandı ve 24 Ekim'de yürürlüğe girdi. Türkiye kurucu üyeler arasındadır.
 🌐|İnternetin atası olan ağda gönderilen ilk mesaj iki harften ibaretti.|ARPANET'in ilk mesajı 29 Ekim 1969'da UCLA'dan Stanford'a gönderildi. "LOGIN" yazılmak istendi ama sistem iki harften sonra çöktü; ilk iletilen "LO" oldu.

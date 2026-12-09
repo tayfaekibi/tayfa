@@ -48,7 +48,7 @@ export const DATA = `
 📣|Yaşar Kemal'in gerçek adı Kemal Sadık Gökçeli'dir.|Gazetecilik yaparken imzasında kullandığı "Yaşar Kemal" adı zamanla soyadının yerini aldı. Çocukken bir kaza sonucu bir gözünü kaybetti.
 🏆|Nobel Edebiyat Ödülü'nü kazanan tek Türk yazar Orhan Pamuk'tur.|Pamuk ödülü 2006'da aldı. İsveç Akademisi gerekçesinde, onun memleketinin "melankolik ruhunu" ararken kültürlerin çatışması için yeni simgeler bulduğunu belirtti.
 🏛️|Orhan Pamuk'un Masumiyet Müzesi gerçek bir müzedir.|2008'de yayımlanan romandaki eşyalar Çukurcuma'daki bir binada sergileniyor. Müze 2014'te Avrupa Yılın Müzesi ödülünü aldı.
-🐈|Sabahattin Ali'nin Kürk Mantolu Madonna'sı ölümünden on yıllar sonra çok satanlara girdi.|1943'te yayımlanan roman, Berlin'de geçen bir aşkı anlatır. 2010'lardan itibaren Türkiye'nin en çok satan kitaplarından biri oldu.
+🐈|Kürk Mantolu Madonna, yazılışından 70 yıl sonra çok satanlara girdi.|1943'te yayımlanan roman, Berlin'de geçen bir aşkı anlatır. 2010'lardan itibaren Türkiye'nin en çok satan kitaplarından biri oldu.
 🎼|Sabahattin Ali'nin şiirleri şarkı oldu.|"Leylim Ley" ve "Aldırma Gönül" gibi şiirleri bestelendi. "Aldırma Gönül"ü Sinop Cezaevi'nde yazdığı anlatılır.
 🪶|Cahit Sıtkı'nın ünlü şiiri "Otuz Beş Yaş"tır.|"Yaş otuz beş, yolun yarısı eder" dizesiyle başlayan şiir, insan ömrünün ortasında ölümü düşünür. Cahit Sıtkı Tarancı 1956'da 46 yaşında öldü.
 🌊|Necip Fazıl'ın "Kaldırımlar" şiiri ona büyük ün getirdi.|Şiir 1928'de yayımlandı ve şaire "kaldırımlar şairi" lakabını kazandırdı. Necip Fazıl daha sonra tiyatro ve fikir yazılarına da yöneldi.

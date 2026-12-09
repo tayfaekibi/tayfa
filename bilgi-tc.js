@@ -75,7 +75,7 @@ export const DATA = `
 📍|Yüzölçümü en büyük ilimiz Konya'dır.|Konya yaklaşık 40 bin kilometrekaredir ve bu Belçika'dan büyüktür. En küçük il ise Yalova'dır.
 🛣️|Türkiye'nin en yüksek karayolu geçitlerinden biri Kaçkarlar'dadır.|Rize ile Erzurum arasındaki Ovit Geçidi 2600 metreyi aşar ve kışın uzun süre kapalı kalırdı. Altına açılan 14 kilometrelik Ovit Tüneli 2018'de hizmete girdi.
 🚇|Türkiye'nin en uzun karayolu tünellerinden biri Zigana'dadır.|Trabzon-Gümüşhane yolundaki Zigana Tüneli yaklaşık 14,5 kilometre uzunluğundadır. Tünel 2023'te açıldı ve yolu kış şartlarından kurtardı.
-🌁|Çanakkale Boğazı'nın üzerinde dünyanın en uzun orta açıklıklı asma köprüsü var.|1915 Çanakkale Köprüsü 2023 metrelik orta açıklığıyla 2022'de açıldı. Açıklık uzunluğu 1915 yılına gönderme yapar.
+🌁|Dünyanın en uzun orta açıklıklı asma köprüsü Çanakkale'dedir.|1915 Çanakkale Köprüsü 2023 metrelik orta açıklığıyla 2022'de açıldı. Açıklık uzunluğu 1915 yılına gönderme yapar.
 ⛵|Çanakkale Boğazı'nın en dar yeri 1,2 kilometre kadardır.|Bu nokta Çanakkale ile Kilitbahir arasındadır. Boğaz yaklaşık 61 kilometre uzunluğundadır ve Ege ile Marmara'yı bağlar.
 🌊|Marmara, tamamı tek bir ülkenin içinde kalan bir iç denizdir.|Yaklaşık 11 bin 350 kilometrekarelik deniz, İstanbul ve Çanakkale boğazlarıyla Karadeniz ve Ege'ye bağlanır. En derin yeri 1300 metreyi aşar.
 🫧|2021'de Marmara Denizi'ni "deniz salyası" kapladı.|Müsilaj denen bu jöle benzeri tabaka, aşırı ısınma ve kirliliğin etkisiyle çoğalan mikroskobik canlılardan oluştu. Temizleme çalışmalarıyla birkaç ayda büyük ölçüde azaldı.

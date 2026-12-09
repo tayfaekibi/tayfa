@@ -56,7 +56,7 @@ export const DATA = `
 🌎|Kayıtlara geçen en büyük deprem 9,5 büyüklüğündeydi.|22 Mayıs 1960'ta Şili'nin Valdivia kentinde oldu. Ardından gelen tsunami Pasifik'i aşarak Japonya ve Hawaii'yi de vurdu.
 🏚️|Deprem sırasında bazı topraklar sıvı gibi davranır.|Suya doygun kumlu zeminler sarsıntıyla taşıma gücünü kaybeder; buna sıvılaşma denir. Binalar devrilir ya da batar; Adapazarı'nda 1999'da bu yaşandı.
 📡|Depremleri önceden tahmin etmek bugün hâlâ mümkün değil.|Bilim insanları bir bölgede büyük deprem olasılığını hesaplayabilir, ama gün ve saat veremez. Erken uyarı sistemleri yalnızca deprem başladıktan sonra saniyeler kazandırır.
-⏱️|Deprem erken uyarısı, sinyallerin deprem dalgalarından hızlı gitmesine dayanır.|Deprem dalgaları saniyede birkaç kilometre ilerler, elektronik sinyaller ise neredeyse anında ulaşır. Merkez üssüne uzak şehirler birkaç saniye ile bir dakika arasında önceden uyarılabilir.
+⏱️|Deprem erken uyarısı, sinyalin dalgalardan hızlı gitmesine dayanır.|Deprem dalgaları saniyede birkaç kilometre ilerler, elektronik sinyaller ise neredeyse anında ulaşır. Merkez üssüne uzak şehirler birkaç saniye ile bir dakika arasında önceden uyarılabilir.
 🌊|Tsunamiler açık denizde bir uçak hızında ilerler.|Derin okyanusta saatte 700-800 kilometreye ulaşabilir, ama dalga yüksekliği birkaç on santimetredir. Kıyıya yaklaşınca yavaşlar ve yükselir.
 🏖️|Deniz birden çekilirse tsunami geliyor olabilir.|Dalganın çukur kısmı önce kıyıya ulaşırsa deniz alışılmadık biçimde geri çekilir. Bu durumda hemen yüksek yerlere çıkmak gerekir.
 🌋|Dünyada yaklaşık 1350 potansiyel aktif volkan var.|Bunların çoğu Pasifik Ateş Çemberi üzerindedir. Okyanus tabanındaki volkanlar ise sayılamayacak kadar çoktur.

@@ -36,10 +36,6 @@ function at(idx) {
 }
 export const current = () => at(nowIdx());
 
-// Ok, o bilginin açıklaması açılana kadar hafifçe yanıp söner; yeni bilgi gelince yeniden başlar
-const SEEN = 'tayfa-bilgi-acilan';
-const seen = (id) => { try { return localStorage.getItem(SEEN) === String(id); } catch (_) { return false; } };
-const markSeen = (id) => { try { localStorage.setItem(SEEN, String(id)); } catch (_) { /* */ } };
 
 const tile = (b) => `background:linear-gradient(145deg,${b.col},color-mix(in srgb,${b.col} 62%,#0B1622))`;
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="M12.5 6.5 18 12l-5.5 5.5"/></svg>';
@@ -47,10 +43,10 @@ const XBTN = '<button class="icon-btn x-btn" data-close aria-label="Kapat"><svg 
 
 export function cardHtml() {
   const b = current(); if (!b) return '';
+  // Kutu boyu sabit (konu adı + 3 satır); yazı dikeyde ortalanır. Ok sabit: sağ altta, beyin yuvarlağının hizasında.
   return `<div class="wd-card bg-card" id="word-card" data-b="${b.id}">
-    <span class="wd-tile" style="${tile(b)}">${b.e}</span>
     <span class="bg-g"><span class="bg-cat">${esc(b.cat)}</span><span class="bg-s">${esc(b.s)}</span></span>
-    <button class="bg-go${seen(b.id) ? '' : ' pulse'}" id="bg-go" aria-label="Açıklamayı aç">${ARROW}</button></div>`;
+    <button class="bg-go" id="bg-go" aria-label="Açıklamayı aç">${ARROW}</button></div>`;
 }
 export function bind() {
   const g = document.getElementById('bg-go'); if (!g) return;
@@ -65,8 +61,6 @@ setInterval(() => {
 
 export function openInfo() {
   const b = current(); if (!b) return;
-  markSeen(b.id);
-  document.getElementById('bg-go')?.classList.remove('pulse');
   openSheet(`<div class="sheet-head"><h2 style="font-size:20px">Bunu biliyor muydun?</h2>${XBTN}</div>
     <div class="bg-hero"><span class="wd-tile big" style="${tile(b)}">${b.e}</span>
       <div class="bg-hg"><span class="bg-cat" style="color:${b.col}">${esc(b.cat)}</span><b>${esc(b.s)}</b></div></div>
