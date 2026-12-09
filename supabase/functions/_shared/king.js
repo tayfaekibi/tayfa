@@ -59,6 +59,7 @@ export function isPenaltyCard(type, c) {
   return false;
 }
 const PENALTY_TOTAL = { kupa: 13, kiz: 4, erkek: 8, rifki: 1 };
+export const PEN_SHOW = ['kiz', 'erkek', 'kupa']; // ceza kartları masada gösterilen oyunlar
 
 // Eldeki kazanan: koz varsa en büyük koz, yoksa açılan rengin en büyüğü
 export function trickWinner(trick, trump) {
@@ -153,7 +154,7 @@ export function newState(rndChooser = 0) {
     kind: 'king', hand: 1, chooser: rndChooser, phase: 'choose', contract: null,
     turn: rndChooser, leader: rndChooser, trick: [], tricksDone: 0, penTaken: 0, broken: false,
     handPts: [0, 0, 0, 0], tricksBy: [0, 0, 0, 0], score: [0, 0, 0, 0], counts: [13, 13, 13, 13],
-    picks: [0, 1, 2, 3].map(() => ({ koz: 0, ceza: 0 })), used: {}, history: [], lastTrick: null,
+    picks: [0, 1, 2, 3].map(() => ({ koz: 0, ceza: 0 })), used: {}, history: [], lastTrick: null, penBy: [[], [], [], []],
   };
 }
 
@@ -172,6 +173,11 @@ export function applyPlay(st, seat, card) {
   st.handPts[winner] += trickPoints(c.type, cards, st.tricksDone);
   st.tricksBy = st.tricksBy || [0, 0, 0, 0];
   st.tricksBy[winner] += 1; // bu elde kim kaç el aldı
+  // Kız, erkek ve kupa almazda alınan ceza kartları alanın önünde açık durur (masada gösterilir)
+  if (PEN_SHOW.includes(c.type)) {
+    st.penBy = st.penBy || [[], [], [], []];
+    st.penBy[winner].push(...cards.filter((x) => isPenaltyCard(c.type, x)));
+  }
   st.lastTrick = { cards: st.trick, winner };
   st.trick = [];
   st.leader = winner; st.turn = winner;
@@ -183,7 +189,7 @@ export function applyPlay(st, seat, card) {
   st.hand += 1;
   st.chooser = (st.chooser + 1) % 4;
   st.phase = 'choose'; st.contract = null; st.turn = st.chooser; st.leader = st.chooser;
-  st.tricksDone = 0; st.penTaken = 0; st.broken = false; st.handPts = [0, 0, 0, 0]; st.counts = [13, 13, 13, 13]; st.tricksBy = [0, 0, 0, 0];
+  st.tricksDone = 0; st.penTaken = 0; st.broken = false; st.handPts = [0, 0, 0, 0]; st.counts = [13, 13, 13, 13]; st.tricksBy = [0, 0, 0, 0]; st.penBy = [[], [], [], []];
   return { trickDone: true, winner, handDone: true };
 }
 

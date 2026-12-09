@@ -2958,3 +2958,27 @@ body.qg-on #app .tabbar { opacity: .4; transition: opacity .2s; }
 
 /* 3.51.3: bilgi yazıları iki yana yaslı; sığmayan kelime heceden bölünür (bölme yerleri bilgi.js'te işaretlenir) */
 .bg-s, .bg-hg b, .bg-x p { text-align: justify; -webkit-hyphens: manual; hyphens: manual; text-wrap: wrap; }
+
+/* 3.52: King'de kız / erkek / kupa almazda alınan ceza kartları oyuncunun önünde, hiçbir şeyin üstüne binmeden */
+.k-pen { position: absolute; display: flex; flex-direction: column; pointer-events: none; z-index: 1; }
+.k-pen.at-left, .k-pen.at-right { top: 250px; }
+.k-pen.at-left { left: 12px; align-items: flex-start; } .k-pen.at-right { right: 12px; align-items: flex-end; }
+.k-pen.at-top { top: 20px; left: calc(50% + 50px); }
+.k-pen.at-me { bottom: 46px; left: 50%; transform: translateX(-50%); flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
+.k-pen em { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #CFE0D6; }
+.k-prow { display: flex; }
+.k-prow + .k-prow { margin-top: -11px; }
+.k-pc { width: 19px; height: 27px; margin-left: -9px; border-radius: 3px; background: #FFF; color: #1D1D1D; box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  display: flex; flex-direction: column; padding: 2px 0 0 2px; box-sizing: border-box; font-size: 9.5px; font-weight: 800; line-height: 1; }
+.k-pc:first-child { margin-left: 0; }
+.k-pc i { font-style: normal; font-size: 9px; }
+.k-pc.red { color: #C8322B; }
+.k-pc.fresh { animation: kpin .6s cubic-bezier(.2,.9,.3,1) both; }
+.at-left .k-pc { --fx: 90px; --fy: -60px; } .at-right .k-pc { --fx: -90px; --fy: -60px; }
+.at-top .k-pc { --fx: -50px; --fy: 110px; } .at-me .k-pc { --fx: 0px; --fy: -80px; }
+@keyframes kpin { from { transform: translate(var(--fx), var(--fy)) scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .k-pc.fresh { animation: none; } }
+
+/* 3.52: puan tablolarında (King, Batak, Okey, 101) isim satırı aşağı kaydırırken üstte sabit kalır */
+.k-score { overflow: auto; max-height: 58vh; overscroll-behavior: contain; }
+.k-score thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); box-shadow: inset 0 -1px 0 var(--line); }

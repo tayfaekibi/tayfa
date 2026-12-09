@@ -124,6 +124,7 @@ export function draw(game, box, call) {
     <div class="k-table ${deciding && game.status === 'active' ? 'choosing' : ''}">
       ${[0, 1, 2, 3].filter((i) => i !== mine || !playing).map(seatBox).join('')}
       <div class="k-center">${center}</div>
+      ${!isB && st.phase === 'play' && K.PEN_SHOW.includes(st.contract?.type) ? penPiles(game, st, mine, playing) : ''}
       ${deciding && game.status === 'active' ? (isB ? batakPanel(game, st, myTurn, mine) : choosePanel(game, st, myTurn)) : ''}
       ${turnTxt ? `<span class="k-turn ${myTurn ? 'me' : ''}">${turnTxt}</span>` : ''}
     </div>
@@ -290,6 +291,31 @@ export function resetSel() { KU.sel = null; KU.pickType = null; }
 
 // ================================================================== komik efektler
 // Ceza yiyenin üstünde el boyunca kalan işaretler (puandan çıkarılır, herkes aynı şeyi görür)
+// Kız / erkek / kupa almazda alınan ceza kartları: her oyuncunun önünde küçük, açık kartlar.
+// Yanlardakilerde adın altında (7'den fazlaysa iki sıra), karşıdakinde resminin sağında, sende masanın altında.
+// Yeni gelen kart, ortadan o oyuncuya doğru kayarak yerine oturur.
+function penPiles(game, st, mine, playing) {
+  const by = st.penBy || [[], [], [], []];
+  const key = game.id + '|' + st.hand;
+  if (KU.penKey !== key) { KU.penKey = key; KU.penSeen = by.map((a) => a.length); }
+  const mini = (c, fresh) => {
+    const s = K.suitOf(c), r = K.rankOf(c), red = s === 'H' || s === 'D';
+    const rn = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[r] || r;
+    return `<span class="k-pc ${red ? 'red' : ''} ${fresh ? 'fresh' : ''}">${rn}<i>${K.SUIT_SYM[s]}</i></span>`;
+  };
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const cards = by[i] || []; if (!cards.length) continue;
+    const p0 = posOf(i, mine), pos = p0 === 'bot' ? 'me' : p0, seen = KU.penSeen[i] || 0;
+    const html = cards.map((c, k) => mini(c, k >= seen)).join('');
+    const rows = (pos === 'left' || pos === 'right') && cards.length > 7
+      ? `<span class="k-prow">${cards.slice(0, 7).map((c, k) => mini(c, k >= seen)).join('')}</span><span class="k-prow">${cards.slice(7).map((c, k) => mini(c, k + 7 >= seen)).join('')}</span>`
+      : `<span class="k-prow">${html}</span>`;
+    out.push(`<div class="k-pen at-${pos}" aria-label="${esc(nameOf(game.players[i]).split(' ')[0])}: ${cards.length} ceza kartı">${pos === 'me' ? `<em>${playing && i === mine ? 'Senin aldıkların' : esc(nameOf(game.players[i]).split(' ')[0])}</em>` : ''}${rows}</div>`);
+  }
+  KU.penSeen = by.map((a) => a.length);
+  return out.join('');
+}
 function penaltyMarks(type, hp) {
   if (!type || hp >= 0) return '';
   const pos = ['m1', 'm2', 'm3', 'm4'];
