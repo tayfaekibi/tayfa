@@ -2,7 +2,7 @@
 // seçilince kelime kutusunun altından alt menünün üstüne kadar olan aralıkta hemen başlar.
 // Oyun sırasında o aralıktaki kartlar ve düğme gizlenir, bildirim açılmaz. Grup rekoru sunucuda tutulur (044).
 // Şimdilik yalnız uygulamanın sahibinde görünür (deneme).
-import { S, esc, avatar, toast, rpc, me, nameOf } from './app.js';
+import { S, esc, avatar, toast, rpc, me, nameOf, activeMembers, faceUrl } from './app.js';
 
 // Düğmenin içinde iki küçük çizim var; dakikada bir yer değiştirirler (bir tuğla kırma, bir yılan). Saate bağlıdır:
 // ana sayfa yeniden çizilse de baştan başlamaz.
@@ -130,6 +130,22 @@ export function sync() {
   if (!onHome()) closePicker();
 }
 
+// Kişinin fotoğrafından küçük yuvarlak: bir kez hazırlanır, oyun her karede yalnız bu hazır kopyayı çizer (yavaşlatmaz).
+// Fotoğrafı yoksa (ya da yüklenene kadar) renkli zeminde baş harfi görünür.
+const SP_COL = ['#B5533A', '#3F6C8E', '#5E7A55', '#8A5FA8', '#B08A2E', '#2F7F7A'];
+function sprite(uid, px) {
+  const k = 2, c = document.createElement('canvas'); c.width = c.height = Math.round(px * k);
+  const x = c.getContext('2d'); x.scale(k, k);
+  let h = 0; for (const ch of String(uid)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  x.fillStyle = SP_COL[h % SP_COL.length]; x.beginPath(); x.arc(px / 2, px / 2, px / 2, 0, 7); x.fill();
+  x.fillStyle = '#FFF'; x.font = `700 ${Math.round(px * .5)}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(String(nameOf(uid) || '?').trim().charAt(0).toLocaleUpperCase('tr-TR'), px / 2, px / 2 + px * .04);
+  const u = faceUrl(uid);
+  if (u) { const im = new Image(); im.onload = () => { try { x.clearRect(0, 0, px, px); x.save(); x.beginPath(); x.arc(px / 2, px / 2, px / 2, 0, 7); x.clip(); x.drawImage(im, 0, 0, px, px); x.restore(); } catch (_) { /* */ } }; im.src = u; }
+  return c;
+}
+// Yuvarlağı ince beyaz kenarıyla çizer
+function face(cx, sp, x, y, d) { cx.drawImage(sp, x - d / 2, y - d / 2, d, d); cx.strokeStyle = 'rgba(255,255,255,.95)'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(x, y, d / 2, 0, 7); cx.stroke(); }
 export const debugState = () => Q.dbg || null; // deneme için: oyunun o anki durumu
 function run() {
   const cv = document.getElementById('qg-cv'), el = Q.el; if (!cv || !el) return;
@@ -173,7 +189,12 @@ function snake(cv, cx, W, H, In, guard) {
   const rnd = (n) => Math.floor(Math.random() * n);
   let s = [{ x: 6, y: Math.floor(rows / 2) }, { x: 5, y: Math.floor(rows / 2) }, { x: 4, y: Math.floor(rows / 2) }], prev = s.map((q) => ({ ...q }));
   let d = { x: 1, y: 0 }, queue = [], stepMs = 150, acc = 0, last = 0, eaten = 0;
-  const food = () => { let p; do { p = { x: rnd(cols), y: rnd(rows) }; } while (s.some((q) => q.x === p.x && q.y === p.y)); return p; };
+  // Baş: oynayanın fotoğrafı. Yemler: sırayla gruptaki diğer kullanıcılar (bitince baştan)
+  const HD = Math.round(C * 1.4), FD = Math.round(C * 1.2);
+  const headSp = sprite(me(), HD);
+  const others = activeMembers().filter((m) => m.user_id !== me()).sort((a, b) => a.display_name.localeCompare(b.display_name, 'tr')).map((m) => sprite(m.user_id, FD));
+  let fi = -1;
+  const food = () => { let p; do { p = { x: rnd(cols), y: rnd(rows) }; } while (s.some((q) => q.x === p.x && q.y === p.y)); fi++; return p; };
   let f = food();
   const turn = (x, y) => { const l = queue.length ? queue[queue.length - 1] : d; if ((x === -l.x && y === -l.y) || (x === l.x && y === l.y) || queue.length > 2) return; queue.push({ x, y }); };
   const step = () => {
@@ -191,12 +212,15 @@ function snake(cv, cx, W, H, In, guard) {
     cx.fillStyle = 'rgba(255,255,255,.035)';
     for (let i = 0; i < cols; i++) for (let j = (i % 2); j < rows; j += 2) cx.fillRect(ox + i * C, oy + j * C, C, C);
     cx.strokeStyle = 'rgba(255,255,255,.16)'; cx.lineWidth = 1; cx.strokeRect(ox + .5, oy + .5, cols * C - 1, rows * C - 1);
-    cx.fillStyle = '#FF7A59'; cx.beginPath(); cx.arc(ox + f.x * C + C / 2, oy + f.y * C + C / 2, C * .34, 0, 7); cx.fill();
-    for (let i = s.length - 1; i >= 0; i--) {
+    const fx = ox + f.x * C + C / 2, fy = oy + f.y * C + C / 2;
+    if (others.length) face(cx, others[fi % others.length], fx, fy, FD);
+    else { cx.fillStyle = '#FF7A59'; cx.beginPath(); cx.arc(fx, fy, C * .34, 0, 7); cx.fill(); }
+    cx.fillStyle = '#7BE08A';
+    for (let i = s.length - 1; i >= 1; i--) {
       const a = prev[i] || s[i], b = s[i], x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-      cx.fillStyle = i ? '#7BE08A' : '#D5FBDB';
-      cx.beginPath(); cx.arc(ox + x * C + C / 2, oy + y * C + C / 2, C * (i ? .43 : .47), 0, 7); cx.fill();
+      cx.beginPath(); cx.arc(ox + x * C + C / 2, oy + y * C + C / 2, C * .43, 0, 7); cx.fill();
     }
+    { const a = prev[0] || s[0], b = s[0]; face(cx, headSp, ox + (a.x + (b.x - a.x) * t) * C + C / 2, oy + (a.y + (b.y - a.y) * t) * C + C / 2, HD); Q.dbg = { hx: ox + b.x * C + C / 2, hy: oy + b.y * C + C / 2, fx, fy, n: s.length, foods: others.length, fi }; }
   };
   const loop = (now) => {
     if (!guard()) return;
@@ -230,14 +254,18 @@ function snake(cv, cx, W, H, In, guard) {
 
 // ---- Tuğla kırma: hareket saniyeye göre hesaplanır (60 ve 120 Hz ekranda aynı hız), top küçük adımlarla ilerler.
 // Her 6 tuğlada bir kapsül düşer: yeşil (+) raketi %25 büyütür, kırmızı (−) %25 küçültür (kırmızı biraz daha sık); etki 12 sn sürer.
-// Top zamanla hızlanır: her 10 saniyede %4,5, en fazla başlangıcın 1,6 katı.
+// Top zamanla hızlanır: her 10 saniyede %5,5, en fazla başlangıcın 1,6 katı. Topun içinde oynayanın fotoğrafı var.
 function brick(cv, cx, W, H, In, guard) {
-  const pw0 = Math.round(W * .16), ph = 9, py = H - 26, r = 6, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
+  const pw0 = Math.round(W * .144), ph = 9, py = H - 26, r = 9, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
   const COL = ['#FFD27A', '#F2A65A', '#E8855F', '#7BE08A', '#9CC3EA'];
-  const sp0 = Math.max(325, H * .775), spMax = sp0 * 1.6, FX_MS = 12000;
+  const sp0 = Math.max(358, H * .853), spMax = sp0 * 1.6, FX_MS = 12000;
+  const ballSp = sprite(me(), r * 2), PITCH = bh + gap;
   let pf = 1, pw = pw0, fxLeft = 0, fxKind = 0; // pf: raket katsayısı (0,5 … 1,5); pw: çizilen genişlik (yumuşak geçer)
   let px = W / 2, bx = W / 2, by = py - 40, sp = sp0, vx = sp * .45, vy = -sp * .89, bricks = [], caps = [], broken = 0, last = 0, held = true, tick = 0;
-  const build = () => { bricks = []; for (let j = 0; j < rowsN; j++) for (let i = 0; i < cols; i++) bricks.push({ x: 10 + i * (bw + gap), y: 16 + j * (bh + gap), c: COL[j % COL.length], a: 1 }); };
+  // Tuğlalar sabit durmaz: yavaşça aşağı iner (bir sıra boyu yaklaşık 8 sn), üstten yeni sıra gelir. Raket hizasına inen olursa oyun biter.
+  let topY = 16, rowNo = 0, fall = 0, lowY = 0;
+  const row = (y) => { const c = COL[rowNo++ % COL.length]; for (let i = 0; i < cols; i++) bricks.push({ x: 10 + i * (bw + gap), y, c, a: 1 }); };
+  const build = () => { bricks = []; topY = 16; for (let j = rowsN - 1; j >= 0; j--) row(16 + j * PITCH); };
   build();
   const setSpeed = (n) => { sp = Math.min(spMax, n); const k = Math.hypot(vx, vy) || 1; vx = vx / k * sp; vy = vy / k * sp; };
   const clampPx = () => { px = Math.max(pw / 2, Math.min(W - pw / 2, px)); };
@@ -251,7 +279,7 @@ function brick(cv, cx, W, H, In, guard) {
     }
     cx.fillStyle = fxLeft > 0 ? (fxKind > 0 ? '#BFF5D0' : '#FFC9C9') : '#FFF'; rr(px - pw / 2, py, pw, ph, 4.5);
     if (fxLeft > 0) { cx.fillStyle = fxKind > 0 ? '#2FBF71' : '#E5484D'; rr(px - pw / 2, py + ph + 3, pw * (fxLeft / FX_MS), 2.5, 1.2); } // etkinin kalan süresi
-    cx.fillStyle = '#FFF'; cx.beginPath(); cx.arc(bx, by, r, 0, 7); cx.fill();
+    face(cx, ballSp, bx, by, r * 2);
     if (held) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.font = '600 13px system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillText('Başlamak için dokun', W / 2, H * .6); }
   };
   const sub = (dt) => {
@@ -281,7 +309,14 @@ function brick(cv, cx, W, H, In, guard) {
     if (held) { bx = px; by = py - r - 1; }
     else {
       const n = Math.max(1, Math.ceil(dt * sp / 4)); for (let i = 0; i < n; i++) sub(dt / n);
-      tick += dt; if (tick >= 10) { tick -= 10; setSpeed(sp * 1.045); }
+      tick += dt; if (tick >= 10) { tick -= 10; setSpeed(sp * 1.055); }
+      // iniş: başta saniyede 2,4 piksel, oyun uzadıkça azıcık hızlanır (en çok 2 katı)
+      fall += dt; const dv = 2.4 * Math.min(2, 1 + fall / 120) * dt;
+      topY += dv; let low = 0;
+      for (const b of bricks) { b.y += dv; if (b.a && b.y + bh > low) low = b.y + bh; }
+      lowY = low;
+      if (topY >= 16 + PITCH) { topY -= PITCH; bricks = bricks.filter((b) => b.a); row(topY); }
+      if (low >= py - 2) { draw(); gameOver(); return; }
       if (fxLeft > 0) { fxLeft -= dt * 1000; if (fxLeft <= 0) { fxLeft = 0; pf = 1; } }
       for (let i = caps.length - 1; i >= 0; i--) {
         const c = caps[i]; c.y += 150 * dt;
@@ -289,7 +324,7 @@ function brick(cv, cx, W, H, In, guard) {
         else if (c.y > H + 10) caps.splice(i, 1);
       }
     }
-    Q.dbg = { bx, by, px, pw, pf, sp, sp0, caps: caps.map((c) => ({ x: c.x, y: c.y, k: c.k })), held, W, H, py };
+    Q.dbg = { topY, low: lowY, n: bricks.length, bx, by, px, pw, pf, sp, sp0, caps: caps.map((c) => ({ x: c.x, y: c.y, k: c.k })), held, W, H, py };
     draw();
     if (by > H + 14) { gameOver(); return; }
     Q.raf = requestAnimationFrame(loop);
