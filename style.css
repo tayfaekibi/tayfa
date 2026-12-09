@@ -2756,3 +2756,15 @@ body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !impor
 .h3-prow .h3-ppl .av.online { border: 2.5px solid #4CD964; }
 .h3-prow .h3-ppl .av.online::after { display: none; }
 .h3-prow .h3-more { margin-left: 1px; font-size: 12px; }
+
+/* ---- 3.45: tavlada taşı sürükleyerek oynama ---- */
+.board .pt.can, .board .bar-col.can { touch-action: none; }
+.ck.ck-drag { position: fixed; left: 0; top: 0; margin: 0 !important; z-index: 400; pointer-events: none; will-change: transform; outline: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+.ck.ck-lift { opacity: .25; }
+.pt.drop { background: rgba(255,255,255,.2) !important; border-radius: 8px; }
+.pt.drop .mk { transform: scale(1.22); box-shadow: 0 0 0 3px #FFF; }
+.off-col.drop { box-shadow: inset 0 0 0 3px #FFF; }
+@keyframes ckLand { from { transform: scale(1.25); } }
+.ck-land { animation: ckLand .17s ease-out; }
+.btn.off-all { background: #1F9D55; border-color: #1F9D55; color: #FFF; margin-bottom: 8px; }
+.btn.off-all:active { background: #18814A; }

@@ -719,7 +719,10 @@ function kickBot(g) {
 }
 setInterval(() => { if (S.view === 'game' && G.game && document.visibilityState === 'visible') kickBot(G.game); }, 5000);
 
-function drawGame() { drawGame0(); drawWatch(); }
+function drawGame() {
+  if (G.drag?.on) { G.drag.redraw = true; return; } // taş sürüklenirken tahta yeniden çizilmez; bırakınca çizilir
+  drawGame0(); drawWatch();
+}
 function drawGame0() {
   const box = document.getElementById('g-body'); const g = G.game;
   if (!box || !g) return;
@@ -788,6 +791,9 @@ function drawGame0() {
   const sumOf = (k) => sumMap.get(k)?.seq.reduce((n, m) => n + m.die, 0) || '';
   const lastTo = new Set((st.last?.moves || []).map((m) => String(m.to)));
   const complete = rolled && legal && G.done.length === legal.maxLen;
+  // Toplama: bir taşın tek seçeneği toplamaksa dokunmak yeter; kalan bütün hamleler toplamaysa tek düğmeyle hepsi
+  const onlyOff = (k) => { const t = next.filter((m) => String(m.from) === k); return t.length > 0 && t.every((m) => m.to === 'off'); };
+  const allOff = rolled && next.length > 0 && next.every((m) => m.to === 'off');
 
   const vi = (i) => (view === 0 ? i : 23 - i);   // ekrandaki konum → gerçek nokta
   const point = (pos, top) => {
@@ -845,7 +851,7 @@ function drawGame0() {
   else if (!rolled && st.autoPass && st.autoPass.by !== p) status = `<div class="g-status">${esc(ek(nameOf(opp), 'in'))} kırık taşı giremedi, sıra yine sende</div>
       <button class="btn primary block big" id="g-roll" ${G.busy || G.animating ? 'disabled' : ''}>${svg('dice')}Zar at</button>`;
   else if (!rolled) status = `<button class="btn primary block big" id="g-roll" ${G.busy || G.animating ? 'disabled' : ''}>${svg('dice')}Zar at</button>`;
-  else status = `<div class="g-actions">
+  else status = `${allOff && !complete ? `<button class="btn block off-all" id="g-offall" ${G.busy ? 'disabled' : ''}>Hepsini topla</button>` : ''}<div class="g-actions">
       <div class="dice">${(() => { const u = usedDice.slice(); return st.dice.map((d) => { const i = u.indexOf(d); if (i >= 0) { u.splice(i, 1); return die(d, true); } return die(d, false); }).join(''); })()}</div>
       <button class="btn small" id="g-undo" ${G.done.length ? '' : 'disabled'}>Geri al</button>
       <button class="btn small primary" id="g-send" ${complete && !G.busy ? '' : 'disabled'}>${complete ? 'Hamleyi gönder' : `${legal.maxLen - G.done.length} hamle kaldı`}</button>
@@ -870,7 +876,7 @@ function drawGame0() {
       <b>${st.score[oppIdx]} <i>–</i> ${st.score[meIdx]}</b>
       <span class="nm r">${p === -1 ? esc(nameOf(g.players[0])) : 'Sen'}</span>${avatar(nameOf(g.players[meIdx]), g.players[meIdx]).replace('class="av ', `class="av ${turnAv(meIdx)} `)}
     </div>
-    <div class="g-trow">${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? (G.sel != null ? 'Gideceği yere dokun' : 'Taşını seç') : 'Sıra sende · zar at'}</span>` : ''}<span id="g-watch-slot"></span></div>
+    <div class="g-trow">${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? (G.sel != null ? 'Gideceği yere dokun' : 'Taşını sürükle ya da seç') : 'Sıra sende · zar at'}</span>` : ''}<span id="g-watch-slot"></span></div>
     <div class="board ${G.busy ? 'busy' : ''}">
       <div class="row">${half(TOP.slice(0, 6), true)}<div class="bar-col"><div class="bar-slot">${barStack(oppIdx)}</div></div>${half(TOP.slice(6), true)}
         <div class="off-col"><div class="off-slot">${base.off[oppIdx] ? `<span class="off-n c${oppIdx}">${base.off[oppIdx]}</span>` : ''}</div></div></div>
@@ -904,7 +910,17 @@ function drawGame0() {
   document.getElementById('g-tour')?.addEventListener('click', () => route('#turnuva/' + g.tournament_id));
   document.getElementById('g-again')?.addEventListener('click', rematch);
   if (!rolled || G.view0) return;
+  document.getElementById('g-offall')?.addEventListener('click', () => {
+    const done = G.done.slice();
+    for (;;) {
+      const nx = T.nextSteps(legal, done);
+      if (!nx.length || !nx.every((m) => m.to === 'off')) break;
+      done.push(nx.slice().sort((x, y) => y.die - x.die)[0]);
+    }
+    G.done = done; G.sel = null; drawGame();
+  });
   box.querySelectorAll('[data-pt]').forEach((el) => el.onclick = () => {
+    if (Date.now() - (G.dragAt || 0) < 350) return; // sürüklemenin ardından gelen dokunuş sayılmaz
     const k = el.dataset.pt;
     if (G.sel != null && targetSet.has(k)) {
       const mv = targets.filter((m) => String(m.to) === k).sort((a, b) => a.die - b.die)[0];
@@ -915,8 +931,107 @@ function drawGame0() {
       G.done.push(...sumMap.get(k).seq); G.sel = null;
       drawGame(); return;
     }
-    if (fromSet.has(k)) { G.sel = String(G.sel) === k ? null : (k === 'bar' ? 'bar' : +k); drawGame(); return; }
+    if (fromSet.has(k)) {
+      if (k !== 'bar' && onlyOff(k)) { // tek seçeneği toplamak: dokununca toplanır
+        G.done.push(next.filter((m) => String(m.from) === k).sort((a, b) => a.die - b.die)[0]); G.sel = null;
+        drawGame(); landFx('off'); return;
+      }
+      G.sel = String(G.sel) === k ? null : (k === 'bar' ? 'bar' : +k); drawGame(); return;
+    }
     if (G.sel != null) { G.sel = null; drawGame(); }
+  });
+  bindCheckerDrag(box, { g, legal, next, fromSet });
+}
+// Bırakılan / toplanan taşın yerine oturma hissi
+function landFx(to) {
+  const de = document.querySelector(`#g-body .board [data-pt="${to}"]`); if (!de) return;
+  const c = to === 'off' ? de.querySelector('.off-n') : [...de.querySelectorAll('.ck')].pop();
+  c?.classList.add('ck-land');
+}
+// Taşı sürükleyerek oynama. Taşa basılı tutup çekince taş parmağın biraz üstünde gelir, gidebileceği yerler
+// (yeşil: tek zar, kırmızı: iki zarın toplamı) yanar; yanan bir yere bırakınca hamle yapılır, başka yere bırakınca taş geri döner.
+// Sürükleme boyunca tahta yeniden çizilmez; yalnız parmaktaki taş hareket eder. Dokunarak seçme aynen çalışır.
+function bindCheckerDrag(box, { g, legal, next, fromSet }) {
+  const board = box.querySelector('.board'); if (!board) return;
+  const LIFT = 30, TOL = 10;
+  board.addEventListener('pointerdown', (e) => {
+    if ((G.drag && Date.now() - G.drag.t < 8000) || G.busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (document.documentElement.classList.contains('rot-l') || document.documentElement.classList.contains('rot-r')) return; // yan tutulan telefonda yalnız dokunarak oynanır
+    const el = e.target.closest?.('[data-pt]'); if (!el || !board.contains(el)) return;
+    const k = el.dataset.pt; if (!fromSet.has(k)) return;
+    const ck = [...el.querySelectorAll('.ck')].pop(); if (!ck) return;
+    const d = G.drag = { id: e.pointerId, k, el, ck, x0: e.clientX, y0: e.clientY, t: Date.now(), on: false, stamp: g.updated_at, hov: null, targets: [] };
+    const stop = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); };
+    const place = (x, y) => { d.f.style.transform = `translate3d(${x - d.w / 2}px, ${y - d.h / 2}px, 0) scale(1.2)`; };
+    const begin = () => {
+      d.on = true;
+      // önceki seçimin işaretleri silinir, bu taşın gidebileceği yerler yanar
+      board.querySelectorAll('.tgt, .tgt2').forEach((x) => x.classList.remove('tgt', 'tgt2'));
+      board.querySelectorAll('.mk').forEach((x) => x.remove());
+      board.querySelectorAll('.ck.sel').forEach((x) => x.classList.remove('sel'));
+      board.querySelector('.selbar')?.classList.remove('selbar');
+      G.sel = null;
+      const src = k === 'bar' ? 'bar' : +k, tset = new Map();
+      next.filter((m) => String(m.from) === k).sort((a, b) => a.die - b.die).forEach((m) => { if (!tset.has(String(m.to))) tset.set(String(m.to), { seq: [m], label: m.die, cls: 'tgt', mk: 'g' }); });
+      sumTargets(legal, G.done, src).forEach((r) => { if (!tset.has(String(r.to))) tset.set(String(r.to), { seq: r.seq, label: r.seq.reduce((n, m) => n + m.die, 0), cls: 'tgt2', mk: 'r' }); });
+      for (const [to, t] of tset) {
+        const te = board.querySelector(`[data-pt="${to}"]`); if (!te) continue;
+        te.classList.add(t.cls);
+        if (to !== 'off') te.querySelector('.stack')?.insertAdjacentHTML('beforeend', `<span class="mk ${t.mk}">${t.label}</span>`);
+        d.targets.push({ to, seq: t.seq, el: te });
+      }
+      d.targets.forEach((t) => { t.r = t.el.getBoundingClientRect(); });
+      const r = ck.getBoundingClientRect();
+      d.w = r.width; d.h = r.height; d.r0 = r;
+      const f = d.f = ck.cloneNode(false);
+      f.classList.remove('sel'); f.classList.add('ck-drag');
+      f.style.width = r.width + 'px'; f.style.height = r.height + 'px';
+      document.body.appendChild(f);
+      ck.classList.add('ck-lift'); board.classList.add('dragging');
+    };
+    const hit = (x, y) => {
+      let best = null, bd = 1e9;
+      for (const t of d.targets) {
+        const r = t.r; if (x < r.left - TOL || x > r.right + TOL || y < r.top - TOL || y > r.bottom + TOL) continue;
+        const dist = Math.abs(x - (r.left + r.right) / 2); if (dist < bd) { bd = dist; best = t; }
+      }
+      return best;
+    };
+    const move = (ev) => {
+      if (ev.pointerId !== d.id) return;
+      if (!d.on) {
+        if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 8) return;
+        if (!d.el.isConnected) { stop(); G.drag = null; return; } // bu arada tahta yenilendi
+        begin();
+      }
+      ev.preventDefault();
+      const x = ev.clientX, y = ev.clientY - LIFT;
+      place(x, y);
+      const t = hit(x, y);
+      if (t !== d.hov) { d.hov?.el.classList.remove('drop'); t?.el.classList.add('drop'); d.hov = t; }
+    };
+    const finish = (apply) => {
+      stop();
+      if (!d.on) { G.drag = null; return; } // kıpırdatmadan bırakıldı: normal dokunuş
+      G.dragAt = Date.now();
+      const t = apply ? d.hov : null, stale = G.game?.id !== g.id || G.game?.updated_at !== d.stamp; // bu arada oyun değiştiyse hamle sayılmaz
+      if (t && !stale) {
+        d.f.remove(); G.drag = null;
+        G.done.push(...t.seq); G.sel = null;
+        drawGame(); landFx(t.to);
+        return;
+      }
+      // geçersiz yere bırakıldı: taş yerine geri kayar
+      d.hov?.el.classList.remove('drop');
+      d.f.style.transition = 'transform .16s ease-out';
+      d.f.style.transform = `translate3d(${d.r0.left}px, ${d.r0.top}px, 0) scale(1)`;
+      setTimeout(() => { d.f.remove(); G.drag = null; G.sel = null; if (document.getElementById('g-body')) drawGame(); }, 170);
+    };
+    const up = (ev) => { if (ev.pointerId === d.id) finish(true); };
+    const cancel = (ev) => { if (ev.pointerId === d.id) finish(false); };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
   });
 }
 
