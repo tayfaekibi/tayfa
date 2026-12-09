@@ -67,13 +67,20 @@ function emojiPicker(onPick, current) {
   };
   openSheet(draw(), bind);
 }
+// İfade kümesinin yaklaşık genişliği: saat yazısı kümenin soluna kayar, altında kalmaz
+const rxWidth = (groups) => { const n = Object.keys(groups).length, c = Object.values(groups).filter((x) => x > 1).length; return 10 + n * 19 + Math.max(0, n - 1) * 3 + c * 2; };
+// İfade konulduktan 1 dakika sonra kilitlenir: değiştirilemez, kaldırılamaz (sunucu da aynı kuralı uygular).
+const RX_LOCK_MS = 60000;
+const rxLocked = (r) => !!r && Date.now() - new Date(r.created_at || 0).getTime() > RX_LOCK_MS;
 async function setReaction(id, emo) {
   const mine = C.reactions.find((r) => r.message_id === id && r.user_id === me());
+  if (rxLocked(mine)) { toast('İfade bir dakika geçince değiştirilemez'); return; }
   const val = mine?.emoji === emo ? null : emo;
+  const before = C.reactions;
   C.reactions = C.reactions.filter((r) => !(r.message_id === id && r.user_id === me()));
-  if (val) C.reactions.push({ message_id: id, user_id: me(), emoji: val });
+  if (val) C.reactions.push({ message_id: id, user_id: me(), emoji: val, created_at: mine?.created_at || new Date().toISOString() });
   drawList(false);
-  try { await rpc('react', { p_message: id, p_emoji: val }); saveCache(); } catch (e) { toast(errText(e)); }
+  try { await rpc('react', { p_message: id, p_emoji: val }); saveCache(); } catch (e) { C.reactions = before; drawList(false); toast(errText(e)); }
 }
 function reactWho(id) {
   const rs = C.reactions.filter((r) => r.message_id === id); if (!rs.length) return;
@@ -805,7 +812,7 @@ function bubble(m, isMyLast, grp = { first: true, last: true }) {
     ${mine ? '' : grp.last ? avatar(nameOf(m.sender), m.sender) : '<span class="av-sp"></span>'}
     <div class="msg-col">
       ${mine || !grp.first ? '' : `<span class="msg-name">${esc(nameOf(m.sender).split(' ')[0])}</span>`}
-      <div class="bubble ${card ? 'b-card' : ''} ${m.kind === 'voice' ? 'b-voice' : ''}">${quote}${body}${card ? `<div class="card-time">${stamp}</div>` : stamp}</div>${rx}
+      <div class="b-wrap ${rx ? 'has-rx' : ''}"${rx ? ` style="--rxw:${rxWidth(groups)}px"` : ''}><div class="bubble ${card ? 'b-card' : ''} ${m.kind === 'voice' ? 'b-voice' : ''}">${quote}${body}${card ? `<div class="card-time">${stamp}</div>` : stamp}</div>${rx}</div>
       ${seen ? `<span class="msg-time seen-t">${seen}</span>` : ''}
     </div></div>`;
 }
@@ -820,12 +827,6 @@ function startReply(id) {
 }
 function bindList(l) {
   paintMaps(l);
-  l.querySelectorAll('[data-rxm]').forEach((box) => {
-    let t = null, long = false;
-    box.addEventListener('touchstart', (e) => { e.stopPropagation(); long = false; t = setTimeout(() => { long = true; navigator.vibrate?.(10); reactWho(box.dataset.rxm); }, 450); }, { passive: true });
-    box.addEventListener('touchend', () => clearTimeout(t)); box.addEventListener('touchmove', () => clearTimeout(t), { passive: true });
-    box.querySelectorAll('[data-rx]').forEach((sp) => sp.onclick = (e) => { e.stopPropagation(); if (long) return; setReaction(box.dataset.rxm, sp.dataset.rx); });
-  });
   l.querySelectorAll('[data-poll] [data-po]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); votePoll(b.closest('[data-poll]').dataset.poll, +b.dataset.po); });
   l.querySelectorAll('[data-pwho]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); pollWho(b.dataset.pwho); });
   l.querySelectorAll('[data-pend]').forEach((b) => b.onclick = async (e) => {
@@ -961,7 +962,9 @@ function msgMenu(id) {
   const p = C.plain.get(id) || {};
   const myR = C.reactions.find((r) => r.message_id === id && r.user_id === me())?.emoji;
   const who = C.reactions.filter((r) => r.message_id === id).map((r) => `${r.emoji} ${esc(nameOf(r.user_id))}`).join(' · ');
-  openSheet(`<div class="emoji-row">${quickEmojis().map((e) => `<button class="${myR === e ? 'on' : ''}" data-emo="${e}">${e}</button>`).join('')}<button class="emo-more" id="emo-more" aria-label="Daha fazla emoji">${svg('plus')}</button></div>
+  const lock = rxLocked(C.reactions.find((r) => r.message_id === id && r.user_id === me()));
+  openSheet(`${lock ? `<p class="small rx-lock">${svg('lock')}İfaden ${myR} kilitlendi · bir dakika geçince değiştirilemez</p>`
+    : `<div class="emoji-row">${quickEmojis().map((e) => `<button class="${myR === e ? 'on' : ''}" data-emo="${e}">${e}</button>`).join('')}<button class="emo-more" id="emo-more" aria-label="Daha fazla emoji">${svg('plus')}</button></div>`}
     ${who ? `<p class="small" style="text-align:center">${who}</p>` : ''}
     <button class="btn block" id="mm-reply">${svg('reply')}Yanıtla</button>
     <button class="btn block" id="mm-pin">${svg('pinIt')}${C.pin?.m?.id === id ? 'Sabitlemeyi kaldır' : 'Sabitle'}</button>
@@ -969,7 +972,7 @@ function msgMenu(id) {
     ${canEdit(m) ? `<button class="btn block" id="mm-edit">${svg('edit')}Düzenle <small style="font-weight:500;color:var(--sub)">· ${editLeft(m)} dk içinde, bir kez</small></button>` : ''}
     ${m.sender === me() || isAdmin() ? `<button class="btn block danger" id="mm-del">${svg('trash')}Herkesten sil</button>` : ''}`, () => {
     document.querySelectorAll('[data-emo]').forEach((b) => b.onclick = () => { closeSheet(); emoUsed(b.dataset.emo); setReaction(id, b.dataset.emo); });
-    document.getElementById('emo-more').onclick = () => emojiPicker((e) => setReaction(id, e), myR);
+    document.getElementById('emo-more')?.addEventListener('click', () => emojiPicker((e) => setReaction(id, e), myR));
     document.getElementById('mm-reply').onclick = () => { closeSheet(); startReply(id); };
     document.getElementById('mm-pin').onclick = () => { closeSheet(); setPin(C.pin?.m?.id === id ? null : id); };
     document.getElementById('mm-edit')?.addEventListener('click', () => { closeSheet(); startEdit(id); });
@@ -1430,15 +1433,18 @@ function gcRx(id) {
   return `<div class="rx">${Object.entries(g).map(([e, n]) => `<span data-rx="${e}" class="${rs.some((r) => r.user_id === me() && r.emoji === e) ? 'on' : ''}">${e}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('')}</div>`;
 }
 async function gcReact(id, emoji) {
-  const myR = GC.reactions.find((r) => r.message_id === id && r.user_id === me())?.emoji;
+  const mineR = GC.reactions.find((r) => r.message_id === id && r.user_id === me()), myR = mineR?.emoji;
+  if (rxLocked(mineR)) { toast('İfade bir dakika geçince değiştirilemez'); return; }
   const val = myR === emoji ? null : emoji;
+  const before = GC.reactions;
   GC.reactions = GC.reactions.filter((r) => !(r.message_id === id && r.user_id === me()));
-  if (val) GC.reactions.push({ message_id: id, user_id: me(), emoji: val });
+  if (val) GC.reactions.push({ message_id: id, user_id: me(), emoji: val, created_at: mineR?.created_at || new Date().toISOString() });
   drawGC(false);
-  try { await rpc('react', { p_message: id, p_emoji: val }); } catch (e) { toast(errText(e)); }
+  try { await rpc('react', { p_message: id, p_emoji: val }); } catch (e) { GC.reactions = before; drawGC(false); toast(errText(e)); }
 }
 function gcPicker(el) {
   document.querySelector('.rx-pick')?.remove();
+  if (rxLocked(GC.reactions.find((r) => r.message_id === el.dataset.gmsg && r.user_id === me()))) { toast('İfade bir dakika geçince değiştirilemez'); return; }
   const r = el.querySelector('.bubble').getBoundingClientRect();
   const d = document.createElement('div'); d.className = 'rx-pick emoji-row';
   d.innerHTML = quickEmojis().map((e) => `<button data-pe="${e}">${e}</button>`).join('');
@@ -1459,7 +1465,7 @@ function drawGC(scroll) {
           <div class="voice-bar"><i></i></div><span class="voice-t">${fmtDur(m.duration_ms)}</span><button class="voice-speed" aria-label="Hız">${voiceSpeed()}</button></div>`
       : `<div class="msg-text">${linkify(esc(p.t || ''))}</div>`;
     return `<div class="msg ${mine ? 'mine' : ''}" data-gmsg="${m.id}">${mine ? '' : avatar(nameOf(m.sender), m.sender)}
-      <div class="msg-col"><div class="bubble">${body}</div>${gcRx(m.id)}</div></div>`;
+      <div class="msg-col"><div class="b-wrap ${gcRx(m.id) ? 'has-rx' : ''}"><div class="bubble">${body}</div>${gcRx(m.id)}</div></div></div>`;
   }).join('') : `<p class="small" style="text-align:center;padding:20px 0">${GC.tid ? 'Turnuvadakilere' : GC.players.length > 2 ? 'Masaya' : 'Rakibine'} bir şey yaz ya da hazır mesajlardan birini gönder.</p>`;
   l.querySelectorAll('[data-voice]').forEach((el) => bindVoice(el));
   l.querySelectorAll('[data-gmsg]').forEach((el) => {
@@ -1565,9 +1571,8 @@ function snapBody(m) {
     cls = 'done';
   } else if (views.includes(me())) { sub = 'Açıldı ✓'; cls = 'done'; }
   else if (gone) { sub = 'Süresi doldu'; cls = 'done'; }
-  else { sub = `Açmak için dokun · ${SNAP_SECS} sn`; btn = true; }
-  return `<${btn ? `button data-snap="${m.id}"` : 'div'} class="snap-card ${cls}"><span class="snap-ic">${svg('camera')}</span>
-    <span class="grow"><b>Anlık</b><small>${sub}</small></span></${btn ? 'button' : 'div'}>`;
+  else { sub = `Görmek için dokun · ${SNAP_SECS} sn`; btn = true; }
+  return `<${btn ? `button data-snap="${m.id}"` : 'div'} class="snap-card one ${cls}"><span class="snap-ic">${svg('camera')}</span><b>Anlık</b><small>· ${sub}</small></${btn ? 'button' : 'div'}>`;
 }
 async function shrinkImage(file) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);

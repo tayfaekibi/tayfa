@@ -2778,3 +2778,58 @@ body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !impor
 .ck.ck-nudge { animation: ckNudge .32s ease-out; }
 .pt.top .ck.ck-nudge { animation-name: ckNudgeDown; }
 @keyframes ckNudgeDown { 0%, 100% { transform: none; } 35% { transform: translateY(5px) scale(1.08); } 70% { transform: translateY(-2px); } }
+
+/* ---- 3.47: Anlık tek satır; ifadeler balonun sağ altında gömülü; Okey/101 masasında ıstaka üstü düzen ---- */
+/* Anlık: küçük ikon + "Anlık · durum" tek satırda */
+.snap-card.one { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0; vertical-align: middle; }
+.snap-card.one .snap-ic { width: 20px; height: 20px; border-radius: 0; background: none; border: none; color: var(--coral, #FF7A59); opacity: 1; }
+.snap-card.one .snap-ic svg { width: 18px; height: 18px; }
+.snap-card.one b { font-size: 14.5px; font-weight: 700; }
+.snap-card.one small { font-size: 12.5px; opacity: .78; white-space: nowrap; }
+.snap-card.one small .ui-ic { width: 13px; height: 13px; vertical-align: -2px; }
+.snap-card.one.done .snap-ic { background: none; border: none; color: inherit; opacity: .6; }
+.msg.mine .snap-card.one .snap-ic { color: #FFF; }
+
+/* İfadeler: balonun sağ alt köşesinde, biraz içine gömülü tek küme. Sayı emojinin sağ altına gömülü, dairesiz beyaz rakam */
+.b-wrap { position: relative; max-width: 100%; min-width: 0; }
+.b-wrap.has-rx { margin-bottom: 12px; }
+/* saat, ifade kümesinin soluna kayar (küme saatin üstüne binmesin) */
+.b-wrap.has-rx .in-time { margin-right: calc(var(--rxw, 30px) + 2px); }
+.b-wrap.has-rx .card-time .in-time { margin-right: calc(var(--rxw, 30px) - 2px); }
+.b-wrap > .rx { position: absolute; right: 9px; bottom: -11px; margin: 0 !important; z-index: 2; display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 5px 2px; border-radius: 11px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0,0,0,.12); line-height: 1; white-space: nowrap; }
+.sky-scope .b-wrap > .rx { background: #24384C; box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 1px 4px rgba(0,0,0,.3); }
+.b-wrap > .rx span, .b-wrap > .rx span.on, .sky-scope .b-wrap > .rx span { position: relative; display: inline-block; margin: 0 !important; padding: 0 !important; border: none !important; background: none !important; box-shadow: none !important; font-size: 14.5px; line-height: 1.15; }
+.b-wrap > .rx span b, .b-wrap > .rx span.on b, .sky-scope .b-wrap > .rx span b { position: absolute; right: -3px; bottom: -3px; min-width: 0; height: auto; padding: 0; background: none !important; box-shadow: none !important; border-radius: 0;
+  font-size: 9.5px; font-weight: 800; line-height: 1; color: #FFF; letter-spacing: -.2px;
+  text-shadow: 0 0 2px #0B1520, 1px 0 0 #0B1520, -1px 0 0 #0B1520, 0 1px 0 #0B1520, 0 -1px 0 #0B1520; }
+.b-wrap > .rx span:has(b) { margin-right: 2px !important; }
+.rx-lock { display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 6px 0 2px; }
+.rx-lock svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+/* Okey / 101: ıstakanın üstünde tek sıra. Sol üst köşede alabileceğin taş (solundakinin attığı), sağ üst köşede senin attığın taş;
+   arada "Sen · puan" ve sıra yazısı. Hiçbiri ıstakadaki taşlara ya da oyuncu adlarına binmez. */
+.ol-screen { --ok-b: calc(8px + env(safe-area-inset-bottom)); --ok-rh: max(32vh, 104px); }
+.ol-screen.v101 { --ok-rh: max(30vh, 104px); }
+.ol-screen .ol-bottom { bottom: var(--ok-b); height: var(--ok-rh); min-height: 0; }
+.ol-strip { position: absolute; left: calc(12px + env(safe-area-inset-left) + 82px); right: calc(12px + env(safe-area-inset-right) + 82px); bottom: calc(var(--ok-b) + var(--ok-rh) + 5px);
+  display: flex; align-items: flex-end; gap: 8px; z-index: 5; pointer-events: none; }
+.ol-strip > * { pointer-events: auto; }
+.ol-screen .ol-strip .ol-side, .ol-screen .ol-strip .ol-drop, .ol-screen .ol-strip .ol-me, .ol-screen .ol-strip .ol-hint { position: static; left: auto; right: auto; top: auto; bottom: auto; transform: none; }
+.ol-screen .ol-strip .ol-side { flex-direction: row; gap: 0; flex-shrink: 0; margin-left: 4px; }
+.ol-strip .ol-side .ot.blank, .ol-strip .ol-drop .ot.blank { background: rgba(0,0,0,.16); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); }
+.ol-screen .ol-strip .ol-me { flex-shrink: 0; margin-bottom: 2px; }
+.ol-hint-w { flex: 1; min-width: 0; display: flex; justify-content: center; margin-bottom: 2px; }
+.ol-screen .ol-strip .ol-hint { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* atma yeri: görünen yalnız taş; dokunma/bırakma alanı taşın soluna ve üstüne doğru biraz geniş */
+.ol-screen .ol-strip .ol-drop { width: 62px; height: 56px; min-height: 0; flex-shrink: 0; margin-right: 4px; padding: 0; border: none; border-radius: 10px; background: none;
+  display: flex; flex-direction: row; align-items: flex-end; justify-content: flex-end; gap: 0; }
+.ol-strip .ol-drop .ot { transition: box-shadow .15s, transform .15s; }
+.ol-strip .ol-drop.can .ot { box-shadow: 0 0 0 2px rgba(255,210,122,.85), 0 0 14px rgba(255,210,122,.45); animation: deckPulse 1.4s ease-in-out infinite; }
+.ol-strip .ol-drop.over .ot { box-shadow: 0 0 0 3px #FFD27A, 0 0 20px rgba(255,210,122,.75); transform: scale(1.1); animation: none; }
+.ol-screen .ol-strip .ol-drop.over { background: rgba(255,210,122,.14); border: none; }
+/* sohbet ve zil: sağdaki düğme sütununun üstünde alt alta (atma yerine ve Kaptan'ın adına değmez) */
+.ol-screen .ol-chat { top: auto; bottom: calc(var(--ok-b) + var(--ok-rh) + 8px); right: calc(12px + env(safe-area-inset-right) + 16px); flex-direction: column-reverse; gap: 6px; }
+@media (max-width: 720px) { .ol-strip .ol-hint .hp { display: none; } .ol-screen .ol-strip .ol-hint { font-size: 11px; padding: 5px 10px; } }
+/* balon artık sarmalayıcının içinde: saat yazısını (float) eskisi gibi içinde tutsun */
+.b-wrap > .bubble { display: flow-root; }

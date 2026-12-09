@@ -139,8 +139,9 @@ export function draw(game, box, call, hooks = {}) {
   };
   let hint = '';
   if (playing && game.status === 'active' && myTurn) {
-    hint = canDraw ? 'Sıra sende · <b>desteden çek ya da yandakini al</b>'
-      : is101 ? `Sıra sende · <b>taşı at</b> · ${rackSum()}` : 'Sıra sende · <b>bir taş at</b>';
+    const hp = '<span class="hp">Sıra sende · </span>'; // dar ekranda yer açmak için gizlenir
+    hint = canDraw ? `${hp}<b>desteden çek ya da yandakini al</b>`
+      : is101 ? `${hp}<b>taşı at</b> · ${rackSum()}` : `${hp}<b>bir taş at</b>`;
   }
   const { unread } = Sohbet.gameChatSummary();
   const muted = Sohbet.isTableMuted();
@@ -161,13 +162,15 @@ export function draw(game, box, call, hooks = {}) {
       <span class="ol-lab">${tileHtml(st.gosterge, null)}<small>GÖSTERGE</small></span>
       <span class="ol-lab">${tileHtml(st.okey, st.okey)}<small>OKEY</small></span>
     </div>
-    ${playing ? `<div class="ol-side ${canDraw && sideTop ? 'can' : ''}" id="ok-side">${sideTop ? tileHtml(sideTop, st.okey, '', 'data-side="1"') : tileHtml(null)}<small>YAN TAŞ</small></div>
-      <button class="ol-drop ${canAct ? 'can' : ''}" id="ok-drop" aria-label="Taş at">${myTop ? `<span class="ol-last">${tileHtml(myTop, st.okey, 'sm')}</span>` : ''}${svg('chevD')}<small>${canAct ? 'Sürükle, at' : 'Attığın'}</small></button>` : ''}
     ${melds}
     <div class="ol-chat"><button class="ol-cb" id="ok-chat" aria-label="Masa sohbeti">${svg('chat')}${unread ? `<b>${unread}</b>` : ''}</button>
       <button class="ol-cb sm ${muted ? 'off' : ''}" id="ok-mute" aria-label="${muted ? 'Masa mesajlarının sesini aç' : 'Masa mesajlarını sessize al'}">${svg(muted ? 'bellOff' : 'bell')}</button></div>
-    ${playing ? `<div class="ol-me">${avatar(nameOf(me()), me())}<span>Sen · <b>${st.score[mine]}</b>${is101 && st.opened?.[mine] ? ' · açtın' : ''}</span></div>` : ''}
-    ${hint ? `<div class="ol-hint">${hint}</div>` : ''}
+    ${playing ? `<div class="ol-strip">
+      <div class="ol-side ${canDraw && sideTop ? 'can' : ''}" id="ok-side" aria-label="Solundaki oyuncunun attığı taş">${sideTop ? tileHtml(sideTop, st.okey, '', 'data-side="1"') : tileHtml(null)}</div>
+      <div class="ol-me">${avatar(nameOf(me()), me())}<span>Sen · <b>${st.score[mine]}</b>${is101 && st.opened?.[mine] ? ' · açtın' : ''}</span></div>
+      <div class="ol-hint-w">${hint ? `<div class="ol-hint">${hint}</div>` : ''}</div>
+      <button class="ol-drop ${canAct ? 'can' : ''}" id="ok-drop" aria-label="Taş at: taşı buraya sürükle">${myTop ? tileHtml(myTop, st.okey) : tileHtml(null)}</button>
+    </div>` : ''}
     ${end}
     ${playing && game.status === 'active' ? `<div class="ol-bottom">
       <button class="ol-sb" id="ok-runs">${svg('cards')}Seri diz</button>
