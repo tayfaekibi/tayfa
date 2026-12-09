@@ -2903,3 +2903,4 @@ body.qg-on #app { overflow: hidden !important; }
 body.qg-on .content.home-sky > *:not(.home-top):not(.wx-fx), body.qg-on .home-top > #word-card ~ * { visibility: hidden; }
 body.qg-on .qg-fab, body.qg-on .inapp { display: none !important; }
 body.qg-on #app, body.qg-on #app * { animation-play-state: paused !important; }
+body.qg-on { overscroll-behavior: none; }

@@ -124,18 +124,37 @@ export function sync() {
   if (!onHome()) closePicker();
 }
 
+export const debugState = () => Q.dbg || null; // deneme için: oyunun o anki durumu
 function run() {
   const cv = document.getElementById('qg-cv'), el = Q.el; if (!cv || !el) return;
   const W = el.clientWidth, H = el.clientHeight - 32, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = `${W}px`; cv.style.height = `${H}px`;
   const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const P = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const guard = () => { if (!document.getElementById('word-card') && !document.querySelector('.home-top')) { close(); return false; } return !!Q.mode; };
-  (Q.mode === 'yilan' ? snake : brick)(cv, cx, W, H, P, guard);
+  // Dokunma: iPhone yukarı-aşağı kaydırmayı "sayfa kaydırma" sanıp oyundan geri alıyordu. Bu yüzden dokunuşlar
+  // doğrudan (pasif olmayan) dokunma olaylarıyla alınır ve tarayıcıya bırakılmaz. Fare için işaretçi olayları kullanılır.
+  const In = { down: null, move: null, up: null };
+  const at = (c) => { const r = cv.getBoundingClientRect(); return { x: c.clientX - r.left, y: c.clientY - r.top }; };
+  let tid = null;
+  const find = (list) => { for (const t of list) if (t.identifier === tid) return t; return null; };
+  el.addEventListener('touchstart', (e) => {
+    if (e.target.closest('button')) return; // ✕, Tekrar, Kapat normal dokunuşla çalışır
+    e.preventDefault();
+    if (tid != null) return;
+    const t = e.changedTouches[0]; tid = t.identifier; In.down?.(at(t));
+  }, { passive: false });
+  el.addEventListener('touchmove', (e) => { e.preventDefault(); const t = find(e.changedTouches); if (t) In.move?.(at(t)); }, { passive: false });
+  const tEnd = (e) => { if (find(e.changedTouches)) { tid = null; In.up?.(); } };
+  el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd);
+  let mdown = false;
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; mdown = true; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* */ } In.down?.(at(e)); });
+  cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (mdown || Q.mode === 'tugla') In.move?.(at(e)); });
+  cv.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') return; mdown = false; In.up?.(); });
+  (Q.mode === 'yilan' ? snake : brick)(cv, cx, W, H, In, guard);
 }
 
 // ---- Yılan: ızgarada adım adım ilerler, adımlar arası kaydırılarak çizilir (akıcı görünür)
-function snake(cv, cx, W, H, P, guard) {
+function snake(cv, cx, W, H, In, guard) {
   const C = Math.max(16, Math.min(22, Math.floor(W / 18))), cols = Math.floor(W / C), rows = Math.floor(H / C), ox = (W - cols * C) / 2, oy = (H - rows * C) / 2;
   const rnd = (n) => Math.floor(Math.random() * n);
   let s = [{ x: 6, y: Math.floor(rows / 2) }, { x: 5, y: Math.floor(rows / 2) }, { x: 4, y: Math.floor(rows / 2) }], prev = s.map((q) => ({ ...q }));
@@ -175,29 +194,40 @@ function snake(cv, cx, W, H, P, guard) {
     Q.raf = requestAnimationFrame(loop);
   };
   let o = null;
-  const dn = (e) => { o = P(e); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* */ } };
-  const mv = (e) => { if (!o) return; const p = P(e), dx = p.x - o.x, dy = p.y - o.y; if (Math.hypot(dx, dy) < 12) return; if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1, 0); else turn(0, dy > 0 ? 1 : -1); o = p; };
-  const up = () => { o = null; };
+  In.down = (p) => { o = p; };
+  In.move = (p) => { if (!o) return; const dx = p.x - o.x, dy = p.y - o.y; if (Math.hypot(dx, dy) < 12) return; if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1, 0); else turn(0, dy > 0 ? 1 : -1); o = p; };
+  In.up = () => { o = null; };
   const key = (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); turn(m[0], m[1]); } };
-  cv.addEventListener('pointerdown', dn); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); window.addEventListener('keydown', key);
+  window.addEventListener('keydown', key);
   Q.stop = () => { window.removeEventListener('keydown', key); };
   Q.resume = () => { last = 0; Q.raf = requestAnimationFrame(loop); };
   draw(1); Q.raf = requestAnimationFrame(loop);
 }
 
-// ---- Tuğla kırma: hareket saniyeye göre hesaplanır (60 ve 120 Hz ekranda aynı hız), top küçük adımlarla ilerler
-function brick(cv, cx, W, H, P, guard) {
-  const pw = Math.round(W * .2), ph = 9, py = H - 26, r = 6, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
+// ---- Tuğla kırma: hareket saniyeye göre hesaplanır (60 ve 120 Hz ekranda aynı hız), top küçük adımlarla ilerler.
+// Her 6 tuğlada bir kapsül düşer: yeşil (+) raketi %25 büyütür, kırmızı (−) %25 küçültür; etki 12 sn sürer.
+// Top zamanla hafifçe hızlanır: her 10 saniyede %3, en fazla başlangıcın 1,4 katı.
+function brick(cv, cx, W, H, In, guard) {
+  const pw0 = Math.round(W * .2), ph = 9, py = H - 26, r = 6, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
   const COL = ['#FFD27A', '#F2A65A', '#E8855F', '#7BE08A', '#9CC3EA'];
-  let px = W / 2, bx = W / 2, by = py - 40, sp = Math.max(260, H * .62), vx = sp * .45, vy = -sp * .89, bricks = [], last = 0, held = true, level = 1;
+  const sp0 = Math.max(260, H * .62), spMax = sp0 * 1.4, FX_MS = 12000;
+  let pf = 1, pw = pw0, fxLeft = 0, fxKind = 0; // pf: raket katsayısı (0,5 … 1,5); pw: çizilen genişlik (yumuşak geçer)
+  let px = W / 2, bx = W / 2, by = py - 40, sp = sp0, vx = sp * .45, vy = -sp * .89, bricks = [], caps = [], broken = 0, last = 0, held = true, tick = 0;
   const build = () => { bricks = []; for (let j = 0; j < rowsN; j++) for (let i = 0; i < cols; i++) bricks.push({ x: 10 + i * (bw + gap), y: 16 + j * (bh + gap), c: COL[j % COL.length], a: 1 }); };
   build();
+  const setSpeed = (n) => { sp = Math.min(spMax, n); const k = Math.hypot(vx, vy) || 1; vx = vx / k * sp; vy = vy / k * sp; };
+  const clampPx = () => { px = Math.max(pw / 2, Math.min(W - pw / 2, px)); };
   const rr = (x, y, w, h, q) => { cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, w, h, q); else cx.rect(x, y, w, h); cx.fill(); };
   const draw = () => {
     cx.clearRect(0, 0, W, H);
     for (const b of bricks) { if (!b.a) continue; cx.fillStyle = b.c; rr(b.x, b.y, bw, bh, 4); }
-    cx.fillStyle = '#FFF'; rr(px - pw / 2, py, pw, ph, 4.5);
-    cx.beginPath(); cx.arc(bx, by, r, 0, 7); cx.fill();
+    for (const c of caps) { // kapsül: yeşil + (büyütür) / kırmızı − (küçültür)
+      cx.fillStyle = c.k > 0 ? '#2FBF71' : '#E5484D'; rr(c.x - 13, c.y - 7, 26, 14, 7);
+      cx.fillStyle = '#FFF'; cx.fillRect(c.x - 5, c.y - 1.2, 10, 2.4); if (c.k > 0) cx.fillRect(c.x - 1.2, c.y - 5, 2.4, 10);
+    }
+    cx.fillStyle = fxLeft > 0 ? (fxKind > 0 ? '#BFF5D0' : '#FFC9C9') : '#FFF'; rr(px - pw / 2, py, pw, ph, 4.5);
+    if (fxLeft > 0) { cx.fillStyle = fxKind > 0 ? '#2FBF71' : '#E5484D'; rr(px - pw / 2, py + ph + 3, pw * (fxLeft / FX_MS), 2.5, 1.2); } // etkinin kalan süresi
+    cx.fillStyle = '#FFF'; cx.beginPath(); cx.arc(bx, by, r, 0, 7); cx.fill();
     if (held) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.font = '600 13px system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillText('Başlamak için dokun', W / 2, H * .6); }
   };
   const sub = (dt) => {
@@ -209,29 +239,42 @@ function brick(cv, cx, W, H, P, guard) {
     }
     for (const b of bricks) {
       if (!b.a || bx + r <= b.x || bx - r >= b.x + bw || by + r <= b.y || by - r >= b.y + bh) continue;
-      b.a = 0; setScore(Q.score + 10);
+      b.a = 0; setScore(Q.score + 10); broken++;
+      if (broken % 6 === 0) caps.push({ x: b.x + bw / 2, y: b.y + bh / 2, k: Math.random() < .5 ? 1 : -1 });
       // hangi yüzden çarptıysa o eksende seker
       const ovx = Math.min(bx + r - b.x, b.x + bw - (bx - r)), ovy = Math.min(by + r - b.y, b.y + bh - (by - r));
       if (ovx < ovy) vx = -vx; else vy = -vy;
       break;
     }
-    if (!bricks.some((b) => b.a)) { level++; build(); sp *= 1.08; const n = Math.hypot(vx, vy) || 1; vx = vx / n * sp; vy = vy / n * sp; navigator.vibrate?.(20); }
+    if (!bricks.some((b) => b.a)) { build(); setSpeed(sp * 1.08); navigator.vibrate?.(20); }
   };
   const loop = (now) => {
     if (!guard()) return;
     if (Q.paused) { last = 0; return; }
     if (!last) last = now;
-    let dt = Math.min(.05, (now - last) / 1000); last = now;
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    pw += (pw0 * pf - pw) * Math.min(1, dt * 10); clampPx();
     if (held) { bx = px; by = py - r - 1; }
-    else { const n = Math.max(1, Math.ceil(dt * sp / 4)); for (let i = 0; i < n; i++) sub(dt / n); }
+    else {
+      const n = Math.max(1, Math.ceil(dt * sp / 4)); for (let i = 0; i < n; i++) sub(dt / n);
+      tick += dt; if (tick >= 10) { tick -= 10; setSpeed(sp * 1.03); }
+      if (fxLeft > 0) { fxLeft -= dt * 1000; if (fxLeft <= 0) { fxLeft = 0; pf = 1; } }
+      for (let i = caps.length - 1; i >= 0; i--) {
+        const c = caps[i]; c.y += 150 * dt;
+        if (c.y + 7 >= py && c.y - 7 <= py + ph && Math.abs(c.x - px) <= pw / 2 + 13) { pf = Math.max(.5, Math.min(1.5, pf + .25 * c.k)); fxLeft = FX_MS; fxKind = pf === 1 ? 0 : (pf > 1 ? 1 : -1); if (!fxKind) fxLeft = 0; navigator.vibrate?.(c.k > 0 ? 12 : [20, 30, 20]); caps.splice(i, 1); }
+        else if (c.y > H + 10) caps.splice(i, 1);
+      }
+    }
+    Q.dbg = { bx, by, px, pw, pf, sp, sp0, caps: caps.map((c) => ({ x: c.x, y: c.y, k: c.k })), held, W, H, py };
     draw();
     if (by > H + 14) { gameOver(); return; }
     Q.raf = requestAnimationFrame(loop);
   };
-  const mv = (e) => { px = Math.max(pw / 2, Math.min(W - pw / 2, P(e).x)); };
-  const dn = (e) => { mv(e); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* */ } if (held) { held = false; vx = (Math.random() < .5 ? -1 : 1) * sp * .45; vy = -sp * .89; } };
-  const key = (e) => { if (e.key === 'ArrowLeft') { px = Math.max(pw / 2, px - 26); e.preventDefault(); } if (e.key === 'ArrowRight') { px = Math.min(W - pw / 2, px + 26); e.preventDefault(); } if (e.key === ' ' && held) { held = false; e.preventDefault(); } };
-  cv.addEventListener('pointerdown', dn); cv.addEventListener('pointermove', mv); window.addEventListener('keydown', key);
+  In.move = (p) => { px = p.x; clampPx(); };
+  In.down = (p) => { px = p.x; clampPx(); if (held) { held = false; vx = (Math.random() < .5 ? -1 : 1) * sp * .45; vy = -sp * .89; } };
+  In.up = null;
+  const key = (e) => { if (e.key === 'ArrowLeft') { px -= 26; clampPx(); e.preventDefault(); } if (e.key === 'ArrowRight') { px += 26; clampPx(); e.preventDefault(); } if (e.key === ' ' && held) { held = false; e.preventDefault(); } };
+  window.addEventListener('keydown', key);
   Q.stop = () => { window.removeEventListener('keydown', key); };
   Q.resume = () => { last = 0; Q.raf = requestAnimationFrame(loop); };
   Q.raf = requestAnimationFrame(loop);
