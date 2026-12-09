@@ -11,7 +11,7 @@ import * as Ozet from './ozet.js';
 import * as Radio from './radio.js';
 import * as Hava from './hava.js';
 import * as Hatirlat from './hatirlat.js';
-import * as Kelime from './kelime.js';
+import * as Kelime from './bilgi.js'; // kelime kutusu askıda (kelime.js duruyor); yerinde günün bilgisi
 import { ensureDevice } from './e2e.js';
 import * as Yuz from './yuz.js';
 import * as Hizli from './hizli.js';
@@ -1070,6 +1070,13 @@ export function route(hash) {
     Hatirlat.openFire(id);
     return true;
   }
+  else if (k === 'bilgi') { // günün bilgisi bildirimi: ana sayfa + açıklama penceresi
+    S.view = 'main'; S.tab = 'home';
+    closeSheet(); render();
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    Kelime.openInfo();
+    return true;
+  }
   else if (k === 'soru') { // günün sorusu: ana sayfanın üstünde tam ekran
     S.view = 'main'; S.tab = 'home';
     closeSheet(); render();
@@ -1644,9 +1651,13 @@ function homeView() {
   let h = (seasonOn() ? Hava.fxHtml() : '') + topBlock();
   let o = `<div data-rd-slot>${Radio.miniHtml()}</div>`;
   if (S.pushAsk && pushState() !== 'granted') {
-    o += `<section class="push-ask"><span class="pa-ic">${svg('bell')}</span><div class="grow"><b>${esc(String(S.pushAsk).split(' ')[0])} bildirimleri açmanı istiyor</b>
-      <small>Etkinlik, onay ve "sıra sende" haberleri telefonuna gelsin.</small></div>
-      <div class="pa-b"><button class="btn small primary" id="pa-on">Aç</button><button class="btn small" id="pa-x">Kapat</button></div></section>`;
+    // Yöneticinin "bildirimleri aç" hatırlatması: bildirimler açılana kadar durur, kapatılamaz.
+    // İzin telefonda reddedilmişse uygulama pencereyi yeniden açamaz; o zaman ayarlardaki yol gösterilir.
+    const who = esc(String(S.pushAsk).split(' ')[0]), den = pushState() === 'denied';
+    const path = isIOS ? 'Ayarlar → Bildirimler → Tayfa → "Bildirimlere İzin Ver"' : 'Ayarlar → Uygulamalar → Tayfa → Bildirimler → "İzin ver"';
+    o += `<section class="push-ask ${den ? 'den' : ''}"><span class="pa-ic">${svg('bell')}</span><div class="grow"><b>${who} bildirimleri açmanı istiyor</b>
+      <small>${den ? `Bildirim izni telefonda kapalı. Şuradan aç: ${path}. Açınca bu kutu kendiliğinden kalkar.` : 'Etkinlik, onay ve "sıra sende" haberleri telefonuna gelsin. "Aç"a bas, çıkan pencerede "İzin Ver"i seç.'}</small></div>
+      <div class="pa-b"><button class="btn small primary" id="pa-on">${den ? 'Açtım' : 'Aç'}</button></div></section>`;
   }
   if (!upcoming.length) {
     o += `<p class="cine-none">Yaklaşan plan yok</p>`;
@@ -1725,12 +1736,14 @@ function eventCard(e) {
 const svgInline = (n) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px" aria-hidden="true">${ICON[n]}</svg>`;
 
 function bindHome() {
-  document.getElementById('pa-on')?.addEventListener('click', async () => {
+  document.getElementById('pa-on')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
+    // İzin penceresi dokunuşun hemen ardından açılmalı (iPhone kuralı): önce hiçbir şey beklenmez
     const ok = await enablePush();
-    if (!ok && pushState() === 'denied') toast('iPhone Ayarlar → Bildirimler → Tayfa\'dan açabilirsin.');
-    if (ok || pushState() === 'denied') { rpc('clear_push_request').catch(() => {}); S.pushAsk = null; render(); }
+    if (ok) { S.pushAsk = null; S.pushAskCleared = true; rpc('clear_push_request').catch(() => {}); }
+    else if (pushState() === 'denied') toast('Bildirim izni telefonda kapalı. Kutudaki yolu izleyip açabilirsin.');
+    render();
   });
-  document.getElementById('pa-x')?.addEventListener('click', () => { rpc('clear_push_request').catch(() => {}); S.pushAsk = null; render(); });
   bindHeader();
   if (S.tab === 'home' && S.view === 'main') fillWeather();
   $app.querySelectorAll('[data-go-game]').forEach((b) => b.onclick = () => route('#oyun/' + b.dataset.goGame));
@@ -2254,6 +2267,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (pendingReload && safeToReload()) { reloadQuiet(); return; }
   swReg?.update?.().catch(() => {});
+  // Bildirim izni telefonun ayarlarından açılıp uygulamaya dönüldüyse: aboneliği kur, hatırlatma kutusunu kaldır
+  if (S.pushAsk && pushState() === 'granted') enablePush({ silent: true }).then((ok) => { if (!ok) return; S.pushAsk = null; S.pushAskCleared = true; rpc('clear_push_request').catch(() => {}); if (S.view === 'main' && S.tab === 'home') render(); });
   if (S.session) { checkPendingSoon(); refreshAll(); pingOnline(); }
 });
 window.addEventListener('hashchange', () => route(location.hash));

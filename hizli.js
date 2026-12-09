@@ -221,14 +221,19 @@ function snake(cv, cx, W, H, In, guard) {
   const turn = (x, y) => { const l = queue.length ? queue[queue.length - 1] : d; if ((x === -l.x && y === -l.y) || (x === l.x && y === l.y) || queue.length > 2) return; queue.push({ x, y }); };
   const step = () => {
     if (queue.length) d = queue.shift();
-    const h = { x: s[0].x + d.x, y: s[0].y + d.y };
-    if (h.x < 0 || h.y < 0 || h.x >= cols || h.y >= rows || s.slice(0, -1).some((q) => q.x === h.x && q.y === h.y) || inOb(h.x, h.y, true)) return false;
+    // Kenara çarpınca oyun bitmez: yılan karşı kenardan çıkar. Kendine ya da engele çarparsa biter.
+    const h = { x: (s[0].x + d.x + cols) % cols, y: (s[0].y + d.y + rows) % rows };
+    if (s.slice(0, -1).some((q) => q.x === h.x && q.y === h.y) || inOb(h.x, h.y, true)) return false;
     prev = s.map((q) => ({ ...q }));
     s.unshift(h);
     if (h.x === f.x && h.y === f.y) { eaten++; setScore(Q.score + 10); f = food(); prev.push({ ...prev[prev.length - 1] }); if (eaten % 5 === 0) stepMs = Math.max(90, stepMs - 8); navigator.vibrate?.(8); }
     else s.pop();
     return true;
   };
+  // Kenardan geçiş: parça kısa yoldan (kenarın dışına doğru) kayar; taşan kısmı karşı kenarda da çizilir, alan dışı kırpılır
+  const wrapD = (v, n) => (v > n / 2 ? v - n : v < -n / 2 ? v + n : v);
+  const lerp = (a, b, t) => ({ x: a.x + wrapD(b.x - a.x, cols) * t, y: a.y + wrapD(b.y - a.y, rows) * t });
+  const ghosts = (x, y) => { const xs = [x], ys = [y]; if (x < 0) xs.push(x + cols); else if (x > cols - 1) xs.push(x - cols); if (y < 0) ys.push(y + rows); else if (y > rows - 1) ys.push(y - rows); const o = []; for (const gx of xs) for (const gy of ys) o.push([gx, gy]); return o; };
   const draw = (t) => {
     cx.clearRect(0, 0, W, H);
     cx.fillStyle = 'rgba(255,255,255,.035)';
@@ -246,12 +251,13 @@ function snake(cv, cx, W, H, In, guard) {
     const fx = ox + f.x * C + C / 2, fy = oy + f.y * C + C / 2;
     if (others.length) face(cx, others[fi % others.length], fx, fy, FD);
     else { cx.fillStyle = '#FF7A59'; cx.beginPath(); cx.arc(fx, fy, C * .34, 0, 7); cx.fill(); }
+    cx.save(); cx.beginPath(); cx.rect(ox, oy, cols * C, rows * C); cx.clip();
     cx.fillStyle = '#7BE08A';
     for (let i = s.length - 1; i >= 1; i--) {
-      const a = prev[i] || s[i], b = s[i], x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-      cx.beginPath(); cx.arc(ox + x * C + C / 2, oy + y * C + C / 2, C * .43, 0, 7); cx.fill();
+      const a = prev[i] || s[i], b = s[i], p = lerp(a, b, t);
+      for (const [x, y] of ghosts(p.x, p.y)) { cx.beginPath(); cx.arc(ox + x * C + C / 2, oy + y * C + C / 2, C * .43, 0, 7); cx.fill(); }
     }
-    { const a = prev[0] || s[0], b = s[0]; face(cx, headSp, ox + (a.x + (b.x - a.x) * t) * C + C / 2, oy + (a.y + (b.y - a.y) * t) * C + C / 2, HD); Q.dbg = { hx: ox + b.x * C + C / 2, hy: oy + b.y * C + C / 2, fx, fy, n: s.length, foods: others.length, fi, gt, C, ox, oy, cols, rows, obs: obs.map((o) => ({ x: o.x, y: o.y, solid: !o.out && gt - o.t >= OB_IN, out: !!o.out, age: Math.round(gt - o.t) })) }; }
+    { const a = prev[0] || s[0], b = s[0], p = lerp(a, b, t); for (const [x, y] of ghosts(p.x, p.y)) face(cx, headSp, ox + x * C + C / 2, oy + y * C + C / 2, HD); cx.restore(); Q.dbg = { hx: ox + b.x * C + C / 2, hy: oy + b.y * C + C / 2, fx, fy, n: s.length, foods: others.length, fi, gt, C, ox, oy, cols, rows, obs: obs.map((o) => ({ x: o.x, y: o.y, solid: !o.out && gt - o.t >= OB_IN, out: !!o.out, age: Math.round(gt - o.t) })) }; }
   };
   const loop = (now) => {
     if (!guard()) return;

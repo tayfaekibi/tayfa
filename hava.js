@@ -112,6 +112,14 @@ function surfaces() {
     FX.cut = Math.max(0, Math.min(FX.H, r.top - c.top));
     FX.card = { x1: r.left - c.left + 9, x2: r.right - c.left - 9 };
   } else { FX.cut = FX.H; FX.card = null; }
+  // Güneş/ay: logonun sağı, sağdaki düğme sırasının solu, selam yazısının üstü. Hiçbir yazının/düğmenin üstüne binmez.
+  { const sail = root.querySelector('.top-bar .hx-logo'), col = root.querySelector('.top-col'), hi = root.querySelector('.h3-row');
+    if (sail && col && hi) {
+      const s = sail.getBoundingClientRect(), k = col.getBoundingClientRect(), h = hi.getBoundingClientRect();
+      const top = Math.max(4, s.top - c.top - 4), bot = h.top - c.top - 8, right = k.left - c.left - 16, left = s.right - c.left + 16;
+      const r = Math.max(10, Math.min(17, (bot - top) / 2 - 5, (right - left) / 2 - 5));
+      FX.body = { x: Math.max(left + r + 4, right - r - 14), y: (top + bot) / 2, r };
+    } else FX.body = null; }
   root.querySelectorAll('.top-bar .icon-btn, .top-bar .me-btn, .hx-line .q-chip, .hx-line .quiz-chip').forEach(add);
   return out.filter((o) => o.y < FX.cut - 4);
 }
@@ -226,30 +234,69 @@ function fxFrame(t) {
   if (document.hidden || document.body.classList.contains('quiz-open') || document.body.classList.contains('qg-on')) { FX.raf = requestAnimationFrame(fxFrame); FX.t0 = t; return; }
   const dt = Math.min(40, t - (FX.t0 || t)) / 16.7; FX.t0 = t;
   const { x, W, H, k } = FX;
-  const SX = W - 44, SY = Math.min(100, H * 0.4); // güneş/ay: selamlamanın sağındaki boşluk
+  if (!FX.body) { FX.O = surfaces(); FX.oAt = t; }
+  const BD = FX.body || { x: W * 0.62, y: 44, r: 15 }, SX = BD.x, SY = BD.y, BR = BD.r;
   x.clearRect(0, 0, W, H);
   if (k === 'sun' || k === 'partly') {
-    const kk = 1 + 0.05 * Math.sin(t / 2600), GX = W - 40, GY = 40;
-    const g = x.createRadialGradient(GX, GY, 0, GX, GY, 300 * kk);
-    g.addColorStop(0, 'rgba(255,236,190,.55)'); g.addColorStop(0.25, 'rgba(255,214,150,.18)'); g.addColorStop(1, 'rgba(255,200,130,0)');
+    // Güneş: yumuşak hale + ağır ağır dönen ince ışınlar + sıcak renkli parlak disk
+    const kk = 1 + 0.06 * Math.sin(t / 2400);
+    const g = x.createRadialGradient(SX, SY, 0, SX, SY, 170 * kk);
+    g.addColorStop(0, 'rgba(255,238,196,.5)'); g.addColorStop(0.16, 'rgba(255,220,160,.2)'); g.addColorStop(0.5, 'rgba(255,208,140,.06)'); g.addColorStop(1, 'rgba(255,200,130,0)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.save(); x.globalCompositeOperation = 'lighter'; x.translate(GX, GY); x.rotate(t / 50000);
+    x.save(); x.globalCompositeOperation = 'lighter'; x.translate(SX, SY); x.rotate(t / 42000);
     for (let i = 0; i < 12; i++) {
       x.rotate(Math.PI / 6);
-      const rg = x.createLinearGradient(0, 0, 340, 0); rg.addColorStop(0, 'rgba(255,230,180,.08)'); rg.addColorStop(1, 'rgba(255,230,180,0)');
-      x.fillStyle = rg; x.beginPath(); x.moveTo(0, 0); x.lineTo(340, -10 - (i % 3) * 6); x.lineTo(340, 10 + (i % 3) * 6); x.fill();
+      const L = BR * (i % 2 ? 2.8 : 3.9) * kk, rg = x.createLinearGradient(BR, 0, L, 0); rg.addColorStop(0, 'rgba(255,232,180,.22)'); rg.addColorStop(1, 'rgba(255,232,180,0)');
+      x.fillStyle = rg; x.beginPath(); x.moveTo(BR * 0.9, -2.2); x.lineTo(L, -BR * 0.42); x.lineTo(L, BR * 0.42); x.lineTo(BR * 0.9, 2.2); x.fill();
     }
     x.restore();
+    const h2 = x.createRadialGradient(SX, SY, BR * 0.9, SX, SY, BR * 2.3 * kk); h2.addColorStop(0, 'rgba(255,226,150,.5)'); h2.addColorStop(1, 'rgba(255,226,150,0)');
+    x.fillStyle = h2; x.beginPath(); x.arc(SX, SY, BR * 2.3 * kk, 0, 7); x.fill();
+    const d = x.createRadialGradient(SX - BR * 0.3, SY - BR * 0.3, BR * 0.1, SX, SY, BR);
+    d.addColorStop(0, '#FFFDF2'); d.addColorStop(0.55, '#FFE9A6'); d.addColorStop(1, '#FFC95C');
+    x.fillStyle = d; x.beginPath(); x.arc(SX, SY, BR, 0, 7); x.fill();
     FX.S.forEach((s) => {
       s.y -= s.v * dt; s.p += 0.01 * dt; if (s.y < -5) { s.y = H + 5; s.x = R() * W; }
       x.fillStyle = `rgba(255,235,200,${0.18 + 0.15 * Math.sin(s.p)})`; x.beginPath(); x.arc(s.x + Math.sin(s.p) * 6, s.y, s.r, 0, 7); x.fill();
     });
   }
   if (k === 'night' || k === 'night-cloud') {
-    const g = x.createRadialGradient(SX, SY, 0, SX, SY, 140); g.addColorStop(0, 'rgba(190,210,255,.2)'); g.addColorStop(1, 'rgba(190,210,255,0)');
+    // Dolunay: geniş soluk hale, ince parlak halka, hafif gölgeli disk ve silik "denizler"
+    const kk = 1 + 0.04 * Math.sin(t / 3200);
+    const g = x.createRadialGradient(SX, SY, 0, SX, SY, 150 * kk); g.addColorStop(0, 'rgba(196,214,255,.3)'); g.addColorStop(0.2, 'rgba(190,210,255,.12)'); g.addColorStop(1, 'rgba(190,210,255,0)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.save(); x.translate(SX, SY); x.fillStyle = 'rgba(240,244,255,.92)'; x.beginPath(); x.arc(0, 0, 13, 0, 7); x.fill();
-    x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(5, -4, 11.5, 0, 7); x.fill(); x.restore();
+    const h2 = x.createRadialGradient(SX, SY, BR * 0.9, SX, SY, BR * 1.9 * kk); h2.addColorStop(0, 'rgba(226,236,255,.42)'); h2.addColorStop(1, 'rgba(226,236,255,0)');
+    x.fillStyle = h2; x.beginPath(); x.arc(SX, SY, BR * 1.9 * kk, 0, 7); x.fill();
+    x.save(); x.beginPath(); x.arc(SX, SY, BR, 0, 7); x.clip();
+    const d = x.createRadialGradient(SX - BR * 0.35, SY - BR * 0.35, BR * 0.1, SX, SY, BR * 1.05);
+    d.addColorStop(0, '#FFFFFF'); d.addColorStop(0.6, '#EEF2FA'); d.addColorStop(1, '#C9D3E6');
+    x.fillStyle = d; x.fillRect(SX - BR, SY - BR, BR * 2, BR * 2);
+    x.fillStyle = 'rgba(150,164,192,.3)';
+    for (const [mx, my, mr] of [[-0.3, -0.25, 0.3], [0.15, -0.42, 0.2], [0.34, 0.05, 0.25], [-0.12, 0.34, 0.22], [-0.5, 0.2, 0.13], [0.4, 0.48, 0.1]]) { x.beginPath(); x.arc(SX + mx * BR, SY + my * BR, mr * BR, 0, 7); x.fill(); }
+    x.restore();
+    // Kayan yıldız: yalnız açık gecede, yaklaşık 10 saniyede bir. İnce uzun iz bırakıp süzülür, belirip söner.
+    if (k === 'night') {
+      if (!FX.nextShoot) FX.nextShoot = t + 3500 + R() * 3000;
+      if (!FX.shoot && t >= FX.nextShoot) {
+        const lim = Math.max(60, Math.min(FX.cut || H, H) - 30), dir = R() < 0.5 ? 1 : -1, ang = (0.2 + R() * 0.3) * (R() < 0.8 ? 1 : 0.5);
+        FX.shoot = { x: dir > 0 ? W * (0.05 + R() * 0.4) : W * (0.55 + R() * 0.4), y: 14 + R() * lim * 0.35, vx: Math.cos(ang) * dir, vy: Math.sin(ang), t0: t, dur: 900 + R() * 500, len: 150 + R() * 110, lim };
+        FX.nextShoot = t + 8000 + R() * 5000;
+      }
+      const sh = FX.shoot;
+      if (sh) {
+        const p = (t - sh.t0) / sh.dur;
+        if (p >= 1) FX.shoot = null;
+        else {
+          const e = 1 - (1 - p) * (1 - p), hx = sh.x + sh.vx * sh.len * 1.5 * e, hy = sh.y + sh.vy * sh.len * 1.5 * e;
+          const a = Math.sin(Math.PI * Math.min(1, p * 1.1)) * (hy > sh.lim ? 0 : 1), tl = sh.len * (0.35 + 0.65 * Math.sin(Math.PI * p));
+          const tx = hx - sh.vx * tl, ty = hy - sh.vy * tl;
+          const lg = x.createLinearGradient(hx, hy, tx, ty); lg.addColorStop(0, `rgba(255,255,255,${0.95 * a})`); lg.addColorStop(0.25, `rgba(205,222,255,${0.45 * a})`); lg.addColorStop(1, 'rgba(190,210,255,0)');
+          x.save(); x.lineCap = 'round'; x.strokeStyle = lg; x.lineWidth = 1.8; x.beginPath(); x.moveTo(hx, hy); x.lineTo(tx, ty); x.stroke();
+          const hg = x.createRadialGradient(hx, hy, 0, hx, hy, 7); hg.addColorStop(0, `rgba(255,255,255,${a})`); hg.addColorStop(1, 'rgba(200,220,255,0)');
+          x.fillStyle = hg; x.beginPath(); x.arc(hx, hy, 7, 0, 7); x.fill(); x.restore();
+        }
+      }
+    }
     FX.S.forEach((s) => {
       const a = s.b * (0.55 + 0.45 * Math.sin(s.p + (t / 1000) * s.s));
       x.fillStyle = `rgba(255,255,255,${a})`; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill();
@@ -266,6 +313,12 @@ function fxFrame(t) {
     }
     c.x = (c.x + c.v * dt) % W; x.drawImage(c.img, c.x, 0, W, H); x.drawImage(c.img, c.x - W, 0, W, H);
   });
+  // Açık havada güneşin diski ince pus katmanının da önünde kalsın (parlak ve net görünsün)
+  if (k === 'sun') {
+    const d = x.createRadialGradient(SX - BR * 0.3, SY - BR * 0.3, BR * 0.1, SX, SY, BR);
+    d.addColorStop(0, '#FFFDF2'); d.addColorStop(0.55, '#FFE9A6'); d.addColorStop(1, '#FFC95C');
+    x.fillStyle = d; x.beginPath(); x.arc(SX, SY, BR, 0, 7); x.fill();
+  }
   // Kelime kutusunun üst kenarı: gökyüzü görüntüsü (bulut, sis, güneş, yıldız) oraya doğru yumuşakça söner, altında hiçbir şey kalmaz
   if (t - FX.oAt > 250) { FX.O = surfaces(); FX.oAt = t; }
   const cut = Math.round(Math.min(H, FX.cut) * FX.D) / FX.D, card = FX.card; // tam piksele oturur (yarım pikselde ince çizgi kalmasın)
@@ -471,3 +524,6 @@ export async function openForecast() {
       <p class="small" style="text-align:center">Kaynak: Open-Meteo · yarım saatte bir güncellenir</p>`;
   });
 }
+// Testler için: efekt türünü zorla değiştir ve güneş/ayın yerini oku
+export function __force(k) { if (!FX.cv) return; FX.k = k; FX.shoot = null; FX.nextShoot = 0; fxInit(); }
+export const __body = () => FX.body;

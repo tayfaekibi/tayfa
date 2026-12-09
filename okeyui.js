@@ -5,6 +5,7 @@ import * as O from './supabase/functions/_shared/okey.js';
 import * as Voice from './voice.js';
 import { drawVoice } from './kingui.js';
 import * as Radio from './radio.js';
+import * as Ses from './ses.js';
 import * as Sohbet from './sohbet.js';
 
 const OU = { hand: [], gameId: null, slots: null, key: null, sel: new Set(), busy: false, fxShown: null, entered: null, want: null };
@@ -102,7 +103,7 @@ export function draw(game, box, call, hooks = {}) {
   const f = (u) => esc(nameOf(u).split(' ')[0]);
   const top = `<div class="ol-bar l"><button class="ol-ib" id="ok-back" aria-label="Oyunlara dön">${svg('back')}</button><div id="k-voice" class="ol-voice"></div></div>
     <div class="ol-title"><span class="ol-pill">${is101 ? '101' : 'OKEY'} · ${st.hand}. el${is101 ? ` / ${st.hands}` : ''}</span>${is101 ? '' : `<span class="ol-pill">Başlangıç <b>${st.start}</b></span>`}</div>
-    <div class="ol-bar r"><button class="ol-ib" id="ok-table-b" aria-label="Puan tablosu">${svg('table')}</button><button class="ol-ib" id="ok-menu" aria-label="Oyun seçenekleri">${svg('dots')}</button></div>`;
+    <div class="ol-bar r">${Ses.btnHtml('ol-ib')}<button class="ol-ib" id="ok-table-b" aria-label="Puan tablosu">${svg('table')}</button><button class="ol-ib" id="ok-menu" aria-label="Oyun seçenekleri">${svg('dots')}</button></div>`;
   const rotate = `<div class="ol-rotate"><div class="ol-phone"></div><b>Telefonu yan çevir</b><span>Okey ve 101 yatay oynanır</span><button class="btn" id="ok-back2">Oyunlara dön</button></div>`;
   if (st.phase === 'deal' || !st.okey) {
     box.innerHTML = `<div class="ol-screen">${rotate}<div class="ol-felt"></div>${top}<div class="ol-mid"><span class="ok-deal">Taşlar dağıtılıyor…</span></div></div>`;

@@ -8,7 +8,7 @@
 /* Uygulama kodu, açılış ekranı çizilip "Tayfa" dolmaya başladıktan sonra yüklenir (açılış animasyonu beklemesin) */
 (function () {
   window.__spT0 = performance.now();
-  var files = ['app.js','config.js','vendor/supabase.js','anilar.js','sohbet.js','oyunlar.js','quiz.js','kingui.js','okeyui.js','voice.js','e2e.js','radio.js','hava.js','hatirlat.js','kelime.js','kelimeler-en.js','ozet.js','cizim.js','supabase/functions/_shared/botai.js','supabase/functions/_shared/ek.js','supabase/functions/_shared/tavla.js','supabase/functions/_shared/king.js','supabase/functions/_shared/batak.js','supabase/functions/_shared/okey.js','supabase/functions/_shared/taunts.js'];
+  var files = ['app.js','config.js','vendor/supabase.js','anilar.js','sohbet.js','oyunlar.js','quiz.js','kingui.js','okeyui.js','voice.js','e2e.js','radio.js','hava.js','hatirlat.js','bilgi.js','bilgi-tt.js','bilgi-dt.js','bilgi-tc.js','bilgi-dc.js','bilgi-te.js','bilgi-de.js','bilgi-je.js','ses.js','hizli.js','ozet.js','cizim.js','supabase/functions/_shared/botai.js','supabase/functions/_shared/ek.js','supabase/functions/_shared/tavla.js','supabase/functions/_shared/king.js','supabase/functions/_shared/batak.js','supabase/functions/_shared/okey.js','supabase/functions/_shared/taunts.js'];
   var started = false;
   function start() {
     if (started) return; started = true;

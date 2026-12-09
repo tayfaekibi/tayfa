@@ -11,6 +11,8 @@ import * as KU from './kingui.js';
 import * as BK from './supabase/functions/_shared/batak.js';
 import * as OKU from './okeyui.js';
 import * as Radio from './radio.js';
+import * as Ses from './ses.js';
+import * as Voice from './voice.js';
 import { BOT_IDS, isBot } from './supabase/functions/_shared/botai.js';
 
 const isCard = (k) => k === 'king' || k === 'batak';
@@ -34,6 +36,7 @@ const dieSvg = (n, cls = '') => `<span class="die3 ${cls}" data-n="${n}" role="i
 function rollDice(root) {
   const ds = [...root.querySelectorAll('.die3.rolling')];
   if (!ds.length) return;
+  Ses.dice();
   let k = 0;
   const t = setInterval(() => {
     ds.forEach((d) => { d.innerHTML = pipsSvg(1 + Math.floor(Math.random() * 6)); });
@@ -87,7 +90,9 @@ async function playOppAnim() {
     for (const m of A.moves) {
       G.view0 = cur; drawGame();
       await sleep(60);
+      const tv = m.to === 'off' ? 0 : cur.board[m.to]; // rakibin tek taşına gelen hamle kırar
       await flyChecker(m, A.by, A.meIdx);
+      if (tv === (A.by === 0 ? -1 : 1)) Ses.hit(); else Ses.checker();
       cur = T.applySequence(cur, A.by, [m]);
     }
     G.view0 = cur; drawGame(); await sleep(250);
@@ -435,6 +440,7 @@ export async function renderGame() {
     <div class="g-top">
       <button class="icon-btn" id="g-back" aria-label="Oyunlara dön">${svg('back')}</button>
       <div class="grow" id="g-title"><h1>Tavla</h1></div>
+      ${Ses.btnHtml('icon-btn')}
       <button class="icon-btn rd-top" id="g-radio" data-rd-ic aria-label="Radyo">${svg('radio')}</button>
       <button class="icon-btn chat-n-btn" id="g-gen" aria-label="Genel sohbet">${svg('chat')}</button>
       <button class="icon-btn" id="g-menu" aria-label="Oyun seçenekleri">${svg('dots')}</button>
@@ -731,8 +737,9 @@ function drawGame0() {
     if (!G.goneShown) { G.goneShown = true; toast('Bu maç 24 saati doldurduğu için kapandı', 3500); setTimeout(() => { G.goneShown = false; goMain('game'); }, 50); }
     return;
   }
-  // Kartlı/taşlı oyunlarda radyo canlı sesin yanında; tavlada üst çubukta
-  document.getElementById('g-radio')?.classList.toggle('hidden', g.kind !== 'tavla' && g.players.includes(me()) && g.status === 'active');
+  // Oyuncu masadayken radyo canlı ses satırında; izleyicide üst çubukta
+  document.getElementById('g-radio')?.classList.toggle('hidden', g.players.includes(me()) && g.status === 'active');
+  soundDiff(g);
   if (isTile(g.kind)) {
     const tt = document.getElementById('g-title'); const st = g.state;
     if (tt) tt.innerHTML = `<h1>${GNAME[g.kind]}</h1><p class="small">${st.hand}. el${st.variant === '101' ? ` / ${st.hands}` : ` · ${st.start} puanla`}</p>`;
@@ -876,6 +883,7 @@ function drawGame0() {
       <b>${st.score[oppIdx]} <i>–</i> ${st.score[meIdx]}</b>
       <span class="nm r">${p === -1 ? esc(nameOf(g.players[0])) : 'Sen'}</span>${avatar(nameOf(g.players[meIdx]), g.players[meIdx]).replace('class="av ', `class="av ${turnAv(meIdx)} `)}
     </div>
+    ${p >= 0 && g.status === 'active' ? '<div id="k-voice" class="tv-voice"></div>' : ''}
     <div class="g-trow">${g.status === 'active' && p >= 0 && myTurn ? `<span class="g-turn">${rolled ? 'Taşını sürükle' : 'Sıra sende · zar at'}</span>` : ''}<span id="g-watch-slot"></span></div>
     <div class="board ${G.busy ? 'busy' : ''}">
       <div class="row">${half(TOP.slice(0, 6), true)}<div class="bar-col"><div class="bar-slot">${barStack(oppIdx)}</div></div>${half(TOP.slice(6), true)}
@@ -892,6 +900,8 @@ function drawGame0() {
     ${myTurn && rolled && legal.maxLen === 0 ? '<p class="small" style="text-align:center">Oynanacak hamle yok.</p>' : ''}
     ${p >= 0 || isAdmin() ? '<div id="g-chatbar"></div>' : ''}`;
   drawChatBar();
+  if (p >= 0 && g.status === 'active') Voice.watch(g.id, g.players, KU.drawVoice);
+  KU.drawVoice();
   Radio.paintTags();
   if (animRoll) rollDice(box);
   enterFx(box, g);
@@ -917,7 +927,8 @@ function drawGame0() {
       if (!nx.length || !nx.every((m) => m.to === 'off')) break;
       done.push(nx.slice().sort((x, y) => y.die - x.die)[0]);
     }
-    G.done = done; G.sel = null; drawGame();
+    const n0 = G.done.length;
+    G.done = done; G.sel = null; drawGame(); localSnd(n0);
   });
   // Taş yalnız sürükleyerek oynanır. Dokunuş yalnız toplamada işe yarar: tek seçeneği toplamak olan taş dokununca toplanır.
   // Başka bir oynanabilir taşa dokunulursa taş hafifçe kıpırdar (sürüklenmesi gerektiğini gösterir).
@@ -926,13 +937,44 @@ function drawGame0() {
     const k = el.dataset.pt;
     if (!fromSet.has(k)) return;
     if (k !== 'bar' && onlyOff(k)) {
+      const n0 = G.done.length;
       G.done.push(next.filter((m) => String(m.from) === k).sort((a, b) => a.die - b.die)[0]); G.sel = null;
-      drawGame(); landFx('off'); return;
+      drawGame(); landFx('off'); localSnd(n0); return;
     }
     const ck = [...el.querySelectorAll('.ck')].pop();
     if (ck) { ck.classList.remove('ck-nudge'); void ck.offsetWidth; ck.classList.add('ck-nudge'); }
   });
   bindCheckerDrag(box, { g, legal, next, fromSet });
+}
+// Kendi hamlende taşın sesi: rakibin taşını kırdıysa çarpışma, değilse tok "tak"
+function localSnd(n0) {
+  const g = G.game, p = g ? g.players.indexOf(me()) : -1; if (p < 0) return;
+  try {
+    const st = g.state, s0 = { board: st.board, bar: st.bar, off: st.off };
+    const a = T.applySequence(s0, p, G.done.slice(0, n0)), b = T.applySequence(s0, p, G.done);
+    if (b.bar[1 - p] > a.bar[1 - p]) Ses.hit(); else Ses.checker();
+  } catch (_) { Ses.checker(); }
+}
+// Oyun durumu değişince sesler (kim oynarsa oynasın): kart atma, el toplama, dağıtma, okey taşı çekme/atma, sıra sende.
+// Tavlanın zarı ve taşları kendi animasyonlarında çalar.
+function soundDiff(g) {
+  const st = g.state || {}, mine = g.status === 'active' && g.turn === me();
+  let sig = {};
+  if (isCard(g.kind)) sig = { h: st.hand, t: (st.trick || []).length, d: st.tricksDone || 0 };
+  else if (isTile(g.kind)) sig = { h: st.hand, n: (st.discards || []).reduce((a, x) => a + (x?.length || 0), 0), ph: st.phase, tu: st.turn };
+  const prev = G.snd; G.snd = { id: g.id, sig, mine, at: g.updated_at };
+  if (!prev || prev.id !== g.id || prev.at === g.updated_at) return;
+  const a = prev.sig;
+  if (isCard(g.kind)) {
+    if (sig.h !== a.h) Ses.deal();
+    else if (sig.d > a.d) { Ses.card(); setTimeout(Ses.collect, 500); }
+    else if (sig.t > a.t) for (let i = 0; i < Math.min(4, sig.t - a.t); i++) setTimeout(Ses.card, i * 160);
+  } else if (isTile(g.kind)) {
+    if (sig.h !== a.h) Ses.shuffle();
+    else if (sig.n > a.n) Ses.tile();
+    else if (a.ph === 'draw' && sig.ph === 'discard' && sig.tu === a.tu) Ses.tileDraw();
+  }
+  if (mine && !prev.mine) setTimeout(Ses.turn, g.kind === 'tavla' ? 900 : 500);
 }
 // Bırakılan / toplanan taşın yerine oturma hissi
 function landFx(to) {
@@ -1014,8 +1056,9 @@ function bindCheckerDrag(box, { g, legal, next, fromSet }) {
       const t = apply ? d.hov : null, stale = G.game?.id !== g.id || G.game?.updated_at !== d.stamp; // bu arada oyun değiştiyse hamle sayılmaz
       if (t && !stale) {
         d.f.remove(); G.drag = null;
+        const n0 = G.done.length;
         G.done.push(...t.seq); G.sel = null;
-        drawGame(); landFx(t.to);
+        drawGame(); landFx(t.to); localSnd(n0);
         return;
       }
       // geçersiz yere bırakıldı: taş yerine geri kayar
@@ -1048,7 +1091,7 @@ function confettiAt(x, y, n = 28) {
     { duration: 1300 + Math.random() * 700, easing: 'cubic-bezier(.2,.7,.4,1)' }).finished.then(() => c.remove()).catch(() => c.remove());
   }
 }
-export function confettiScreen() { confettiAt(window.innerWidth / 2, window.innerHeight * 0.38, 40); }
+export function confettiScreen() { Ses.win(); confettiAt(window.innerWidth / 2, window.innerHeight * 0.38, 40); }
 function closeWinOv() { document.getElementById('win-ov')?.remove(); clearInterval(G.tauntT); }
 function handFx(g, p) {
   const st = g.state; const lh = st.lastHand;
