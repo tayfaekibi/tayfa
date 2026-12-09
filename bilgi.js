@@ -36,6 +36,27 @@ function at(idx) {
 }
 export const current = () => at(nowIdx());
 
+// Türkçe hece bölme: kelimelere yalnız bölünebilecekleri yerlere görünmez tire (­) konur; telefon kelimeyi
+// ancak satıra sığmazsa orada böler ve sonuna tire koyar. Kural: her hecede bir ünlü olur; iki ünlü arasındaki
+// ünsüzlerden yalnız sonuncusu sonraki heceye geçer (an-laş-ma, Türk-çe, kont-rol). Satır sonunda tek harf, yeni satırda
+// üç harften kısa parça kalmaz; kesme işaretinin yanından ve rakam içeren kelimelerden bölünmez.
+const VOW = 'aeıioöuüâîûAEIİOÖUÜÂÎÛ';
+function hyWord(w) {
+  if (/\d/.test(w) || w.length < 5) return w;
+  // kesme işaretinden sonrası ve sondaki noktalama bölmeye karışmaz (parça uzunluğu yalnız harflerle sayılır)
+  let ap = w.search(/['’]/); if (ap < 0) { const m = w.match(/[^\p{L}]+$/u); ap = m ? w.length - m[0].length : -1; }
+  const head = ap < 0 ? w : w.slice(0, ap), tail = ap < 0 ? '' : w.slice(ap);
+  const vs = []; for (let i = 0; i < head.length; i++) if (VOW.includes(head[i])) vs.push(i);
+  let out = '', last = 0;
+  for (let k = 1; k < vs.length; k++) {
+    const c = vs[k] - vs[k - 1] === 1 ? vs[k] : vs[k] - 1;
+    if (c < 2 || head.length - c < 3 || !/\p{L}/u.test(head[c - 1]) || !/\p{L}/u.test(head[c])) continue;
+    out += head.slice(last, c) + '­'; last = c;
+  }
+  return out + head.slice(last) + tail;
+}
+const hy = (t) => esc(String(t).split(' ').map(hyWord).join(' ')); // önce bölme yerleri, sonra kaçış (kesme işareti görünsün diye)
+
 
 const tile = (b) => `background:linear-gradient(145deg,${b.col},color-mix(in srgb,${b.col} 62%,#0B1622))`;
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="M12.5 6.5 18 12l-5.5 5.5"/></svg>';
@@ -45,7 +66,7 @@ export function cardHtml() {
   const b = current(); if (!b) return '';
   // Kutu boyu sabit (konu adı + 3 satır); yazı dikeyde ortalanır. Ok sabit: sağ altta, beyin yuvarlağının hizasında.
   return `<div class="wd-card bg-card" id="word-card" data-b="${b.id}">
-    <span class="bg-g"><span class="bg-cat">${esc(b.cat)}</span><span class="bg-s">${esc(b.s)}</span></span>
+    <span class="bg-g"><span class="bg-cat">${esc(b.cat)}</span><span class="bg-s">${hy(b.s)}</span></span>
     <button class="bg-go" id="bg-go" aria-label="Açıklamayı aç">${ARROW}</button></div>`;
 }
 export function bind() {
@@ -63,7 +84,7 @@ export function openInfo() {
   const b = current(); if (!b) return;
   openSheet(`<div class="sheet-head"><h2 style="font-size:20px">Bunu biliyor muydun?</h2>${XBTN}</div>
     <div class="bg-hero"><span class="wd-tile big" style="${tile(b)}">${b.e}</span>
-      <div class="bg-hg"><span class="bg-cat" style="color:${b.col}">${esc(b.cat)}</span><b>${esc(b.s)}</b></div></div>
-    <div class="wd-box bg-x"><p>${esc(b.x)}</p></div>
+      <div class="bg-hg"><span class="bg-cat" style="color:${b.col}">${esc(b.cat)}</span><b>${hy(b.s)}</b></div></div>
+    <div class="wd-box bg-x"><p>${hy(b.x)}</p></div>
     <p class="small" style="text-align:center;margin:0">Her gün 13:30'da yeni bir bilgi gelir.</p>`);
 }
