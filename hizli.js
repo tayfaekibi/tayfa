@@ -46,7 +46,7 @@ const GAMES = {
   kostebek: ['🔨', 'Köstebek vur', 'Arkadaşların yüzüne dokun'], yelken: ['⛵', 'Uçan yelken', 'Dokun, yüksel'], kosu: ['🏃', 'Zıpla kaç', 'Dokun, zıpla'],
   kule: ['🏗️', 'Kule', 'Tam üstüne bırak'], parasut: ['🪂', 'Paraşüt', 'Tekneye indir'],
 };
-const FULL = new Set(['yilan']);
+const FULL = new Set(['yilan', 'parasut']);
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
 
 const allowed = () => S.ctx.status === 'active';
@@ -222,6 +222,23 @@ function run() {
   ({ yilan: snake, tugla: brick, kostebek: mole, yelken: sail, kosu: runner, kule: tower, parasut: chute }[Q.mode] || snake)(cv, cx, W, H, In, guard);
 }
 
+// Tam ekran oyunların (Yılan, Paraşüt) ortak yerleşimi: oyun alanı ana sayfadaki alanın ölçüsündedir (Yılan ızgarasıyla aynı
+// kare sayısı ve boyu). Yön tuşlarının yeri sağ alttadır; tuşlar başparmağa rahat gelsin diye alttan 70 px kadar yukarı alınır,
+// oyun alanı da tuşlarla arasındaki mesafeyi koruyarak aynı ölçüde yukarı kayar. Yer yetmezse daha az yukarı çıkar.
+// Paraşüt'te tuş yoktur ama alan aynı yerdedir; alttaki boş yere dokunmak da oyuna gider.
+function fullLayout(cv, NW, NH) {
+  const C = Math.max(16, Math.min(22, Math.floor(NW / 18))), cols = Math.floor(NW / C);
+  const cr = cv.getBoundingClientRect(), W = cr.width, H = cr.height;
+  const rows = Math.min(Math.floor(NH / C), Math.floor(H / C)), fw = cols * C, fh = rows * C, ox = (W - fw) / 2;
+  const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:var(--safe-bottom);visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe); const sb = probe.offsetHeight || 0; probe.remove();
+  const PAD = 134, ZONE = 14, GAP = 10, BASE = 22, RAISE = 70;
+  const avail = H - sb - BASE - PAD - ZONE - GAP; // tuşlar en alttayken alanın bitebileceği en alt nokta
+  if (fh > avail) return { C, cols, rows, ox, oy: Math.max(0, (H - fh) / 2), fw, fh, padIn: true, padBottom: null };
+  const oyBase = Math.max(8, (avail - fh) / 2), Rz = Math.max(0, Math.min(RAISE, oyBase - 8));
+  return { C, cols, rows, ox, oy: oyBase - Rz, fw, fh, padIn: false, padBottom: sb + BASE + Rz };
+}
+
 // ---- Yılan: ızgarada adım adım ilerler, adımlar arası kaydırılarak çizilir (akıcı görünür)
 function snake(cv, cx, W, H, In, guard) {
   // Izgara ana sayfadaki oyun alanının ölçüsüyle kurulur (tam ekranda da kare sayısı ve kare boyu aynı kalır)
@@ -323,10 +340,9 @@ function snake(cv, cx, W, H, In, guard) {
   pad.innerHTML = [['u', 0, -1, 'Yukarı'], ['l', -1, 0, 'Sol'], ['r', 1, 0, 'Sağ'], ['d', 0, 1, 'Aşağı']].map(([k, x, y, t]) => `<button class="qg-k qg-k${k}" data-x="${x}" data-y="${y}" aria-label="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('');
   Q.el.appendChild(pad);
   if (Q.norm) {
-    // Tam ekran: tuşlar ekranın sağ altında; oyun alanı tuşların üstünde biter, kalan boşlukta dikeyde ortalanır.
-    // (Çok kısa ekranda sığmazsa tuşlar eskisi gibi alanın içinde kalır.)
-    const cr = cv.getBoundingClientRect(), pr = pad.getBoundingClientRect(), avail = pr.top - cr.top - 14 - 10;
-    if (rows * C <= avail) { padIn = false; oy = Math.max(8, (avail - rows * C) / 2); }
+    const L = fullLayout(cv, Q.norm.W, Q.norm.H);
+    ox = L.ox; oy = L.oy; padIn = L.padIn;
+    if (L.padBottom != null) pad.style.bottom = Math.round(L.padBottom) + 'px';
   } else { // Tuşlar oyun karesinin (çizgili ızgaranın) içinde kalır: ızgaranın sağ ve alt kenarından 10 px içeride
     const er = Q.el.getBoundingClientRect(), cr = cv.getBoundingClientRect(), IN = 10;
     pad.style.right = Math.round(er.right - cr.right + ox + IN) + 'px'; pad.style.bottom = Math.round(er.bottom - cr.bottom + oy + IN) + 'px';
@@ -767,7 +783,9 @@ function tower(cv, cx, W, H, In, guard) {
 // Aşağıda dalgaların üstünde tekne gider. Tekneye inerse +10, tam ortasına inerse +20. Denize düşerse bir can gider (3 can).
 // Rüzgâr (üstte ok) paraşütü yana iter; oyun ilerledikçe tekne hızlanır, rüzgâr güçlenir, tekne küçülür.
 // Ara sıra martı bomba taşır: tekneden uzakta bırakılmalı; tekneye düşerse 1 can gider, denize düşerse puan yok.
-function chute(cv, cx, W, H, In, guard) {
+function chute(cv, cx, W0, H0, In, guard) {
+  const L = Q.norm ? fullLayout(cv, Q.norm.W, Q.norm.H) : null;
+  const W = L ? L.fw : W0, H = L ? L.fh : H0, OX = L ? L.ox : 0, OY = L ? L.oy : 0;
   const sea = H - 30, R = 15;
   const faces = othersSp(R * 2); const pool = faces.length ? faces : [sprite(me(), R * 2)];
   const MAXL = 3;
@@ -827,8 +845,7 @@ function chute(cv, cx, W, H, In, guard) {
     }
     carried(d.sp, d.x, d.y);
   };
-  const draw = () => {
-    cx.clearRect(0, 0, W, H);
+  const drawIn = () => {
     // rüzgâr göstergesi
     if (started) { const m = Math.min(1, Math.abs(wind) / 50), dir = Math.sign(wind) || 1, len0 = 10 + m * 18, x = W / 2 - len0 / 2, y = 14; label(cx, 'rüzgâr', W / 2, y + 14, 10, .55); cx.globalAlpha = .55 + m * .4; cx.strokeStyle = '#BFE3FF'; cx.lineWidth = 2; cx.beginPath(); for (let i = 0; i < 3; i++) { const yy = y - 5 + i * 5, len = len0; cx.moveTo(dir > 0 ? x : x + len, yy); cx.lineTo(dir > 0 ? x + len : x, yy); } const hx = dir > 0 ? x + len0 + 5 : x - 5; cx.moveTo(hx - dir * 6, y - 8); cx.lineTo(hx, y); cx.lineTo(hx - dir * 6, y + 8); cx.stroke(); cx.globalAlpha = 1; }
     drawBird();
@@ -842,6 +859,18 @@ function chute(cv, cx, W, H, In, guard) {
     cx.fillStyle = 'rgba(90,170,220,.28)'; cx.beginPath(); cx.moveTo(0, H); for (let x = 0; x <= W; x += 8) cx.lineTo(x, sea + 8 + Math.sin((x - wave) / 18) * 2.5); cx.lineTo(W, H); cx.closePath(); cx.fill();
     hearts(cx, lives, MAXL, W);
     if (!started) label(cx, 'Başlamak için dokun · yüz teknenin üstüne gelince bırak', W / 2, H * .45, 12.5);
+  };
+  // Tam ekranda alan çerçeveli bir pencere gibi çizilir; altındaki boş yer dokunma alanıdır
+  const draw = (dt = 0) => {
+    cx.clearRect(0, 0, W0, H0);
+    if (L) {
+      cx.fillStyle = 'rgba(255,255,255,.04)'; cx.fillRect(OX, OY, W, H);
+      cx.strokeStyle = 'rgba(255,255,255,.16)'; cx.lineWidth = 1; cx.strokeRect(OX + .5, OY + .5, W - 1, H - 1);
+      if (started) { const zy = OY + H + (H0 - OY - H) / 2; label(cx, 'Bırakmak için dokun', W0 / 2, zy, 13, .32); }
+    }
+    cx.save(); cx.translate(OX, OY); cx.beginPath(); cx.rect(0, 0, W, H); cx.clip();
+    drawIn(); drawPops(cx, pops, dt);
+    cx.restore();
   };
   const loop = (now) => {
     if (!guard()) return;
@@ -890,7 +919,7 @@ function chute(cv, cx, W, H, In, guard) {
     for (let i = booms.length - 1; i >= 0; i--) { booms[i].t += dt; if (booms[i].t > .6) booms.splice(i, 1); }
     shake = Math.max(0, shake - dt * 1.6);
     Q.dbg = { lives, landed, bird: { x: bird.x, y: bird.y, carry: !!bird.carry, bomb: bird.carry === BOMB, dir: bird.dir, sp: bird.sp }, drop: drop && { x: drop.x, y: drop.y, bomb: drop.sp === BOMB }, boat: { x: boat.x, w: boat.w, dir: boat.dir, sp: bs }, sea, wind, term: termV(), started };
-    draw(); drawPops(cx, pops, dt);
+    draw(dt);
     Q.raf = requestAnimationFrame(loop);
   };
   const tap = () => {
