@@ -236,7 +236,9 @@ function fullLayout(cv, NW, NH) {
   const avail = H - sb - BASE - PAD - ZONE - GAP; // tuşlar en alttayken alanın bitebileceği en alt nokta
   if (fh > avail) return { C, cols, rows, ox, oy: Math.max(0, (H - fh) / 2), fw, fh, padIn: true, padBottom: null };
   const oyBase = Math.max(8, (avail - fh) / 2), Rz = Math.max(0, Math.min(RAISE, oyBase - 8));
-  return { C, cols, rows, ox, oy: oyBase - Rz, fw, fh, padIn: false, padBottom: sb + BASE + Rz };
+  // Tuşlar ayrıca 2 tuş boyu (84 px) daha yukarı çıkar, oyun alanı yerinde kalır; tuşlar alana değmeyecek kadar çıkar
+  const oy = oyBase - Rz, padTop0 = H - (sb + BASE + Rz) - PAD, extra = Math.max(0, Math.min(84, padTop0 - ZONE - GAP - (oy + fh)));
+  return { C, cols, rows, ox, oy, fw, fh, padIn: false, padBottom: sb + BASE + Rz + extra };
 }
 
 // ---- Yılan: ızgarada adım adım ilerler, adımlar arası kaydırılarak çizilir (akıcı görünür)
