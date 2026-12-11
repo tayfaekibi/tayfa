@@ -460,7 +460,17 @@ function drawPops(cx, list, dt) {
     cx.globalAlpha = o; cx.fillStyle = p.col; cx.font = '800 16px system-ui, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(p.t, p.x, p.y); cx.globalAlpha = 1;
   }
 }
-const hearts = (cx, n, max, W) => { cx.font = '15px system-ui, sans-serif'; cx.textAlign = 'right'; cx.textBaseline = 'top'; let s = ''; for (let i = 0; i < max; i++) s += i < n ? '❤️' : '🤍'; cx.fillText(s, W - 8, 6); };
+// Kalpler çizilerek gösterilir (emoji değil): iPhone, tuvale çizilen emojinin genişliğini yanlış ölçüp kenardan kesiyordu
+const heartPath = (cx, x, y, s) => { cx.beginPath(); cx.moveTo(x, y + s * .3); cx.bezierCurveTo(x, y - s * .05, x - s * .5, y - s * .05, x - s * .5, y + s * .28); cx.bezierCurveTo(x - s * .5, y + s * .55, x - s * .12, y + s * .72, x, y + s * .88); cx.bezierCurveTo(x + s * .12, y + s * .72, x + s * .5, y + s * .55, x + s * .5, y + s * .28); cx.bezierCurveTo(x + s * .5, y - s * .05, x, y - s * .05, x, y + s * .3); cx.closePath(); };
+const hearts = (cx, n, max, W) => {
+  const S = 16, gap = 4;
+  for (let i = 0; i < max; i++) {
+    const x = W - 10 - S / 2 - (max - 1 - i) * (S + gap), y = 7;
+    heartPath(cx, x, y, S);
+    if (i < n) { cx.fillStyle = '#FF5A5F'; cx.fill(); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 1; cx.stroke(); }
+    else { cx.strokeStyle = 'rgba(255,255,255,.45)'; cx.lineWidth = 1.4; cx.stroke(); }
+  }
+};
 
 // ---- Köstebek vur: deliklerden arkadaşların yüzleri çıkar; kaçmadan dokun (+10). Kaçan yüz bir can götürür.
 // 2 arkadaş yüzü kaçırırsan oyun biter. Arada senin yüzün (kırmızı çerçeveli) çıkar: ona 2 kez vurursan da biter; ilkinde uyarı çıkar.
@@ -665,12 +675,12 @@ function runner(cv, cx, W, H, In, guard) {
 // Her 6. blokta bir arkadaşının yüzü var: onu mükemmel oturtursan +20 daha. Kule yükseldikçe görüntü yukarı kayar,
 // renkler gün batımından geceye döner. Blok tamamen dışarı düşerse oyun biter.
 function tower(cv, cx, W, H, In, guard) {
-  const BH = Math.max(22, Math.min(30, Math.round(H / 14))), W0 = Math.round(W * .56), PERF = Math.max(4, W * .012);
+  const BH = Math.max(22, Math.min(30, Math.round(H / 14))), W0 = Math.round(W * .56), PERF = Math.max(4.8, W * .0144); // "mükemmel" payı %20 geniş
   const faces = othersSp(Math.round(BH * 1.5));
   const stack = [{ x: (W - W0) / 2, w: W0, hue: 18, face: null }];
   let cur = null, last = 0, started = false, cam = 0, camT = 0, combo = 0, pops = [], bits = [], flash = 0, n = 0, fi = 0;
   const hueOf = (i) => (18 + i * 14) % 360;
-  const speedNow = () => Math.min(W * 1.15, W * (.5 + n * .02));
+  const speedNow = () => Math.min(W * 1.15, W * (.4 + n * .02)); // %20 daha yavaş başlar
   const next = () => {
     const top = stack[stack.length - 1], i = stack.length;
     const fromLeft = i % 2 === 0;
@@ -756,6 +766,7 @@ function tower(cv, cx, W, H, In, guard) {
 // ---- Paraşüt: üstte bir martı arkadaşının yüzünü taşıyarak uçar; dokununca bırakır, yüz paraşütle süzülür.
 // Aşağıda dalgaların üstünde tekne gider. Tekneye inerse +10, tam ortasına inerse +20. Denize düşerse bir can gider (3 can).
 // Rüzgâr (üstte ok) paraşütü yana iter; oyun ilerledikçe tekne hızlanır, rüzgâr güçlenir, tekne küçülür.
+// Ara sıra martı bomba taşır: tekneden uzakta bırakılmalı; tekneye düşerse 1 can gider, denize düşerse puan yok.
 function chute(cv, cx, W, H, In, guard) {
   const sea = H - 30, R = 15;
   const faces = othersSp(R * 2); const pool = faces.length ? faces : [sprite(me(), R * 2)];
@@ -766,13 +777,29 @@ function chute(cv, cx, W, H, In, guard) {
   let drop = null; // { x, y, vx, vy, sp, open, sway }
   let wind = 0, windT = 0;
   const lvl = () => Math.min(1, landed / 30);
-  const boatW = () => Math.max(W * .2, W * .34 - landed * 2.2);
-  const load = () => { bird.carry = pool[fi++ % pool.length]; bird.sp = W * (.32 + lvl() * .25); };
-  const termV = () => (sea - 60) / (1.7 - lvl() * .35);
+  const boatW = () => Math.max(W * .18, W * .306 - landed * 2); // %10 dar başlar
+  // Ara sıra (5–6 inişte bir) martı bomba taşır: sen bırakana kadar gidip gelir; tekneye düşerse 1 can gider, denize düşerse bir şey olmaz
+  let toBomb = 4 + Math.floor(Math.random() * 3), shake = 0, booms = [];
+  const BOMB = { bomb: true };
+  const load = () => {
+    if (--toBomb <= 0) { bird.carry = BOMB; toBomb = 5 + Math.floor(Math.random() * 2); }
+    else bird.carry = pool[fi++ % pool.length];
+    bird.sp = W * (.32 + lvl() * .25);
+  };
+  const drawBomb = (x, y) => {
+    const blink = Math.sin(t * 12) > 0;
+    cx.fillStyle = '#2B2F36'; cx.beginPath(); cx.arc(x, y, R * .85, 0, 7); cx.fill();
+    cx.strokeStyle = blink ? '#FF5A5F' : 'rgba(255,90,95,.45)'; cx.lineWidth = 2.4; cx.beginPath(); cx.arc(x, y, R * .85 + 2, 0, 7); cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,.35)'; cx.beginPath(); cx.arc(x - R * .3, y - R * .3, R * .22, 0, 7); cx.fill();
+    cx.strokeStyle = '#C9A46A'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x + R * .4, y - R * .65); cx.quadraticCurveTo(x + R * .8, y - R * 1.2, x + R * .5, y - R * 1.35); cx.stroke();
+    cx.fillStyle = blink ? '#FFD27A' : '#FF7A59'; cx.beginPath(); cx.arc(x + R * .5, y - R * 1.38, 2.6, 0, 7); cx.fill();
+  };
+  const carried = (sp, x, y) => { if (sp === BOMB) drawBomb(x, y); else face(cx, sp, x, y, R * 2); };
+  const termV = () => (sea - 60) / ((1.7 - lvl() * .35) / 1.1); // %10 hızlı iner
   const newWind = () => { const m = 10 + lvl() * 40; wind = (Math.random() * 2 - 1) * m; windT = 4 + Math.random() * 3; };
   const drawBoat = () => {
-    const bw = boat.w, x = boat.x, y = sea + Math.sin((x + wave) / 22) * 3 - 4;
-    cx.save(); cx.translate(x, y); cx.rotate(Math.sin((x + wave) / 30) * .05);
+    const bw = boat.w, x = boat.x + (shake > 0 ? Math.sin(t * 60) * 5 * shake : 0), y = sea + Math.sin((x + wave) / 22) * 3 - 4;
+    cx.save(); cx.translate(x, y); cx.rotate(Math.sin((x + wave) / 30) * .05 + (shake > 0 ? Math.sin(t * 45) * .12 * shake : 0));
     cx.fillStyle = '#F4EDE4'; cx.beginPath(); cx.moveTo(-bw / 2, -6); cx.lineTo(bw / 2, -6); cx.lineTo(bw / 2 - 12, 10); cx.lineTo(-bw / 2 + 12, 10); cx.closePath(); cx.fill();
     cx.fillStyle = '#E0603F'; cx.fillRect(-bw / 2 + 4, -6, bw - 8, 3);
     cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, -6); cx.lineTo(0, -40); cx.stroke();
@@ -785,20 +812,20 @@ function chute(cv, cx, W, H, In, guard) {
     const x = bird.x, y = bird.y + Math.sin(t * 6) * 2, f = Math.sin(t * 14) * 6;
     cx.strokeStyle = '#FFFFFF'; cx.lineWidth = 2.4; cx.lineCap = 'round';
     cx.beginPath(); cx.moveTo(x - 16, y - f); cx.quadraticCurveTo(x - 7, y - 8, x, y); cx.quadraticCurveTo(x + 7, y - 8, x + 16, y - f); cx.stroke();
-    if (bird.carry) { cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y + 10); cx.stroke(); face(cx, bird.carry, x, y + 10 + R, R * 2); }
+    if (bird.carry) { cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y + 10); cx.stroke(); carried(bird.carry, x, y + 10 + R); }
   };
   const drawDrop = (d) => {
     const o = Math.min(1, d.open);
     if (o > 0) {
-      const cw = 22 + 14 * o, ch = 8 + 12 * o, top = d.y - R - 16 - ch;
+      const small = d.sp === BOMB ? .7 : 1, cw = (22 + 14 * o) * small, ch = (8 + 12 * o) * small, top = d.y - R - 16 - ch;
       cx.save(); cx.translate(d.x, d.y); cx.rotate(d.sway); cx.translate(-d.x, -d.y);
       cx.strokeStyle = 'rgba(255,255,255,.7)'; cx.lineWidth = 1;
       cx.beginPath(); cx.moveTo(d.x - cw, top + ch); cx.lineTo(d.x - 4, d.y - R + 2); cx.moveTo(d.x + cw, top + ch); cx.lineTo(d.x + 4, d.y - R + 2); cx.moveTo(d.x, top + ch); cx.lineTo(d.x, d.y - R); cx.stroke();
-      const cols = ['#E0603F', '#FFFFFF', '#3F8FCB', '#FFFFFF', '#E0603F'];
+      const cols = d.sp === BOMB ? ['#B3262B', '#E5484D', '#B3262B', '#E5484D', '#B3262B'] : ['#E0603F', '#FFFFFF', '#3F8FCB', '#FFFFFF', '#E0603F'];
       for (let i = 0; i < 5; i++) { cx.fillStyle = cols[i]; cx.beginPath(); const a0 = Math.PI + i * Math.PI / 5, a1 = a0 + Math.PI / 5; cx.moveTo(d.x, top + ch); cx.ellipse(d.x, top + ch, cw, ch, 0, a0, a1); cx.closePath(); cx.fill(); }
       cx.restore();
     }
-    face(cx, d.sp, d.x, d.y, R * 2);
+    carried(d.sp, d.x, d.y);
   };
   const draw = () => {
     cx.clearRect(0, 0, W, H);
@@ -811,6 +838,7 @@ function chute(cv, cx, W, H, In, guard) {
     for (let x = 0; x <= W; x += 8) cx.lineTo(x, sea + Math.sin((x + wave) / 22) * 3);
     cx.lineTo(W, H); cx.closePath(); cx.fill();
     drawBoat();
+    for (const b of booms) { const k = b.t / .6, r = 10 + k * 46; cx.globalAlpha = Math.max(0, 1 - k); cx.fillStyle = '#FFB347'; cx.beginPath(); cx.arc(b.x, b.y, r, 0, 7); cx.fill(); cx.fillStyle = '#FF5A3C'; cx.beginPath(); cx.arc(b.x, b.y, r * .62, 0, 7); cx.fill(); cx.fillStyle = '#FFF3C4'; cx.beginPath(); cx.arc(b.x, b.y, r * .28, 0, 7); cx.fill(); cx.globalAlpha = 1; }
     cx.fillStyle = 'rgba(90,170,220,.28)'; cx.beginPath(); cx.moveTo(0, H); for (let x = 0; x <= W; x += 8) cx.lineTo(x, sea + 8 + Math.sin((x - wave) / 18) * 2.5); cx.lineTo(W, H); cx.closePath(); cx.fill();
     hearts(cx, lives, MAXL, W);
     if (!started) label(cx, 'Başlamak için dokun · yüz teknenin üstüne gelince bırak', W / 2, H * .45, 12.5);
@@ -822,7 +850,7 @@ function chute(cv, cx, W, H, In, guard) {
     const dt = Math.min(.04, (now - last) / 1000); last = now;
     t += dt; wave += dt * 50;
     boat.w = boatW();
-    const bs = W * (.16 + lvl() * .3);
+    const bs = W * (.176 + lvl() * .3); // %10 hızlı başlar
     boat.x += boat.dir * bs * dt; if (boat.x > W - boat.w / 2 - 6) boat.dir = -1; if (boat.x < boat.w / 2 + 6) boat.dir = 1;
     if (started) {
       windT -= dt; if (windT <= 0) newWind();
@@ -833,14 +861,20 @@ function chute(cv, cx, W, H, In, guard) {
       } else { bird.x += bird.dir * bird.sp * 1.4 * dt; }
       if (drop) {
         drop.open = Math.min(1, drop.open + dt * 3);
-        const term = termV(); // paraşüt açılınca düşüş yavaşlar (denize ~1,7 sn'de iner)
+        const term = termV() * (drop.sp === BOMB ? 1.25 : 1); // paraşüt açılınca düşüş yavaşlar; bomba daha hızlı
         drop.vy += 500 * dt; if (drop.open > .6) drop.vy = Math.min(drop.vy, term);
         drop.vx += (wind - drop.vx) * dt * 2;
         drop.x += drop.vx * dt; drop.y += drop.vy * dt; drop.sway = Math.sin(t * 2.4) * .12 + drop.vx / 600;
         const deck = sea - 10;
         if (drop.y + R >= deck) {
           const off = Math.abs(drop.x - boat.x);
-          if (off <= boat.w / 2 - 6) {
+          if (drop.sp === BOMB && off <= boat.w / 2 - 2) {
+            booms.push({ x: drop.x, y: deck - 6, t: 0 }); shake = 1; drop = null; lives--; navigator.vibrate?.([40, 30, 60]);
+            popText(pops, boat.x, deck - 46, 'Bomba tekneye düştü!', '#FF8A8A');
+            if (lives <= 0) { draw(); setTimeout(() => { if (Q.mode) gameOver(); }, 500); return; }
+          } else if (drop.sp === BOMB) {
+            if (drop.y > sea + 4) { splash.push({ x: drop.x, t: 0 }); drop = null; navigator.vibrate?.(6); }
+          } else if (off <= boat.w / 2 - 6) {
             const center = off < 8; landed++;
             setScore(Q.score + (center ? 20 : 10)); popText(pops, boat.x, deck - 40, center ? 'Tam orta! +20' : '+10', center ? '#FFE08A' : '#FFD27A');
             navigator.vibrate?.(center ? 18 : 8); drop = null;
@@ -849,11 +883,13 @@ function chute(cv, cx, W, H, In, guard) {
             if (lives <= 0) { draw(); gameOver(); return; }
           }
         }
-        if (drop && (drop.x < -40 || drop.x > W + 40)) { drop = null; lives--; if (lives <= 0) { draw(); gameOver(); return; } }
+        if (drop && (drop.x < -40 || drop.x > W + 40)) { const bomb = drop.sp === BOMB; drop = null; if (!bomb) { lives--; if (lives <= 0) { draw(); gameOver(); return; } } }
       }
     } else { bird.x = W / 2 + Math.sin(now / 700) * W * .25; }
     for (let i = splash.length - 1; i >= 0; i--) { splash[i].t += dt; if (splash[i].t > .7) splash.splice(i, 1); }
-    Q.dbg = { lives, landed, bird: { x: bird.x, y: bird.y, carry: !!bird.carry, dir: bird.dir, sp: bird.sp }, drop: drop && { x: drop.x, y: drop.y }, boat: { x: boat.x, w: boat.w, dir: boat.dir, sp: bs }, sea, wind, term: termV(), started };
+    for (let i = booms.length - 1; i >= 0; i--) { booms[i].t += dt; if (booms[i].t > .6) booms.splice(i, 1); }
+    shake = Math.max(0, shake - dt * 1.6);
+    Q.dbg = { lives, landed, bird: { x: bird.x, y: bird.y, carry: !!bird.carry, bomb: bird.carry === BOMB, dir: bird.dir, sp: bird.sp }, drop: drop && { x: drop.x, y: drop.y, bomb: drop.sp === BOMB }, boat: { x: boat.x, w: boat.w, dir: boat.dir, sp: bs }, sea, wind, term: termV(), started };
     draw(); drawPops(cx, pops, dt);
     Q.raf = requestAnimationFrame(loop);
   };
