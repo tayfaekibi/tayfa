@@ -1625,13 +1625,32 @@ function snapPreview(file) {
   const url = URL.createObjectURL(file);
   openSheet(`${sheetHead('Anlık')}
     <img src="${url}" class="snap-prev nosave" alt="">
-    <p class="small" style="margin:8px 0 12px">Herkes bir kere, ${SNAP_SECS} saniye görebilir. Herkes açınca ya da 24 saat dolunca silinir.</p>
+    <p class="small" style="margin:8px 0 10px">Herkes bir kere, ${SNAP_SECS} saniye görebilir. Herkes açınca ya da 24 saat dolunca silinir.</p>
+    <textarea class="input snap-cap" id="snap-cap" rows="1" maxlength="1000" placeholder="Mesaj ekle… (sohbette kalır)" enterkeyhint="send"></textarea>
     <button class="btn block" id="snap-send">${svg('send')} Gönder</button>`);
-  document.getElementById('snap-send').onclick = async (e) => {
-    e.target.disabled = true; e.target.textContent = 'Gönderiliyor…';
-    try { await sendSnap(file); closeSheet(); } catch (er) { toast('Gönderilemedi: ' + errText(er)); e.target.disabled = false; e.target.textContent = 'Gönder'; }
-    URL.revokeObjectURL(url);
+  const cap = document.getElementById('snap-cap'), btn = document.getElementById('snap-send');
+  const grow = () => { cap.style.height = 'auto'; cap.style.height = Math.min(cap.scrollHeight, 110) + 'px'; };
+  cap.addEventListener('input', grow); requestAnimationFrame(grow);
+  cap.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); btn.click(); } });
+  btn.onclick = async () => {
+    if (btn.disabled) return;
+    const text = cap.value.trim();
+    btn.disabled = true; btn.textContent = 'Gönderiliyor…';
+    try { await sendSnap(file); } catch (er) { toast('Gönderilemedi: ' + errText(er)); btn.disabled = false; btn.innerHTML = `${svg('send')} Gönder`; return; }
+    closeSheet(); URL.revokeObjectURL(url);
+    // yazı, Anlık kartının hemen altında normal (kalıcı) mesaj olarak gider
+    if (text) { try { await sendPlain(text); } catch (er) { if (isNetErr(er)) queueOut(text); else toast('Mesaj gönderilemedi: ' + errText(er)); } }
   };
+}
+async function sendPlain(text) {
+  const devs = await groupDevices();
+  const s = await E.seal(E.enc({ t: text }), devs);
+  const row = { group_id: S.ctx.group_id, sender: me(), kind: 'text', iv: s.iv, ciphertext: s.ciphertext, epk: s.epk, keys: s.keys, mentions: mentionsIn(text) };
+  const { data, error } = await sb.from('messages').insert(row).select().single();
+  if (error) throw error;
+  C.plain.set(data.id, { t: text }); C.keys.set(data.id, s.msgKey);
+  if (!C.list.some((x) => x.id === data.id)) C.list.push(data);
+  drawList(true);
 }
 async function sendSnap(file) {
   const blob = await shrinkImage(file);

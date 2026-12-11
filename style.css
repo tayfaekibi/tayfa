@@ -3041,3 +3041,7 @@ body.qg-on #app .tabbar { opacity: .4; transition: opacity .2s; }
 .map-pin.pin-wait { pointer-events: none; }
 .map-pin.pin-wait > * { opacity: 0; }
 .map-pin.pin-on > * { animation: pinFade .35s ease-out both; }
+
+/* 3.58: Anlık'a mesaj */
+.snap-cap { width: 100%; box-sizing: border-box; resize: none; min-height: 44px; margin-bottom: 10px; line-height: 1.35; padding-top: 11px; padding-bottom: 11px; }
+body.kb-open .snap-prev { max-height: 26vh; }
