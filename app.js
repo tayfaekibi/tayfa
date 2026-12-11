@@ -865,10 +865,20 @@ function applyOrient() {
   } else if (ROT.on) {
     ROT.on = false; h.classList.remove('rot-l', 'rot-r'); b.style.width = ''; b.style.height = '';
   }
+  setAppH();
   fitTopCol();
 }
+// Tam ekran sayfaların (Oyunlar, Anılar haritası) yüksekliği uygulamanın kendi ölçüsüyle verilir: iPhone'da ana ekrandan
+// açılan uygulamada telefon yandan dike dönünce ekran yüksekliği ölçüsü (100dvh) yan haldeki kısa değerde takılı kalabiliyor.
+function setAppH() {
+  const hh = ROT.on ? window.innerWidth : window.innerHeight;
+  if (hh > 200) document.documentElement.style.setProperty('--app-h', `${hh}px`);
+}
+setAppH();
+window.addEventListener('pageshow', () => { setAppH(); setTimeout(setAppH, 500); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { setAppH(); setTimeout(setAppH, 500); } });
 try { document.fonts && document.fonts.ready.then(() => fitTopCol()); } catch (_) { /* */ }
-const orientSoon = () => { clearTimeout(ROT.t); ROT.t = setTimeout(applyOrient, 60); setTimeout(applyOrient, 400); };
+const orientSoon = () => { clearTimeout(ROT.t); ROT.t = setTimeout(applyOrient, 60); setTimeout(applyOrient, 400); setTimeout(applyOrient, 1000); };
 window.addEventListener('orientationchange', orientSoon);
 window.addEventListener('resize', orientSoon);
 // Ana sayfada sağdaki düğme sırası: hep aynı yerden başlar; yöneticide kelime kutusunun altında,

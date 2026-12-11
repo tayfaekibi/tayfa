@@ -1571,7 +1571,7 @@ html { overscroll-behavior: none; }
 @keyframes rock2 { 0%, 100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-5deg) translateY(-3px); } 75% { transform: rotate(5deg) translateY(-6px); } }
 .sp-title svg.sp-t0, .sp-title svg.sp-t1 { padding: 0; right: auto; }
 /* Oyunlar: sayfa kaymaz; üst kısım sabit, maç listesi kendi kutusunda kayar */
-.content.games-page { flex: none; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; box-sizing: border-box; }
+.content.games-page { flex: none; height: 100vh; height: var(--app-h, 100dvh); overflow: hidden; padding-bottom: 0; box-sizing: border-box; }
 .games-page .gm-fix { position: relative; flex-shrink: 0; }
 .games-page #games-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   margin: -16px -20px 0; padding: 4px 20px calc(var(--safe-bottom) + 112px); }
@@ -2032,7 +2032,7 @@ body.kb-open .chat-sub { display: none; }
 .home-sky .pill { background: rgba(255,255,255,.14); color: #FFF; }
 
 /* =================== Anılar: tam ekran harita + cam =================== */
-.content.al-full-c { padding: 0 !important; height: 100vh; height: 100dvh; overflow: hidden; position: relative; }
+.content.al-full-c { padding: 0 !important; height: 100vh; height: var(--app-h, 100dvh); overflow: hidden; position: relative; }
 .al-full { position: absolute; inset: 0; background: #1B2F45; }
 .al-full .al-body { position: absolute; inset: 0; }
 .al-full .map-wrap { position: absolute; inset: 0; height: auto; min-height: 0; border-radius: 0; border: none; background: #24384A; }
