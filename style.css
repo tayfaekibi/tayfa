@@ -3045,3 +3045,16 @@ body.qg-on #app .tabbar { opacity: .4; transition: opacity .2s; }
 /* 3.58: Anlık'a mesaj */
 .snap-cap { width: 100%; box-sizing: border-box; resize: none; min-height: 44px; margin-bottom: 10px; line-height: 1.35; padding-top: 11px; padding-bottom: 11px; }
 body.kb-open .snap-prev { max-height: 26vh; }
+
+/* 3.59: Yılan tam ekran — oyun alanı yön tuşlarının üstünde */
+.qg-play.qg-full { left: 0; right: 0; top: 0; bottom: 0; border-radius: 0; background: radial-gradient(120% 60% at 50% 0%, #17304A 0%, #0B1622 70%); box-shadow: none; }
+.qg-full .qg-hud { height: calc(var(--safe-top) + 46px); padding-top: var(--safe-top); padding-left: 16px; padding-right: 12px; background: rgba(0,0,0,.22); font-size: 13px; box-sizing: border-box; }
+.qg-full .qg-hud button { width: 40px; height: 32px; font-size: 16px; }
+.qg-full .qg-ov { top: calc(var(--safe-top) + 46px); }
+.qg-full .qg-dp { right: 22px; bottom: calc(var(--safe-bottom) + 22px); }
+/* 3.59: Kule ve Paraşüt ikonları */
+.qg-fab .qg-tw { animation: qgTw 1.6s ease-in-out infinite; }
+@keyframes qgTw { 0% { transform: translateX(-9px); } 45%, 100% { transform: translateX(0); } }
+.qg-fab .qg-pc { transform-origin: 15px 11px; animation: qgPc 2.4s ease-in-out infinite; }
+@keyframes qgPc { 0% { transform: translateY(-3px) rotate(-6deg); } 50% { transform: translateY(2px) rotate(6deg); } 100% { transform: translateY(-3px) rotate(-6deg); } }
+.qg-pick { max-height: calc(100vh - var(--safe-top) - 190px); max-height: calc(var(--app-h, 100dvh) - var(--safe-top) - 190px); overflow-y: auto; overscroll-behavior: contain; }

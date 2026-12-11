@@ -24,6 +24,13 @@ const ICONS = [
   // zıpla kaç: engelin üstünden zıplayan top
   `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 25.5h26" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/>
   <circle class="qg-ob" cx="20" cy="22" r="3.4" fill="#E8855F"/><circle class="qg-rb" cx="10" cy="20.6" r="4.6" fill="#7BE08A"/></svg>`,
+  // kule: üst üste bloklar, en üstteki kayarak oturur
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><rect x="7" y="22" width="16" height="4.4" rx="1" fill="#E8855F"/><rect x="8" y="17" width="14" height="4.4" rx="1" fill="#F2A65A"/>
+  <rect x="9" y="12" width="12" height="4.4" rx="1" fill="#FFD27A"/><rect class="qg-tw" x="9" y="7" width="12" height="4.4" rx="1" fill="#7BE08A"/></svg>`,
+  // paraşüt: süzülen renkli paraşüt ve altta dalga
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><g class="qg-pc"><path d="M5 11a10 7 0 0 1 20 0z" fill="#E0603F"/><path d="M11.7 11a3.3 7 0 0 1 6.6 0z" fill="#FFFFFF"/>
+  <path d="M5.5 11l8 8M24.5 11l-8 8M15 11v7" stroke="rgba(255,255,255,.8)" stroke-width=".8"/><circle cx="15" cy="20.5" r="2.8" fill="#F2C3A0"/></g>
+  <path d="M3 26.5q3-2.2 6 0t6 0 6 0 6 0" fill="none" stroke="#9CC3EA" stroke-width="1.8" stroke-linecap="round"/></svg>`,
 ];
 const IKON_KEY = 'tayfa-qg-ikon';
 let ikon = (() => { let last = -1; try { last = +(localStorage.getItem(IKON_KEY) ?? -1); } catch (_) { /* */ }
@@ -37,7 +44,9 @@ setInterval(() => {
 const GAMES = {
   yilan: ['🐍', 'Yılan', 'Yön tuşlarıyla oyna'], tugla: ['🧱', 'Tuğla kırma', 'Raketi sürükle'],
   kostebek: ['🔨', 'Köstebek vur', 'Arkadaşların yüzüne dokun'], yelken: ['⛵', 'Uçan yelken', 'Dokun, yüksel'], kosu: ['🏃', 'Zıpla kaç', 'Dokun, zıpla'],
+  kule: ['🏗️', 'Kule', 'Tam üstüne bırak'], parasut: ['🪂', 'Paraşüt', 'Tekneye indir'],
 };
+const FULL = new Set(['yilan']);
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
 
 const allowed = () => S.ctx.status === 'active';
@@ -96,8 +105,12 @@ function start(mode) {
   end(true);
   const sh = Q.shield = document.createElement('div'); sh.id = 'qg-shield'; sh.className = 'qg-shield';
   document.body.appendChild(sh);
+  // Yılan tam ekran açılır; oyun alanı yine ana sayfadaki alan kadardır (aynı kare sayısı ve boyu), yön tuşlarının üstünde durur
+  const full = FULL.has(mode);
+  Q.norm = full ? { W: window.innerWidth - 20, H: window.innerHeight - top - bottom - 32 } : null;
   const el = Q.el = document.createElement('div');
-  el.id = 'qg'; el.className = 'qg-play'; el.style.top = `${top}px`; el.style.bottom = `${bottom}px`;
+  el.id = 'qg'; el.className = 'qg-play' + (full ? ' qg-full' : '');
+  if (!full) { el.style.top = `${top}px`; el.style.bottom = `${bottom}px`; }
   el.innerHTML = `<div class="qg-hud"><span class="qg-sc">Puan <b id="qg-sc">0</b></span><span class="qg-hr" id="qg-hr"></span><span class="grow"></span><button id="qg-x" aria-label="Oyunu kapat">✕</button></div>
     <canvas id="qg-cv"></canvas><div class="qg-ov" id="qg-ov"></div>`;
   document.body.appendChild(el);
@@ -175,7 +188,7 @@ function face(cx, sp, x, y, d) { cx.drawImage(sp, x - d / 2, y - d / 2, d, d); c
 export const debugState = () => Q.dbg || null; // deneme için: oyunun o anki durumu
 function run() {
   const cv = document.getElementById('qg-cv'), el = Q.el; if (!cv || !el) return;
-  const W = el.clientWidth, H = el.clientHeight - 32, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = el.clientWidth, H = el.clientHeight - (el.querySelector('.qg-hud')?.offsetHeight || 32), dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = `${W}px`; cv.style.height = `${H}px`;
   const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const guard = () => { if (!document.getElementById('word-card') && !document.querySelector('.home-top')) { close(); return false; } return !!Q.mode; };
@@ -206,12 +219,15 @@ function run() {
   const pMove = (e) => { if (e.pointerType === 'touch' || !mdown) return; In.move?.(at(e)); };
   const pUp = (e) => { if (e.pointerType === 'touch' || !mdown) return; mdown = false; In.up?.(at(e)); };
   for (const host of [el, Q.shield]) { if (!host) continue; host.addEventListener('pointerdown', pDown); host.addEventListener('pointermove', pMove); host.addEventListener('pointerup', pUp); host.addEventListener('pointercancel', pUp); }
-  ({ yilan: snake, tugla: brick, kostebek: mole, yelken: sail, kosu: runner }[Q.mode] || snake)(cv, cx, W, H, In, guard);
+  ({ yilan: snake, tugla: brick, kostebek: mole, yelken: sail, kosu: runner, kule: tower, parasut: chute }[Q.mode] || snake)(cv, cx, W, H, In, guard);
 }
 
 // ---- Yılan: ızgarada adım adım ilerler, adımlar arası kaydırılarak çizilir (akıcı görünür)
 function snake(cv, cx, W, H, In, guard) {
-  const C = Math.max(16, Math.min(22, Math.floor(W / 18))), cols = Math.floor(W / C), rows = Math.floor(H / C), ox = (W - cols * C) / 2, oy = (H - rows * C) / 2;
+  // Izgara ana sayfadaki oyun alanının ölçüsüyle kurulur (tam ekranda da kare sayısı ve kare boyu aynı kalır)
+  const NW = Q.norm?.W || W, NH = Q.norm?.H || H;
+  const C = Math.max(16, Math.min(22, Math.floor(NW / 18))), cols = Math.floor(NW / C), rows = Math.min(Math.floor(NH / C), Math.floor(H / C));
+  let ox = (W - cols * C) / 2, oy = (H - rows * C) / 2, padIn = true;
   const rnd = (n) => Math.floor(Math.random() * n);
   let s = [{ x: 6, y: Math.floor(rows / 2) }, { x: 5, y: Math.floor(rows / 2) }, { x: 4, y: Math.floor(rows / 2) }], prev = s.map((q) => ({ ...q }));
   let d = { x: 1, y: 0 }, queue = [], stepMs = 150, acc = 0, last = 0, eaten = 0;
@@ -228,7 +244,7 @@ function snake(cv, cx, W, H, In, guard) {
   const obSp = otherIds.map((u) => sprite(u, OB * C - 4));
   let obs = [], oi = 0, gt = 0, nextOb = OB_EVERY;
   const padCells = Math.ceil(166 / C); // sağ alt köşedeki yön tuşlarının (geniş dokunma alanıyla) kapladığı yer
-  const inPad = (x, y) => x >= cols - padCells && y >= rows - padCells;
+  const inPad = (x, y) => padIn && x >= cols - padCells && y >= rows - padCells;
   const inOb = (x, y, solidOnly) => obs.some((o) => !o.out && (!solidOnly || gt - o.t >= OB_IN) && x >= o.x && x < o.x + OB && y >= o.y && y < o.y + OB);
   const spawnOb = () => {
     for (let k = 0; k < 80; k++) {
@@ -306,9 +322,16 @@ function snake(cv, cx, W, H, In, guard) {
   const pad = document.createElement('div'); pad.className = 'qg-dp';
   pad.innerHTML = [['u', 0, -1, 'Yukarı'], ['l', -1, 0, 'Sol'], ['r', 1, 0, 'Sağ'], ['d', 0, 1, 'Aşağı']].map(([k, x, y, t]) => `<button class="qg-k qg-k${k}" data-x="${x}" data-y="${y}" aria-label="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('');
   Q.el.appendChild(pad);
-  // Tuşlar oyun karesinin (çizgili ızgaranın) içinde kalır: ızgaranın sağ ve alt kenarından 10 px içeride
-  { const er = Q.el.getBoundingClientRect(), cr = cv.getBoundingClientRect(), IN = 10;
-    pad.style.right = Math.round(er.right - cr.right + ox + IN) + 'px'; pad.style.bottom = Math.round(er.bottom - cr.bottom + oy + IN) + 'px'; }
+  if (Q.norm) {
+    // Tam ekran: tuşlar ekranın sağ altında; oyun alanı tuşların üstünde biter, kalan boşlukta dikeyde ortalanır.
+    // (Çok kısa ekranda sığmazsa tuşlar eskisi gibi alanın içinde kalır.)
+    const cr = cv.getBoundingClientRect(), pr = pad.getBoundingClientRect(), avail = pr.top - cr.top - 14 - 10;
+    if (rows * C <= avail) { padIn = false; oy = Math.max(8, (avail - rows * C) / 2); }
+  } else { // Tuşlar oyun karesinin (çizgili ızgaranın) içinde kalır: ızgaranın sağ ve alt kenarından 10 px içeride
+    const er = Q.el.getBoundingClientRect(), cr = cv.getBoundingClientRect(), IN = 10;
+    pad.style.right = Math.round(er.right - cr.right + ox + IN) + 'px'; pad.style.bottom = Math.round(er.bottom - cr.bottom + oy + IN) + 'px';
+  }
+  if (padIn && Q.norm) { const er = Q.el.getBoundingClientRect(), cr = cv.getBoundingClientRect(); pad.style.right = Math.round(er.right - cr.right + ox + 10) + 'px'; pad.style.bottom = Math.round(er.bottom - cr.bottom + oy + 10) + 'px'; }
   pad.insertAdjacentHTML('beforeend', '<span class="qg-dpz" aria-hidden="true"></span>');
   const zone = pad.querySelector('.qg-dpz'), btn = { u: pad.querySelector('.qg-ku'), d: pad.querySelector('.qg-kd'), l: pad.querySelector('.qg-kl'), r: pad.querySelector('.qg-kr') };
   let padDir = null, padId = null;
@@ -631,6 +654,217 @@ function runner(cv, cx, W, H, In, guard) {
   const hop = () => { if (!started) { started = true; gap = W * .4; } if (jumps < 2) { vy = jump * (jumps ? .85 : 1); jumps++; navigator.vibrate?.(4); } };
   In.down = hop; In.move = In.up = null;
   const key = (e) => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); hop(); } };
+  window.addEventListener('keydown', key);
+  Q.stop = () => window.removeEventListener('keydown', key);
+  Q.resume = () => { last = 0; Q.raf = requestAnimationFrame(loop); };
+  Q.raf = requestAnimationFrame(loop);
+}
+
+// ---- Kule: üstte blok sağa sola kayar; dokununca bırakılır. Alttaki bloğun dışında kalan parça kesilip düşer, blok küçülür.
+// Tam üstüne denk getirirsen ("Mükemmel!") kesilmez; art arda 3 mükemmelde blok biraz büyür. Her blok +10, mükemmel +10 daha.
+// Her 6. blokta bir arkadaşının yüzü var: onu mükemmel oturtursan +20 daha. Kule yükseldikçe görüntü yukarı kayar,
+// renkler gün batımından geceye döner. Blok tamamen dışarı düşerse oyun biter.
+function tower(cv, cx, W, H, In, guard) {
+  const BH = Math.max(22, Math.min(30, Math.round(H / 14))), W0 = Math.round(W * .56), PERF = Math.max(4, W * .012);
+  const faces = othersSp(Math.round(BH * 1.5));
+  const stack = [{ x: (W - W0) / 2, w: W0, hue: 18, face: null }];
+  let cur = null, last = 0, started = false, cam = 0, camT = 0, combo = 0, pops = [], bits = [], flash = 0, n = 0, fi = 0;
+  const hueOf = (i) => (18 + i * 14) % 360;
+  const speedNow = () => Math.min(W * 1.15, W * (.5 + n * .02));
+  const next = () => {
+    const top = stack[stack.length - 1], i = stack.length;
+    const fromLeft = i % 2 === 0;
+    // blok, alttakinin tamamen dışına çıkacak kadar gider gelir (kaçırmak mümkün olsun)
+    cur = { x: fromLeft ? top.x - top.w - 14 : top.x + top.w + 14, w: top.w, dir: fromLeft ? 1 : -1, hue: hueOf(i), face: faces.length && i % 6 === 0 ? faces[fi++ % faces.length] : null };
+  };
+  const yOf = (i) => H - 26 - (i + 1) * BH + cam; // i. bloğun üst kenarı (ekranda); 0 = zemindeki ilk blok
+  const block = (x, y, w, hue, sp, a = 1) => {
+    cx.globalAlpha = a;
+    const g = cx.createLinearGradient(0, y, 0, y + BH); g.addColorStop(0, `hsl(${hue},72%,64%)`); g.addColorStop(1, `hsl(${hue},64%,48%)`);
+    cx.fillStyle = g; cx.fillRect(x, y, w, BH);
+    cx.fillStyle = 'rgba(255,255,255,.28)'; cx.fillRect(x, y, w, 3);
+    cx.fillStyle = 'rgba(0,0,0,.16)'; cx.fillRect(x, y + BH - 3, w, 3);
+    if (sp && w > BH * .9) face(cx, sp, x + w / 2, y + BH / 2, BH * .82);
+    cx.globalAlpha = 1;
+  };
+  const draw = () => {
+    // gökyüzü: kule yükseldikçe gün batımından geceye
+    const k = Math.min(1, n / 40);
+    const g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `hsl(${230 - k * 10},${40 + k * 10}%,${34 - k * 22}%)`); g.addColorStop(1, `hsl(${(380 - k * 100) % 360},${55 - k * 20}%,${44 - k * 28}%)`);
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    if (k > .3) { cx.fillStyle = `rgba(255,255,255,${(k - .3) * .9})`; for (let i = 0; i < 26; i++) { const sx = (i * 97) % W, sy = ((i * 53 + cam * .15) % (H * .7)); cx.fillRect(sx, sy, 1.6, 1.6); } }
+    for (let i = 0; i < stack.length; i++) { const b = stack[i], y = yOf(i); if (y > H) continue; block(b.x, y, b.w, b.hue, b.face); }
+    // zemin
+    const gy = yOf(0) + BH; if (gy < H + 30) { cx.fillStyle = 'rgba(0,0,0,.35)'; cx.fillRect(0, gy, W, H - gy + 30); }
+    for (const p of bits) { cx.save(); cx.translate(p.x + p.w / 2, p.y + BH / 2); cx.rotate(p.r); block(-p.w / 2, -BH / 2, p.w, p.hue, null, Math.max(0, 1 - p.t / 1.4)); cx.restore(); }
+    if (cur) block(cur.x, yOf(stack.length), cur.w, cur.hue, cur.face);
+    if (flash > 0) { const t = stack[stack.length - 1]; cx.strokeStyle = `rgba(255,255,255,${flash})`; cx.lineWidth = 3; cx.strokeRect(t.x - 2, yOf(stack.length - 1) - 2, t.w + 4, BH + 4); }
+    cx.fillStyle = 'rgba(255,255,255,.92)'; cx.font = '800 30px system-ui, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top'; cx.fillText(String(n), W / 2, 10);
+    if (!started) label(cx, 'Başlamak için dokun · blok tam üstüne gelince dokun', W / 2, H * .3, 12.5);
+  };
+  const drop = () => {
+    if (!cur) return;
+    const top = stack[stack.length - 1];
+    let x0 = Math.max(cur.x, top.x), x1 = Math.min(cur.x + cur.w, top.x + top.w);
+    if (x1 - x0 <= 0) { bits.push({ x: cur.x, y: yOf(stack.length), w: cur.w, hue: cur.hue, vy: 0, vx: cur.dir * 60, r: 0, vr: cur.dir * 2, t: 0 }); cur = null; draw(); setTimeout(() => { if (Q.mode) gameOver(); }, 450); return false; }
+    const yy = yOf(stack.length);
+    let add = 10;
+    if (Math.abs(cur.x - top.x) <= PERF) {
+      x0 = top.x; x1 = top.x + top.w; combo++; add += 10; flash = 1;
+      if (cur.face) { add += 20; popText(pops, W / 2, yy - 14, 'Mükemmel! +20 🎯', '#FFE08A'); } else popText(pops, W / 2, yy - 14, combo >= 2 ? `Mükemmel ×${combo}` : 'Mükemmel!', '#FFE08A');
+      if (combo >= 3) { const grow = Math.min(W0 - (x1 - x0), 10); if (grow > 0) { x0 -= grow / 2; x1 += grow / 2; } }
+      navigator.vibrate?.(14);
+    } else {
+      combo = 0;
+      // kesilen parça düşer
+      if (cur.x < x0) bits.push({ x: cur.x, y: yy, w: x0 - cur.x, hue: cur.hue, vy: 0, vx: -40, r: 0, vr: -1.6, t: 0 });
+      if (cur.x + cur.w > x1) bits.push({ x: x1, y: yy, w: cur.x + cur.w - x1, hue: cur.hue, vy: 0, vx: 40, r: 0, vr: 1.6, t: 0 });
+      navigator.vibrate?.(6);
+    }
+    stack.push({ x: x0, w: x1 - x0, hue: cur.hue, face: cur.face });
+    n++; setScore(Q.score + add);
+    camT = Math.max(0, (stack.length + 1) * BH + 26 - H * .62);
+    next(); return true;
+  };
+  const loop = (now) => {
+    if (!guard()) return;
+    if (Q.paused) { last = 0; return; }
+    if (!last) last = now;
+    const dt = Math.min(.04, (now - last) / 1000); last = now;
+    if (started && cur) {
+      cur.x += cur.dir * speedNow() * dt;
+      const top = stack[stack.length - 1], lo = top.x - cur.w - 14, hi = top.x + top.w + 14;
+      if (cur.x > hi && cur.dir > 0) { cur.x = hi; cur.dir = -1; } if (cur.x < lo && cur.dir < 0) { cur.x = lo; cur.dir = 1; }
+    }
+    cam += (camT - cam) * Math.min(1, dt * 6);
+    flash = Math.max(0, flash - dt * 2.5);
+    for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.t += dt; p.vy += 900 * dt; p.y += p.vy * dt; p.x += p.vx * dt; p.r += p.vr * dt; if (p.t > 1.4) bits.splice(i, 1); }
+    Q.dbg = { n, cur: cur && { x: cur.x, w: cur.w }, top: { x: stack[stack.length - 1].x, w: stack[stack.length - 1].w }, started, PERF };
+    draw(); drawPops(cx, pops, dt);
+    Q.raf = requestAnimationFrame(loop);
+  };
+  const tap = () => { if (!started) { started = true; next(); return; } drop(); };
+  In.down = tap; In.move = In.up = null;
+  const key = (e) => { if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); tap(); } };
+  window.addEventListener('keydown', key);
+  Q.stop = () => window.removeEventListener('keydown', key);
+  Q.resume = () => { last = 0; Q.raf = requestAnimationFrame(loop); };
+  Q.raf = requestAnimationFrame(loop);
+}
+
+// ---- Paraşüt: üstte bir martı arkadaşının yüzünü taşıyarak uçar; dokununca bırakır, yüz paraşütle süzülür.
+// Aşağıda dalgaların üstünde tekne gider. Tekneye inerse +10, tam ortasına inerse +20. Denize düşerse bir can gider (3 can).
+// Rüzgâr (üstte ok) paraşütü yana iter; oyun ilerledikçe tekne hızlanır, rüzgâr güçlenir, tekne küçülür.
+function chute(cv, cx, W, H, In, guard) {
+  const sea = H - 30, R = 15;
+  const faces = othersSp(R * 2); const pool = faces.length ? faces : [sprite(me(), R * 2)];
+  const MAXL = 3;
+  let lives = MAXL, last = 0, started = false, t = 0, wave = 0, pops = [], splash = [], landed = 0, fi = 0;
+  const bird = { x: -30, dir: 1, y: 46, sp: 0, carry: null };
+  const boat = { x: W / 2, dir: 1, w: 0 };
+  let drop = null; // { x, y, vx, vy, sp, open, sway }
+  let wind = 0, windT = 0;
+  const lvl = () => Math.min(1, landed / 30);
+  const boatW = () => Math.max(W * .2, W * .34 - landed * 2.2);
+  const load = () => { bird.carry = pool[fi++ % pool.length]; bird.sp = W * (.32 + lvl() * .25); };
+  const termV = () => (sea - 60) / (1.7 - lvl() * .35);
+  const newWind = () => { const m = 10 + lvl() * 40; wind = (Math.random() * 2 - 1) * m; windT = 4 + Math.random() * 3; };
+  const drawBoat = () => {
+    const bw = boat.w, x = boat.x, y = sea + Math.sin((x + wave) / 22) * 3 - 4;
+    cx.save(); cx.translate(x, y); cx.rotate(Math.sin((x + wave) / 30) * .05);
+    cx.fillStyle = '#F4EDE4'; cx.beginPath(); cx.moveTo(-bw / 2, -6); cx.lineTo(bw / 2, -6); cx.lineTo(bw / 2 - 12, 10); cx.lineTo(-bw / 2 + 12, 10); cx.closePath(); cx.fill();
+    cx.fillStyle = '#E0603F'; cx.fillRect(-bw / 2 + 4, -6, bw - 8, 3);
+    cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, -6); cx.lineTo(0, -40); cx.stroke();
+    cx.fillStyle = '#FFFFFF'; cx.beginPath(); cx.moveTo(-2, -40); cx.lineTo(-2, -10); cx.lineTo(-bw * .28, -10); cx.closePath(); cx.fill();
+    cx.fillStyle = '#F08A5D'; cx.beginPath(); cx.moveTo(2, -36); cx.lineTo(2, -10); cx.lineTo(bw * .24, -10); cx.closePath(); cx.fill();
+    cx.fillStyle = 'rgba(255,224,138,.5)'; cx.fillRect(-6, -8, 12, 2); // tam orta işareti
+    cx.restore();
+  };
+  const drawBird = () => {
+    const x = bird.x, y = bird.y + Math.sin(t * 6) * 2, f = Math.sin(t * 14) * 6;
+    cx.strokeStyle = '#FFFFFF'; cx.lineWidth = 2.4; cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(x - 16, y - f); cx.quadraticCurveTo(x - 7, y - 8, x, y); cx.quadraticCurveTo(x + 7, y - 8, x + 16, y - f); cx.stroke();
+    if (bird.carry) { cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y + 10); cx.stroke(); face(cx, bird.carry, x, y + 10 + R, R * 2); }
+  };
+  const drawDrop = (d) => {
+    const o = Math.min(1, d.open);
+    if (o > 0) {
+      const cw = 22 + 14 * o, ch = 8 + 12 * o, top = d.y - R - 16 - ch;
+      cx.save(); cx.translate(d.x, d.y); cx.rotate(d.sway); cx.translate(-d.x, -d.y);
+      cx.strokeStyle = 'rgba(255,255,255,.7)'; cx.lineWidth = 1;
+      cx.beginPath(); cx.moveTo(d.x - cw, top + ch); cx.lineTo(d.x - 4, d.y - R + 2); cx.moveTo(d.x + cw, top + ch); cx.lineTo(d.x + 4, d.y - R + 2); cx.moveTo(d.x, top + ch); cx.lineTo(d.x, d.y - R); cx.stroke();
+      const cols = ['#E0603F', '#FFFFFF', '#3F8FCB', '#FFFFFF', '#E0603F'];
+      for (let i = 0; i < 5; i++) { cx.fillStyle = cols[i]; cx.beginPath(); const a0 = Math.PI + i * Math.PI / 5, a1 = a0 + Math.PI / 5; cx.moveTo(d.x, top + ch); cx.ellipse(d.x, top + ch, cw, ch, 0, a0, a1); cx.closePath(); cx.fill(); }
+      cx.restore();
+    }
+    face(cx, d.sp, d.x, d.y, R * 2);
+  };
+  const draw = () => {
+    cx.clearRect(0, 0, W, H);
+    // rüzgâr göstergesi
+    if (started) { const m = Math.min(1, Math.abs(wind) / 50), dir = Math.sign(wind) || 1, len0 = 10 + m * 18, x = W / 2 - len0 / 2, y = 14; label(cx, 'rüzgâr', W / 2, y + 14, 10, .55); cx.globalAlpha = .55 + m * .4; cx.strokeStyle = '#BFE3FF'; cx.lineWidth = 2; cx.beginPath(); for (let i = 0; i < 3; i++) { const yy = y - 5 + i * 5, len = len0; cx.moveTo(dir > 0 ? x : x + len, yy); cx.lineTo(dir > 0 ? x + len : x, yy); } const hx = dir > 0 ? x + len0 + 5 : x - 5; cx.moveTo(hx - dir * 6, y - 8); cx.lineTo(hx, y); cx.lineTo(hx - dir * 6, y + 8); cx.stroke(); cx.globalAlpha = 1; }
+    drawBird();
+    if (drop) drawDrop(drop);
+    for (const s of splash) { cx.fillStyle = `rgba(190,230,255,${Math.max(0, 1 - s.t / .7)})`; for (let i = -2; i <= 2; i++) { cx.beginPath(); cx.arc(s.x + i * 6, sea - 4 - Math.sin((s.t / .7) * Math.PI) * (14 - Math.abs(i) * 4), 2.4, 0, 7); cx.fill(); } }
+    cx.fillStyle = 'rgba(90,170,220,.42)'; cx.beginPath(); cx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 8) cx.lineTo(x, sea + Math.sin((x + wave) / 22) * 3);
+    cx.lineTo(W, H); cx.closePath(); cx.fill();
+    drawBoat();
+    cx.fillStyle = 'rgba(90,170,220,.28)'; cx.beginPath(); cx.moveTo(0, H); for (let x = 0; x <= W; x += 8) cx.lineTo(x, sea + 8 + Math.sin((x - wave) / 18) * 2.5); cx.lineTo(W, H); cx.closePath(); cx.fill();
+    hearts(cx, lives, MAXL, W);
+    if (!started) label(cx, 'Başlamak için dokun · yüz teknenin üstüne gelince bırak', W / 2, H * .45, 12.5);
+  };
+  const loop = (now) => {
+    if (!guard()) return;
+    if (Q.paused) { last = 0; return; }
+    if (!last) last = now;
+    const dt = Math.min(.04, (now - last) / 1000); last = now;
+    t += dt; wave += dt * 50;
+    boat.w = boatW();
+    const bs = W * (.16 + lvl() * .3);
+    boat.x += boat.dir * bs * dt; if (boat.x > W - boat.w / 2 - 6) boat.dir = -1; if (boat.x < boat.w / 2 + 6) boat.dir = 1;
+    if (started) {
+      windT -= dt; if (windT <= 0) newWind();
+      if (bird.carry || !drop) {
+        bird.x += bird.dir * bird.sp * dt;
+        if (bird.x > W + 30) { bird.dir = -1; } if (bird.x < -30) { bird.dir = 1; }
+        if (!bird.carry && !drop && (bird.x > W + 20 || bird.x < -20)) load();
+      } else { bird.x += bird.dir * bird.sp * 1.4 * dt; }
+      if (drop) {
+        drop.open = Math.min(1, drop.open + dt * 3);
+        const term = termV(); // paraşüt açılınca düşüş yavaşlar (denize ~1,7 sn'de iner)
+        drop.vy += 500 * dt; if (drop.open > .6) drop.vy = Math.min(drop.vy, term);
+        drop.vx += (wind - drop.vx) * dt * 2;
+        drop.x += drop.vx * dt; drop.y += drop.vy * dt; drop.sway = Math.sin(t * 2.4) * .12 + drop.vx / 600;
+        const deck = sea - 10;
+        if (drop.y + R >= deck) {
+          const off = Math.abs(drop.x - boat.x);
+          if (off <= boat.w / 2 - 6) {
+            const center = off < 8; landed++;
+            setScore(Q.score + (center ? 20 : 10)); popText(pops, boat.x, deck - 40, center ? 'Tam orta! +20' : '+10', center ? '#FFE08A' : '#FFD27A');
+            navigator.vibrate?.(center ? 18 : 8); drop = null;
+          } else if (drop.y > sea + 4) {
+            splash.push({ x: drop.x, t: 0 }); drop = null; lives--; navigator.vibrate?.(30);
+            if (lives <= 0) { draw(); gameOver(); return; }
+          }
+        }
+        if (drop && (drop.x < -40 || drop.x > W + 40)) { drop = null; lives--; if (lives <= 0) { draw(); gameOver(); return; } }
+      }
+    } else { bird.x = W / 2 + Math.sin(now / 700) * W * .25; }
+    for (let i = splash.length - 1; i >= 0; i--) { splash[i].t += dt; if (splash[i].t > .7) splash.splice(i, 1); }
+    Q.dbg = { lives, landed, bird: { x: bird.x, y: bird.y, carry: !!bird.carry, dir: bird.dir, sp: bird.sp }, drop: drop && { x: drop.x, y: drop.y }, boat: { x: boat.x, w: boat.w, dir: boat.dir, sp: bs }, sea, wind, term: termV(), started };
+    draw(); drawPops(cx, pops, dt);
+    Q.raf = requestAnimationFrame(loop);
+  };
+  const tap = () => {
+    if (!started) { started = true; bird.x = -30; bird.dir = 1; load(); newWind(); return; }
+    if (!bird.carry || drop) return;
+    drop = { x: bird.x, y: bird.y + 10 + R, vx: bird.dir * bird.sp * .35, vy: 30, sp: bird.carry, open: 0, sway: 0 };
+    bird.carry = null; navigator.vibrate?.(4);
+  };
+  In.down = tap; In.move = In.up = null;
+  const key = (e) => { if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); tap(); } };
   window.addEventListener('keydown', key);
   Q.stop = () => window.removeEventListener('keydown', key);
   Q.resume = () => { last = 0; Q.raf = requestAnimationFrame(loop); };
