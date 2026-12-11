@@ -27,22 +27,28 @@ const SAT_STYLE = {
 // (yollar sonradan "oturmaz"). Yollar 1,5 sn içinde gelmezse beklenmez: harita açılır, geç gelen kareler yumuşakça belirir.
 // Yol görünümü (çizim) hazır olunca tek parça belirir. Stil değişince (Yol/Uydu) aynısı tekrarlanır.
 const SAT_IDS = ['sat', 'roads', 'places'];
+// Küçük resimleri önceden indirip çözer (hata olsa da biter)
+function preloadThumbs(urls) {
+  return Promise.all(urls.filter(Boolean).map((u) => new Promise((res) => { const i = new Image(); i.onload = i.onerror = () => (i.decode ? i.decode().catch(() => {}).then(res) : res()); i.src = u; })));
+}
 function revealMap(m) {
   const c = m.getContainer();
   let gen = 0;
   const start = () => {
     const my = ++gen; let shown = false;
     if (mapKind() !== 'uydu') c.classList.add('map-wait');
-    const show = () => {
+    const show = (force) => {
       if (my !== gen) { m.off('sourcedata', check); return; }
-      if (shown) return; shown = true;
+      if (shown || (m._hold && force !== true)) return; shown = true;
       c.classList.remove('map-wait');
       try { SAT_IDS.forEach((id) => { if (m.getLayer(id)) m.setPaintProperty(id, 'raster-opacity', 1); }); } catch (_) { /* harita kapatılmış olabilir */ }
       m.off('sourcedata', check);
+      m._shown = true; m._onShown?.();
     };
     const check = () => { try { if (m.getLayer('sat') ? SAT_IDS.every((id) => m.isSourceLoaded(id)) : m.loaded()) show(); } catch (_) { /* */ } };
-    m.on('sourcedata', check); m.once('idle', show);
-    setTimeout(show, mapKind() === 'uydu' ? 1500 : 4000);
+    m._check = check;
+    m.on('sourcedata', check); m.on('idle', check);
+    setTimeout(() => show(true), mapKind() === 'uydu' ? 1500 : 4000);
   };
   start(); m._reveal = start; // Yol/Uydu değişince yeniden
 }
@@ -209,19 +215,28 @@ function loadMapLibre() {
   return mlPromise;
 }
 
-// Son bakılan harita görünümü (grup başına) telefonda saklanır: sonraki açılışta harita beklemeden aynı yerde açılır
-const viewKey = () => 'tayfa-harita-gorunum:' + (S.ctx.group_id || '');
-function readView() {
-  try { const v = JSON.parse(localStorage.getItem(viewKey()) || 'null'); return v && Array.isArray(v.c) && v.c.length === 2 && v.c.every(Number.isFinite) && Number.isFinite(v.z) ? v : null; } catch (_) { return null; }
+// Bütün noktaları gösteren açılış görünümü. Kenar boşlukları ekrandan ölçülür: üstteki başlık, Harita/Albümler,
+// Yükle ve sağdaki Yol/konum düğmelerinin altı ile alttaki menünün üstü arasında kalan alana bütün yuvarlaklar sığar.
+// İğne noktanın üstünde durduğu için (yuvarlak + sayı rozeti) üstten iğne boyu, yanlardan yarım genişlik kadar pay bırakılır.
+const PIN_H = 58, PIN_HALF = 32, PIN_M = 14;
+function pinPad() {
+  const mEl = document.getElementById('map');
+  const def = { top: 300, bottom: 130, left: PIN_HALF + PIN_M, right: PIN_HALF + PIN_M };
+  if (!mEl) return def;
+  const r = mEl.getBoundingClientRect(); if (!r.height) return def;
+  let top = 0, bot = r.bottom;
+  document.querySelectorAll('.al-over, .map-kind, .map-me').forEach((e) => { const b = e.getBoundingClientRect(); if (b.height && b.top < r.top + r.height / 2) top = Math.max(top, b.bottom - r.top); });
+  const nav = document.querySelector('.tabbar'); if (nav) { const b = nav.getBoundingClientRect(); if (b.height && b.top < bot) bot = b.top; }
+  const pad = { top: Math.round(top + PIN_H + PIN_M), bottom: Math.round(r.bottom - bot + PIN_M + 6), left: PIN_HALF + PIN_M, right: PIN_HALF + PIN_M };
+  // çok küçük ekranda boşluklar haritayı kapatmasın
+  if (pad.top + pad.bottom > r.height - 60) { const k = (r.height - 60) / (pad.top + pad.bottom); pad.top = Math.round(pad.top * k); pad.bottom = Math.round(pad.bottom * k); }
+  return pad;
 }
-function saveView(m, sig) { try { const c = m.getCenter(); localStorage.setItem(viewKey(), JSON.stringify({ c: [+c.lng.toFixed(5), +c.lat.toFixed(5)], z: +m.getZoom().toFixed(2), sig })); } catch (_) { /* */ } }
-// Bütün noktaları gösteren açılış görünümü
 function camFor(all) {
   if (!all.length) return { center: TR_CENTER, zoom: 4.6 };
-  if (all.length === 1) return { center: all[0], zoom: 10 };
   const xs = all.map((c) => c[0]), ys = all.map((c) => c[1]);
-  // üstte başlık ve düğmeler, altta menü çubuğu var: iğneler onların altında kalmasın
-  return { bounds: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], fitBoundsOptions: { padding: { top: 200, bottom: 130, left: 56, right: 112 }, maxZoom: 11 } };
+  // tek yerde (ya da hepsi aynı noktadaysa) aşırı yakınlaşmaz
+  return { bounds: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], fitBoundsOptions: { padding: pinPad(), maxZoom: all.length === 1 ? 10 : 11 } };
 }
 let mapSeq = 0, mapFlown = false;
 const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || /\brot-[lr]\b/.test(document.documentElement.className); } catch (_) { return false; } };
@@ -243,15 +258,21 @@ async function drawMap() {
     try { url = await signed(pts.map((a) => a.cover_thumb).concat(loose.map((p) => p.thumb_path))); } catch (_) { /* küçük resimsiz iğne */ }
     return { loose, url };
   })().catch(() => ({ loose: [], url: () => '' }));
-  const saved = readView();
   let ml;
   try { ml = await loadMapLibre(); } catch (e) { box.innerHTML = `<div class="card"><p class="sub">${esc(e.message)}. İnternet bağlantını kontrol et.</p></div>`; return; }
-  let data = saved ? null : await dataP; // ilk açılış: konumları bekle; sonrakiler: saklı görünümle hemen aç
+  // Her açılışta harita bütün yuvarlakları gösteren yerde açılır (son bakılan yer değil)
+  const data = await dataP;
   if (seq !== mapSeq || !document.getElementById('map')) return;
   const allOf = (d) => pts.map((a) => [a.lng, a.lat]).concat(d.loose.map((p) => [p.lng, p.lat]));
-  const cam = saved ? { center: saved.c, zoom: saved.z } : camFor(allOf(data));
+  // Yuvarlakların küçük resimleri haritayla birlikte iner; harita onları da bekler (en geç 1,5 sn), sonra hepsi birlikte belirir
+  const thumbsP = preloadThumbs([...new Set(pts.map((a) => a.cover_thumb).concat(data.loose.map((p) => p.thumb_path)).filter(Boolean))].map((t) => data.url(t)));
   if (map) { try { map.remove(); } catch (_) { /* */ } }
-  const mine = map = new ml.Map({ container: 'map', style: styleFor(mapKind()), ...cam, attributionControl: { compact: true } }); attribI(map); revealMap(map);
+  const mine = map = new ml.Map({ container: 'map', style: styleFor(mapKind()), center: TR_CENTER, zoom: 4.6, attributionControl: { compact: true } }); attribI(map);
+  mine._hold = true; thumbsP.then(() => { mine._hold = false; mine._check?.(); });
+  revealMap(map);
+  addKindToggle(box.querySelector('.map-wrap'), map);
+  addLiveLocation(ml, map, box.querySelector('.map-wrap'));
+  { const c = camFor(allOf(data)); if (c.bounds) map.fitBounds(c.bounds, { ...c.fitBoundsOptions, duration: 0 }); else map.jumpTo(c); }
   // Oturumdaki ilk açılış: harita 3 basamak uzaktan başlar ve asıl görünüme süzülür (1,3 sn). Sonraki girişlerde doğrudan yerinde açılır.
   let flying = false, afterFly = null;
   if (!mapFlown && !calm()) {
@@ -268,12 +289,9 @@ async function drawMap() {
     }
   }
   mapFlown = true;
-  addKindToggle(box.querySelector('.map-wrap'), map);
-  addLiveLocation(ml, map, box.querySelector('.map-wrap'));
   map.touchPitch?.disable?.(); map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
   map.on('load', () => mine.resize());
   setTimeout(() => map === mine && mine.resize(), 300);
-  if (!data) data = await dataP;
   if (seq !== mapSeq || map !== mine || !document.getElementById('map')) return;
   A.loose = data.loose;
   const url = data.url;
@@ -329,25 +347,18 @@ async function drawMap() {
           map.fitBounds(b, { padding: 80, maxZoom: Math.max(map.getZoom() + 2, 12), duration: 500 });
         };
       }
-      if (firstPins) el.classList.add('pin-in');
+      if (!mine._shown) el.classList.add('pin-wait'); else if (firstPins) el.classList.add('pin-in');
       markers.push(new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat(ll).addTo(map));
     }
     firstPins = false;
   };
-  afterFly = () => { drawPins(); saveView(mine, sigNow); };
-  let sigNow = '';
+  afterFly = () => drawPins();
+  // harita belirdiği an yuvarlaklar da aynı yumuşak geçişle belirir
+  mine._onShown = () => { const w = document.querySelectorAll('#map .map-pin.pin-wait'); w.forEach((e) => { e.classList.remove('pin-wait'); e.classList.add('pin-on'); }); if (w.length) firstPins = false; };
+  if (mine._shown) mine._onShown();
   map.on('zoomend', drawPins);
   map.once('load', drawPins);
   drawPins();
-  // Saklı görünümle açıldıysa ve o günden beri yeni bir yer eklendiyse (ya da silindiyse) hepsini gösterecek şekilde yumuşakça kayar
-  const all = allOf(data);
-  const sig = sigNow = all.map((c) => c.map((x) => x.toFixed(4)).join(',')).sort().join(';');
-  if (saved && saved.sig !== sig && all.length) {
-    const c = camFor(all);
-    if (c.bounds) map.fitBounds(c.bounds, { ...c.fitBoundsOptions, duration: 700 }); else map.easeTo({ center: c.center, zoom: c.zoom, duration: 700 });
-  }
-  map.on('moveend', () => { if (map === mine && !flying) saveView(mine, sig); });
-  if (!saved && !flying) saveView(mine, sig);
   const noLoc = A.albums.filter((a) => !isLoose(a) && a.lat == null).length;
   const card = document.getElementById('map-card');
   if (!A.albums.some((a) => a.photo_count > 0 || !isLoose(a))) card.innerHTML = emptyState();
