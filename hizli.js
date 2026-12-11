@@ -119,7 +119,7 @@ function onVis() { if (document.hidden && Q.mode && !Q.over) pause(); }
 function drawHud() {
   const h = document.getElementById('qg-hr'); if (!h || !Q.mode) return;
   const r = Q.rec?.[Q.mode];
-  h.innerHTML = r && r.user_id ? `<small>REKOR</small>${avatar(nameOf(r.user_id), r.user_id)}<b>${r.score}</b>` : '<small>REKOR YOK</small>';
+  h.innerHTML = r && r.user_id ? `<small>REKOR</small>${avatar(nameOf(r.user_id), r.user_id)}<b>${r.score}</b>` : '<small>BU HAFTA REKOR YOK</small>';
 }
 function setScore(v) { Q.score = v; const s = document.getElementById('qg-sc'); if (s) s.textContent = v; }
 function overlay(html) { const o = document.getElementById('qg-ov'); if (!o) return null; o.innerHTML = html; o.classList.add('on'); return o; }

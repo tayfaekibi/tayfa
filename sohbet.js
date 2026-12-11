@@ -1345,7 +1345,7 @@ function bindVoice(el) {
 
 // ================================================================== oyun içi sohbet (sadece oyuncular görür)
 // Turnuva maçlarında masa sohbeti yerine turnuvanın ortak sohbeti açılır (sadece katılanlar)
-const GC = { gameId: null, tid: null, players: [], list: [], reactions: [], seenAt: 0, onChange: null, ch: null };
+const GC = { gameId: null, tid: null, players: [], list: [], reactions: [], seenAt: 0, onChange: null, ch: null, tch: null, typing: new Map(), sent: 0, tmr: 0 };
 const gcKey = () => (GC.tid ? 'tayfa-turnuva-okundu-' + GC.tid : 'tayfa-oyun-okundu-' + GC.gameId);
 // Oyuncular (turnuvada katılanlar) ve yönetici masa sohbetine katılabilir
 const gcCan = () => GC.players.includes(me()) || isAdmin();
@@ -1354,8 +1354,11 @@ const adminIds = () => activeMembers().filter((m) => m.role === 'admin').map((m)
 const QUICK = ['Hadi oyna! ⏰', 'Güzel hamle 👏', 'Şansa bak 🎲', 'Olmaz böyle 😅', 'İyi oyundu 🤝'];
 
 export async function gameChatLoad(game, onChange, room = null) {
+  const room0 = GC.tid || GC.gameId;
   GC.gameId = game.id; GC.tid = room?.tid || null; GC.players = room?.players || game.players; GC.onChange = onChange; GC.list = [];
+  if ((GC.tid || GC.gameId) !== room0) gcTypingStop();
   if (!gcCan()) return;
+  gcTypingStart();
   dev = await E.ensureDevice(me(), rpc);
   const q = sb.from('messages').select('*');
   const { data } = await (GC.tid ? q.eq('tournament_id', GC.tid) : q.eq('game_id', game.id)).order('created_at', { ascending: false }).limit(100);
@@ -1365,9 +1368,42 @@ export async function gameChatLoad(game, onChange, room = null) {
   try { GC.seenAt = +(localStorage.getItem(gcKey()) || 0); } catch (_) { GC.seenAt = 0; }
 }
 
+// "… yazıyor": masadakiler arasında anlık sinyal (kaydedilmez). Oyun ekranındaki sohbet çubuğunda ve sohbet penceresinde görünür.
+const GC_TYPE_MS = 3500;
+function gcTypingStart() {
+  const room = GC.tid || GC.gameId; if (!room || GC.tch) return;
+  GC.tch = sb.channel('gt-' + room, { config: { broadcast: { self: false } } })
+    .on('broadcast', { event: 'typing' }, ({ payload }) => {
+      const u = payload?.uid; if (!u || u === me() || !GC.players.concat(adminIds()).includes(u)) return;
+      if (payload.stop) GC.typing.delete(u); else GC.typing.set(u, Date.now());
+      gcTypingDraw();
+    }).subscribe();
+}
+export function gameChatStop() { gcTypingStop(); }
+function gcTypingStop() {
+  if (GC.tch) { const c = GC.tch; GC.tch = null; sb.removeChannel(c); }
+  GC.typing.clear(); clearTimeout(GC.tmr);
+}
+const gcTypers = () => { const now = Date.now(); return [...GC.typing.entries()].filter(([, t]) => now - t < GC_TYPE_MS).map(([u]) => u); };
+export function gameChatTyping() { const w = gcTypers().map((u) => nameOf(u).split(' ')[0]); return w.length ? `${w.join(', ')} yazıyor` : ''; }
+function gcTypingDraw() {
+  const el = document.getElementById('gc-typing');
+  if (el) { const t = gameChatTyping(); el.innerHTML = t ? `${esc(t)}<i class="tdots"><i></i><i></i><i></i></i>` : ''; }
+  GC.onChange?.();
+  clearTimeout(GC.tmr);
+  if (GC.typing.size) GC.tmr = setTimeout(() => { const now = Date.now(); for (const [u, t] of GC.typing) if (now - t >= GC_TYPE_MS) GC.typing.delete(u); gcTypingDraw(); }, 1000);
+}
+function gcTypingSend(stop = false) {
+  if (!GC.tch) return;
+  if (!stop && Date.now() - GC.sent < 2000) return;
+  GC.sent = stop ? 0 : Date.now();
+  GC.tch.send({ type: 'broadcast', event: 'typing', payload: stop ? { uid: me(), stop: true } : { uid: me() } });
+}
+
 export function gameChatIncoming(m) {
   const mine = GC.tid ? m.tournament_id === GC.tid : (m.game_id && m.game_id === GC.gameId);
   if (!mine || GC.list.some((x) => x.id === m.id)) return;
+  if (GC.typing.delete(m.sender)) gcTypingDraw();
   decrypt(m).then(() => {
     GC.list.push(m);
     if (document.getElementById('gc-list')) { drawGC(true); markGCSeen(); }
@@ -1413,7 +1449,7 @@ const gcText = (m) => { const p = C.plain.get(m.id) || {}; return m.kind === 'vo
 export function gameChatSummary() {
   const last = GC.list[GC.list.length - 1];
   const unread = GC.list.filter((m) => m.sender !== me() && new Date(m.created_at).getTime() > GC.seenAt).length;
-  return { last: last ? `${last.sender === me() ? 'Sen' : nameOf(last.sender)}: ${gcText(last)}` : '', unread };
+  return { last: last ? `${last.sender === me() ? 'Sen' : nameOf(last.sender)}: ${gcText(last)}` : '', unread, typing: gameChatTyping() };
 }
 function markGCSeen() {
   GC.seenAt = Date.now();
@@ -1521,6 +1557,7 @@ export function openGameChat() {
   openSheet(`${sheetHead(GC.tid ? 'Turnuva sohbeti' : many ? 'Masa sohbeti' : `${esc(nameOf(opp))} ile sohbet`)}
     <span class="e2e-line" style="margin-top:-8px">${svg('lock')}Uçtan uca şifreli · ${GC.tid ? 'katılanlar ve yönetici görür' : 'oyuncular ve yönetici görür'}</span>
     <div class="gc-list chat-list" id="gc-list"></div>
+    <div class="chat-typing gc-typing" id="gc-typing" aria-live="polite"></div>
     <div class="mention-bar">${QUICK.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div class="composer-row">
       <label class="hidden" for="gc-in">Mesaj</label>
@@ -1538,8 +1575,10 @@ export function openGameChat() {
     drawGC(true); markGCSeen();
     const inp = document.getElementById('gc-in'); const btn = document.getElementById('gc-btn');
     const setBtn = () => { const has = inp.value.trim().length > 0; btn.innerHTML = svg(has ? 'send' : 'mic'); btn.classList.toggle('send', has); };
-    inp.addEventListener('input', setBtn);
+    inp.addEventListener('input', () => { setBtn(); if (inp.value.trim()) gcTypingSend(); else gcTypingSend(true); });
+    gcTypingStart(); gcTypingDraw();
     const sendT = async (t) => {
+      gcTypingSend(true);
       try { await postGame({ text: t }); } catch (e) { toast('Gönderilemedi: ' + errText(e)); }
     };
     btn.addEventListener('click', () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; setBtn(); sendT(t); });

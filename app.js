@@ -181,8 +181,8 @@ function refreshFaces(force) {
     if (S.view === 'main' && S.tab === 'home' && !$sheet.firstElementChild) render();
   }).catch(() => {});
 }
-// ---- Ayın unvanları: o ayın o anki liderleri (sunucu hesaplar). quiz → beyin (sağ üst), game → zar (sol üst)
-const TT = { quiz: ['🧠', 'Ayın entelektüeli'], game: ['🎲', 'Ayın oyuncusu'] };
+// ---- Haftanın unvanları (pazartesi 00:00'da sıfırlanır): bu haftanın o anki liderleri (sunucu hesaplar). quiz → beyin (sağ üst), game → zar (sol üst)
+const TT = { quiz: ['🧠', 'Haftanın entelektüeli'], game: ['🎲', 'Haftanın oyuncusu'] };
 let ttAt = 0;
 function loadTitles(force) {
   if (S.ctx.status !== 'active' || (!force && Date.now() - ttAt < 60000)) return;
@@ -197,7 +197,7 @@ function loadTitles(force) {
 }
 const titlesStale = () => { ttAt = 0; };
 const titleBadges = (uid) => { const t = S.titles || {}; return (t.game && t.game === uid ? `<i class="tt tt-g" data-tt="game" role="img" aria-label="${TT.game[1]}">${TT.game[0]}</i>` : '') + (t.quiz && t.quiz === uid ? `<i class="tt tt-b" data-tt="quiz" role="img" aria-label="${TT.quiz[1]}">${TT.quiz[0]}</i>` : ''); };
-// İşarete dokununca üstünde küçük balon: "Ayın entelektüeli" / "Ayın oyuncusu"
+// İşarete dokununca üstünde küçük balon: "Haftanın entelektüeli" / "Haftanın oyuncusu"
 function titleTip(badge) {
   document.querySelectorAll('.tt-tip').forEach((x) => x.remove());
   const host = badge.parentElement; if (!host) return;

@@ -540,6 +540,7 @@ export function closeGame() {
   if (G.channel) { sb.removeChannel(G.channel); G.channel = null; }
   G.pres = []; document.getElementById('g-watch')?.remove();
   stopPresence();
+  Sohbet.gameChatStop();
 }
 // Oyun ekranındayken genel sohbete gelen mesaj sayısı (bildirim yerine)
 export function drawChatCount() {
@@ -666,14 +667,14 @@ function handResignSheet() {
 
 function drawChatBar() {
   const ok = document.getElementById('ok-chat');
-  if (ok) { const { unread: n } = Sohbet.gameChatSummary(); const b = ok.querySelector('b'); if (n) { if (b) b.textContent = n; else ok.insertAdjacentHTML('beforeend', `<b>${n}</b>`); } else b?.remove(); }
+  if (ok) { const { unread: n, typing: ty } = Sohbet.gameChatSummary(); const b = ok.querySelector('b'); if (n) { if (b) b.textContent = n; else ok.insertAdjacentHTML('beforeend', `<b>${n}</b>`); } else b?.remove(); ok.classList.toggle('typing', !!ty); }
   const box = document.getElementById('g-chatbar'); if (!box || !G.game) return;
   if (!Sohbet.gameChatCan()) { box.innerHTML = ''; return; }
-  const { last, unread } = Sohbet.gameChatSummary();
+  const { last, unread, typing } = Sohbet.gameChatSummary();
   const g = G.game;
   const wait = g.status === 'active' && g.turn && g.turn !== me() && !isBot(g.turn) && g.players.includes(me()) ? Date.now() - new Date(g.updated_at).getTime() : 0;
   const canNudge = wait > 2 * 60 * 1000;
-  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${last ? esc(last) : g.tournament_id ? 'Turnuva sohbeti' : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
+  box.innerHTML = `<div class="gc-row"><button class="gc-bar" id="g-chat">${svg('chat')}<span class="grow">${typing ? `<span class="gc-ty">${esc(typing)}<i class="tdots"><i></i><i></i><i></i></i></span>` : last ? esc(last) : g.tournament_id ? 'Turnuva sohbeti' : g.kind !== 'tavla' ? 'Masayla sohbet et' : 'Rakibinle sohbet et'}</span>${unread ? `<b class="gc-n">${unread}</b>` : ''}</button>
     <button class="gc-mute ${Sohbet.isTableMuted() ? 'off' : ''}" id="g-mute" aria-label="${Sohbet.isTableMuted() ? 'Masa mesajlarının sesini aç' : 'Masa mesajlarını sessize al'}">${svg(Sohbet.isTableMuted() ? 'bellOff' : 'bell')}</button>
     ${canNudge ? `<button class="nudge-btn" id="g-nudge" aria-label="${esc(nameOf(g.turn).split(' ')[0])} adlı oyuncuyu dürt">${svg('bell', 'class="ui-ic"')} Dürt</button>` : ''}</div>`;
   document.getElementById('g-chat').onclick = () => Sohbet.openGameChat(g);

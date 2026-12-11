@@ -18,27 +18,35 @@ const SAT_STYLE = {
     roads: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
     places: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] },
   },
-  // Yollar ve yer adları, uydu görüntüsü tamamlanınca açılır (revealMap); kareler yumuşakça belirir
+  // Net uydu, yollar ve yer adları birlikte yüklenir ama görünmez (opaklık 0); üçü de inince aynı anda belirir (revealMap).
   layers: [{ id: 'satlow', type: 'raster', source: 'satlow', paint: { 'raster-fade-duration': 180 } },
-    { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 250 } },
-    { id: 'roads', type: 'raster', source: 'roads', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250 } },
-    { id: 'places', type: 'raster', source: 'places', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250 } }],
+    ...['sat', 'roads', 'places'].map((id) => ({ id, type: 'raster', source: id,
+      paint: { 'raster-fade-duration': 300, 'raster-opacity': 0, 'raster-opacity-transition': { duration: 350, delay: 0 } } }))],
 };
-// Harita, ilk görüntü tamamen inene kadar (en geç 4 sn) gizli bekler, sonra tek parça halinde belirir.
-// Uydu katmanı bitince yol ve yer adı katmanları açılır; stil değişince (Yol/Uydu) aynısı tekrarlanır.
+// Uydu görünümü: önce bulanık kareler hemen görünür; net uydu + yollar + yer adları üçü de inince tek seferde belirir
+// (yollar sonradan "oturmaz"). Yollar 1,5 sn içinde gelmezse beklenmez: harita açılır, geç gelen kareler yumuşakça belirir.
+// Yol görünümü (çizim) hazır olunca tek parça belirir. Stil değişince (Yol/Uydu) aynısı tekrarlanır.
+const SAT_IDS = ['sat', 'roads', 'places'];
 function revealMap(m) {
-  // Uydu görünümünde harita gizlenmez: önce bulanık kareler, üstüne net kareler gelir. Yol görünümü (çizim) hazır olunca tek parça belirir.
-  const c = m.getContainer(); if (mapKind() !== 'uydu') c.classList.add('map-wait');
-  const on = () => c.classList.remove('map-wait');
-  const overlays = () => {
-    try { // harita bu arada kapatılmış olabilir (başka sekmeye geçildi)
-      if (!m.getLayer('roads')) return;
-      ['roads', 'places'].forEach((id) => { if (m.getLayoutProperty(id, 'visibility') === 'none') m.setLayoutProperty(id, 'visibility', 'visible'); });
-    } catch (_) { /* */ }
+  const c = m.getContainer();
+  let gen = 0;
+  const start = () => {
+    const my = ++gen; let shown = false;
+    if (mapKind() !== 'uydu') c.classList.add('map-wait');
+    const show = () => {
+      if (my !== gen) { m.off('sourcedata', check); return; }
+      if (shown) return; shown = true;
+      c.classList.remove('map-wait');
+      try { SAT_IDS.forEach((id) => { if (m.getLayer(id)) m.setPaintProperty(id, 'raster-opacity', 1); }); } catch (_) { /* harita kapatılmış olabilir */ }
+      m.off('sourcedata', check);
+    };
+    const check = () => { try { if (m.getLayer('sat') ? SAT_IDS.every((id) => m.isSourceLoaded(id)) : m.loaded()) show(); } catch (_) { /* */ } };
+    m.on('sourcedata', check); m.once('idle', show);
+    setTimeout(show, mapKind() === 'uydu' ? 1500 : 4000);
   };
-  m.on('idle', () => { on(); overlays(); });
-  setTimeout(() => { on(); overlays(); }, 4000);
+  start(); m._reveal = start; // Yol/Uydu değişince yeniden
 }
+
 function mapKind() { try { return localStorage.getItem('tayfa-harita') === 'yol' ? 'yol' : 'uydu'; } catch (_) { return 'uydu'; } } // varsayılan: uydu
 function setMapKind(k) { try { localStorage.setItem('tayfa-harita', k); } catch (_) { /* */ } }
 const styleFor = (k) => (k === 'uydu' ? SAT_STYLE : ROAD_STYLE);
@@ -47,7 +55,7 @@ function addKindToggle(wrap, m) {
   b.className = 'map-kind';
   const label = () => { b.innerHTML = mapKind() === 'uydu' ? `${svg('map', 'class="ui-ic"')} Yol` : `${svg('img', 'class="ui-ic"')} Uydu`; };
   label();
-  b.onclick = (e) => { e.stopPropagation(); const k = mapKind() === 'uydu' ? 'yol' : 'uydu'; setMapKind(k); m.setStyle(styleFor(k)); label(); };
+  b.onclick = (e) => { e.stopPropagation(); const k = mapKind() === 'uydu' ? 'yol' : 'uydu'; setMapKind(k); m.setStyle(styleFor(k)); m._reveal?.(); label(); };
   wrap.appendChild(b);
 }
 // Canlı konum: haritada mavi nokta (sadece bu telefonda görünür, hiçbir yere kaydedilmez)
