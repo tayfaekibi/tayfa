@@ -3058,3 +3058,16 @@ body.kb-open .snap-prev { max-height: 26vh; }
 .qg-fab .qg-pc { transform-origin: 15px 11px; animation: qgPc 2.4s ease-in-out infinite; }
 @keyframes qgPc { 0% { transform: translateY(-3px) rotate(-6deg); } 50% { transform: translateY(2px) rotate(6deg); } 100% { transform: translateY(-3px) rotate(-6deg); } }
 .qg-pick { max-height: calc(100vh - var(--safe-top) - 190px); max-height: calc(var(--app-h, 100dvh) - var(--safe-top) - 190px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* 3.59.4: bildirim kutusu — adımlar, durum satırı, daha büyük düğme */
+.push-ask { align-items: flex-start; }
+.push-ask .pa-b { align-self: center; }
+.push-ask .pa-b .btn { height: 36px; padding: 0 16px; font-size: 13px; border-radius: 12px; }
+.push-ask .pa-steps { margin: 6px 0 2px; padding-left: 18px; font-size: 11.5px; line-height: 1.4; color: rgba(255,255,255,.85); }
+.push-ask .pa-steps li { margin: 2px 0; } .push-ask .pa-steps b { color: #FFF; font-weight: 700; }
+.push-ask small.pa-st { margin-top: 5px; font-size: 10.5px; color: rgba(255,255,255,.45); }
+.push-ask .pa-steps b { display: inline; font-size: inherit; }
+.push-ask.den { flex-wrap: wrap; }
+.push-ask.den .pa-b { flex-basis: 100%; flex-direction: row; gap: 8px; padding-left: 44px; box-sizing: border-box; }
+.push-ask.den .pa-b .btn { flex: 1; white-space: nowrap; }
+.push-ask.den > .grow { flex: 1 1 0; min-width: 0; }

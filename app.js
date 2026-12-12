@@ -64,6 +64,7 @@ document.documentElement.style.backgroundColor = TOP_C; document.body.style.back
 const $sheet = document.getElementById('sheet-root');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /android/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
 const ICON = {
@@ -478,23 +479,23 @@ function b64ToBytes(b64) {
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
-async function enablePush({ silent = false } = {}) {
+async function enablePush({ silent = false, quiet = false } = {}) {
   const st = pushState();
   if (st === 'needs-install') { if (!silent) showInstallSheet(); return false; }
   if (st === 'unsupported') { if (!silent) toast('Bu tarayıcı bildirimleri desteklemiyor.'); return false; }
-  if (st === 'denied') { if (!silent) toast('Bildirimler telefon ayarlarından kapalı.'); return false; }
+  if (st === 'denied') { if (!silent && !quiet) toast('Bildirimler telefon ayarlarından kapalı.'); return false; }
   try {
     if (st === 'default') {
       if (silent) return false;
       const p = await Notification.requestPermission();
-      if (p !== 'granted') { toast('Bildirim izni verilmedi.'); return false; }
+      if (p !== 'granted') { if (!quiet) toast('Bildirim izni verilmedi.'); return false; }
     }
     const reg = swReg || (await navigator.serviceWorker.ready);
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC_KEY) });
     const j = sub.toJSON();
     await rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
-    if (!silent) toast('Bildirimler açık');
+    if (!silent && !quiet) toast('Bildirimler açık');
     return true;
   } catch (e) {
     if (!silent) toast('Bildirim açılamadı: ' + errText(e));
@@ -1664,12 +1665,8 @@ function homeView() {
   let o = `<div data-rd-slot>${Radio.miniHtml()}</div>`;
   if (S.pushAsk && pushState() !== 'granted') {
     // Yöneticinin "bildirimleri aç" hatırlatması: bildirimler açılana kadar durur, kapatılamaz.
-    // İzin telefonda reddedilmişse uygulama pencereyi yeniden açamaz; o zaman ayarlardaki yol gösterilir.
-    const who = esc(String(S.pushAsk).split(' ')[0]), den = pushState() === 'denied';
-    const path = isIOS ? 'Ayarlar → Bildirimler → Tayfa → "Bildirimlere İzin Ver"' : 'Ayarlar → Uygulamalar → Tayfa → Bildirimler → "İzin ver"';
-    o += `<section class="push-ask ${den ? 'den' : ''}"><span class="pa-ic">${svg('bell')}</span><div class="grow"><b>${who} bildirimleri açmanı istiyor</b>
-      <small>${den ? `Bildirim izni telefonda kapalı. Şuradan aç: ${path}. Açınca bu kutu kendiliğinden kalkar.` : 'Etkinlik, onay ve "sıra sende" haberleri telefonuna gelsin. "Aç"a bas, çıkan pencerede "İzin Ver"i seç.'}</small></div>
-      <div class="pa-b"><button class="btn small primary" id="pa-on">${den ? 'Açtım' : 'Aç'}</button></div></section>`;
+    // İzin telefonda reddedilmiş/engellenmişse uygulama izin penceresini yeniden açamaz; o zaman adım adım yol gösterilir.
+    o += pushAskHtml();
   }
   if (!upcoming.length) {
     o += `<p class="cine-none">Yaklaşan plan yok</p>`;
@@ -1747,14 +1744,52 @@ function eventCard(e) {
 }
 const svgInline = (n) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px" aria-hidden="true">${ICON[n]}</svg>`;
 
+// ---- "Bildirimleri aç" kutusu
+// Durumlar: izin sorulmadı · engellendi (telefon/Chrome) · pencere çıkmadı (Chrome sessizce reddetti ya da cevap gelmedi)
+// · tarayıcıda açık (iPhone'da ana ekrana eklenmeli) · desteklenmiyor. Kutunun altında küçük bir durum satırı vardır.
+function pushAskInfo() {
+  const st = pushState(), blocked = st === 'denied' || S.paTry === 'nope' || S.paTry === 'timeout';
+  const iosPath = 'Ayarlar → Bildirimler → Tayfa → "Bildirimlere İzin Ver"';
+  const steps = isAndroid
+    ? `<ol class="pa-steps"><li>Telefonun <b>Ayarlar → Uygulamalar → Tayfa → Bildirimler</b> → aç. (Tayfa yoksa aynı yerden <b>Chrome → Bildirimler</b> → aç.)</li>
+       <li>Olmazsa Chrome'da <b>⋮ → Ayarlar → Site ayarları → Bildirimler</b> → <b>tayfaekibi.github.io</b> → <b>İzin ver</b>.</li>
+       <li>Tayfa'ya geri dön; bu kutu kendiliğinden kalkar.</li></ol>`
+    : isIOS ? `<ol class="pa-steps"><li>${iosPath}</li><li>Tayfa'ya geri dön; bu kutu kendiliğinden kalkar.</li></ol>`
+    : '<ol class="pa-steps"><li>Tarayıcının site ayarlarından bu siteye bildirim izni ver.</li><li>Sayfaya geri dön; bu kutu kendiliğinden kalkar.</li></ol>';
+  const durum = st === 'needs-install' ? 'Safari\'de açık — önce ana ekrana eklenmeli'
+    : st === 'unsupported' ? 'bu telefon/tarayıcı bildirimi desteklemiyor'
+    : st === 'denied' ? 'izin telefonda engellenmiş'
+    : S.paTry === 'timeout' ? 'izin penceresi açılmadı (cevap gelmedi)'
+    : S.paTry === 'nope' ? 'izin penceresi çıkmadı ya da kapatıldı'
+    : 'izin henüz sorulmadı';
+  return { st, blocked, steps, durum };
+}
+function pushAskHtml() {
+  const who = esc(String(S.pushAsk).split(' ')[0]), I = pushAskInfo();
+  const msg = I.blocked ? 'Telefon izin penceresini açmıyor. Şu adımlarla aç:' : 'Etkinlik, onay ve "sıra sende" haberleri telefonuna gelsin. "Aç"a bas, çıkan pencerede "İzin ver"i seç.';
+  const btns = I.blocked
+    ? `${isAndroid ? '<button class="btn small primary" id="pa-set">Ayarlara git</button>' : ''}<button class="btn small ${isAndroid ? '' : 'primary'}" id="pa-on">Tekrar dene</button>`
+    : '<button class="btn small primary" id="pa-on">Aç</button>';
+  return `<section class="push-ask ${I.blocked ? 'den' : ''}"><span class="pa-ic">${svg('bell')}</span><div class="grow"><b>${who} bildirimleri açmanı istiyor</b>
+      <small>${msg}</small>${I.blocked ? I.steps : ''}<small class="pa-st">Durum: ${I.durum}</small></div>
+      <div class="pa-b">${btns}</div></section>`;
+}
+
 function bindHome() {
   document.getElementById('pa-on')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
-    // İzin penceresi dokunuşun hemen ardından açılmalı (iPhone kuralı): önce hiçbir şey beklenmez
-    const ok = await enablePush();
-    if (ok) { S.pushAsk = null; S.pushAskCleared = true; rpc('clear_push_request').catch(() => {}); }
-    else if (pushState() === 'denied') toast('Bildirim izni telefonda kapalı. Kutudaki yolu izleyip açabilirsin.');
+    const b = e.currentTarget; if (b.disabled) return; b.disabled = true; b.textContent = 'Bekle…';
+    // İzin penceresi dokunuşun hemen ardından açılmalı (iPhone kuralı): önce hiçbir şey beklenmez.
+    // Telefon 4 sn içinde cevap vermezse (pencere hiç açılmadıysa) düğme kilitli kalmaz, kutu adımları gösterir.
+    const r = await Promise.race([enablePush({ quiet: true }), new Promise((res) => setTimeout(() => res('timeout'), 4000))]);
+    if (r === true) { S.paTry = null; S.pushAsk = null; S.pushAskCleared = true; rpc('clear_push_request').catch(() => {}); toast('Bildirimler açık'); }
+    else S.paTry = r === 'timeout' ? 'timeout' : 'nope';
     render();
+  });
+  document.getElementById('pa-set')?.addEventListener('click', () => {
+    // Android: Chrome'un bildirim ayarını açmayı dener; telefon izin vermezse adımlar kutuda yazılı
+    const t0 = Date.now();
+    location.href = 'intent:#Intent;action=android.settings.APP_NOTIFICATION_SETTINGS;S.android.provider.extra.APP_PACKAGE=com.android.chrome;S.app_package=com.android.chrome;end';
+    setTimeout(() => { if (!document.hidden && Date.now() - t0 < 2500) toast('Ayarlar açılamadı; kutudaki adımları izle.'); }, 1500);
   });
   bindHeader();
   if (S.tab === 'home' && S.view === 'main') fillWeather();
