@@ -69,14 +69,17 @@ function loadRecords(force) {
   Q.recAt = Date.now();
   return rpc('quick_records').then((r) => { Q.rec = r || {}; drawPicker(); drawHud(); return Q.rec; }).catch(() => Q.rec);
 }
+// Rekor sütunu her satırda aynı yerde: fotoğraflar alt alta, ad fotoğrafın sağında sola yaslı, puan en sağda sağa yaslı
 const recHtml = (g) => {
   const r = Q.rec?.[g];
-  if (!r || !r.user_id) return '<span class="qg-rec none">Rekor yok<br>ilk sen kır</span>';
-  return `<span class="qg-rec"><small>REKOR</small><span>${avatar(nameOf(r.user_id), r.user_id)}<b>${r.score}</b></span></span>`;
+  if (!r || !r.user_id) return '<span class="qg-rec none">Rekor yok</span>';
+  const ad = String(nameOf(r.user_id) || '').split(' ')[0];
+  return `<span class="qg-rec">${avatar(nameOf(r.user_id), r.user_id)}<i>${esc(ad)}</i><b>${r.score}</b></span>`;
 };
 function drawPicker() {
   const p = document.getElementById('qg-pick'); if (!p) return;
-  p.innerHTML = Object.entries(GAMES).map(([k, [e, t, d]]) => `<button data-qg="${k}"><em>${e}</em><span class="g"><b>${t}</b><span>${d}</span></span>${recHtml(k)}</button>`).join('');
+  p.innerHTML = '<div class="qg-ph"><span></span><span>Bu haftanın rekoru</span></div>'
+    + Object.entries(GAMES).map(([k, [e, t, d]]) => `<button data-qg="${k}"><em>${e}</em><span class="g"><b>${t}</b><span>${d}</span></span>${recHtml(k)}</button>`).join('');
   p.querySelectorAll('[data-qg]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); start(b.dataset.qg); });
 }
 function closePicker() { document.getElementById('qg-pick')?.remove(); document.removeEventListener('pointerdown', outside, true); }
