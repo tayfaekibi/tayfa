@@ -4,7 +4,7 @@
 //   ve uygulama kendini yeniler.
 // - Fotoğraflar da telefonda saklanır, ikinci açılışta internetten tekrar indirilmez.
 // - Bildirime dokununca ilgili ekran açılır.
-const CACHE = 'tayfa-v3.59.6';
+const CACHE = 'tayfa-v3.60.0';
 const PHOTO_CACHE = 'tayfa-foto-v1';
 const ROUTE_CACHE = 'tayfa-yonlendirme';
 const MAX_PHOTOS = 600;
@@ -14,6 +14,7 @@ const SHELL = [
   'supabase/functions/_shared/ek.js', 'supabase/functions/_shared/batak.js', 'supabase/functions/_shared/okey.js', 'okeyui.js', 'radio.js', 'hava.js', 'hatirlat.js', 'bilgi.js', 'bilgi-tt.js', 'bilgi-dt.js', 'bilgi-tc.js', 'bilgi-dc.js', 'bilgi-te.js', 'bilgi-de.js', 'bilgi-je.js', 'supabase/functions/_shared/taunts.js', 'cizim.js', 'ozet.js', 'yuz.js', 'hizli.js', 'ses.js',
   'vendor/supabase.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'aydinlatma.html',
+  ...['tas1', 'tas2', 'tas3', 'tas4', 'tas5', 'ust1', 'ust2', 'ust3', 'kir1', 'kir2', 'kir3', 'zar1', 'zar2', 'zar3', 'zar4'].map((n) => `snd/${n}.mp3`),
 ];
 
 self.addEventListener('install', (e) => {

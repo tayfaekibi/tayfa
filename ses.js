@@ -1,5 +1,6 @@
-// Oyun sesleri: zar, tavla taşı, kart, okey taşı, "sıra sende" ve kazanma. Ses dosyası yok; hepsi telefonda
-// Web Audio ile o an üretilir (uygulama ağırlaşmaz, internet gerekmez). Oyun ekranlarındaki hoparlör düğmesi
+// Oyun sesleri: zar, tavla taşı, kart, okey taşı, "sıra sende" ve kazanma. Tavla taşı ve zar gerçek kayıttır
+// (snd/ klasörü, Kenney CC0 — her hamlede birkaç kayıttan biri, hafif farklı perdeyle); diğerleri telefonda
+// Web Audio ile o an üretilir. Kayıtlar yüklenemezse üretilen sese düşülür. Oyun ekranlarındaki hoparlör düğmesi
 // bütün oyunların sesini birlikte açıp kapatır; seçim bu telefonda kalır. Canlı ses ve radyo bundan etkilenmez.
 const KEY = 'tayfa-oyun-sesi';
 let on = true;
@@ -16,6 +17,7 @@ function ac() {
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    loadBank();
     return ctx;
   } catch (_) { return null; }
 }
@@ -23,6 +25,30 @@ function ac() {
 const unlock = () => { if (!on) return; const c = ac(); if (!c) return; const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(master); s.start(0); };
 document.addEventListener('pointerdown', unlock, { passive: true });
 document.addEventListener('touchend', unlock, { passive: true });
+
+// ---- Gerçek kayıtlar: tas = taş tahtaya, ust = taş taşın üstüne, kir = kırılan taş, zar = zar atışı
+const BANK = { tas: 5, ust: 3, kir: 3, zar: 4 }, BUF = {};
+let bankP = null;
+function loadBank() {
+  if (bankP || !ctx) return;
+  const dec = (a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej));
+  bankP = Promise.all(Object.entries(BANK).flatMap(([k, n]) => Array.from({ length: n }, (_, i) =>
+    fetch(`./snd/${k}${i + 1}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(dec)
+      .then((b) => { (BUF[k] = BUF[k] || [])[i] = b; }).catch(() => {}))));
+}
+// Kayıt çal: yoksa false döner (üretilen sese düşülür). Ses kapalıysa true (hiçbir şey çalmaz).
+function sample(k, vol = 1, delay = 0) {
+  if (!on) return true;
+  const c = ac(); if (!c) return true;
+  const L = (BUF[k] || []).filter(Boolean); if (!L.length) return false;
+  try {
+    const s = c.createBufferSource(); s.buffer = L[Math.floor(Math.random() * L.length)];
+    s.playbackRate.value = 0.95 + Math.random() * 0.1;
+    const g = c.createGain(); g.gain.value = vol; s.connect(g); g.connect(master);
+    s.start(c.currentTime + 0.005 + delay);
+  } catch (_) { /* */ }
+  return true;
+}
 
 // Kısa gürültü patlaması (tık, hışırtı)
 function noise(t, { dur = 0.05, f = 3000, q = 1, type = 'bandpass', vol = 0.5, f2 = null, att = 0.002 } = {}) {
@@ -44,7 +70,8 @@ const run = (fn) => { const c = ac(); if (!c) return; try { fn(c.currentTime + 0
 const R = Math.random;
 
 // Tavla zarı: elde sallanma, tahtaya düşüp birkaç kez sekme, sonunda durma
-export const dice = () => run((t) => {
+export const dice = () => sample('zar', 1.25, .05) || diceSynth();
+const diceSynth = () => run((t) => {
   for (let i = 0; i < 5; i++) noise(t + i * 0.045 + R() * 0.02, { dur: 0.03, f: 2400 + R() * 1400, q: 3, vol: 0.18 });
   let x = t + 0.26;
   for (const [gap, v] of [[0, 0.6], [0.11, 0.42], [0.09, 0.3], [0.07, 0.2], [0.06, 0.12]]) {
@@ -54,13 +81,15 @@ export const dice = () => run((t) => {
     noise(x + 0.012 + R() * 0.02, { dur: 0.035, f: 2300 + R() * 700, q: 2.5, vol: v * 0.7 });
   }
 });
-// Tavla taşı tahtaya konunca: tok ahşap "tak"
-export const checker = () => run((t) => {
+// Tavla taşı tahtaya konunca: ahşap "tak"; kendi taşının üstüne konunca taş-taş "tık"
+export const checker = (onTop = false) => (onTop ? sample('ust', 1.1) : sample('tas', .8)) || checkerSynth();
+const checkerSynth = () => run((t) => {
   tone(t, { f: 190, f2: 150, dur: 0.09, type: 'triangle', vol: 0.5 });
   noise(t, { dur: 0.035, f: 1600, q: 1.4, vol: 0.45 });
 });
-// Kırılan taş: iki taşın çarpışması
-export const hit = () => run((t) => {
+// Kırılan taş: daha sert çarpışma
+export const hit = () => sample('kir', .9) || hitSynth();
+const hitSynth = () => run((t) => {
   tone(t, { f: 230, f2: 170, dur: 0.08, type: 'triangle', vol: 0.5 }); noise(t, { dur: 0.03, f: 2000, q: 1.5, vol: 0.5 });
   tone(t + 0.07, { f: 260, f2: 190, dur: 0.1, type: 'triangle', vol: 0.45 }); noise(t + 0.07, { dur: 0.04, f: 2600, q: 1.5, vol: 0.45 });
 });
@@ -94,6 +123,7 @@ export const win = () => run((t) => {
 const IC_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const IC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>';
 export const isOn = () => on;
+export const bankInfo = () => Object.fromEntries(Object.entries(BUF).map(([k, v]) => [k, v.filter(Boolean).length]));
 const label = () => (on ? 'Oyun seslerini kapat' : 'Oyun seslerini aç');
 // cls: düğmenin sınıfı (oyun üst çubuğunda "icon-btn", okey masasında "ol-ib")
 export const btnHtml = (cls) => `<button class="${cls} snd-btn ${on ? '' : 'off'}" data-snd aria-label="${label()}" aria-pressed="${on ? 'false' : 'true'}">${on ? IC_ON : IC_OFF}</button>`;

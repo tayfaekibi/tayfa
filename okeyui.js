@@ -236,7 +236,7 @@ export function draw(game, box, call, hooks = {}) {
   document.getElementById('ok-chat')?.addEventListener('click', () => Sohbet.openGameChat(game));
   document.getElementById('ok-mute')?.addEventListener('click', () => {
     const m = !Sohbet.isTableMuted(); Sohbet.setTableMuted(m);
-    toast(m ? 'Masa mesajları sessizde, sayısı sohbet düğmesinde görünür' : 'Masa mesajları açık');
+    toast(m ? 'Sohbet sessiz' : 'Sohbet açık');
     redraw();
   });
   bindDrag(game, box, act, redraw, { canDraw, sideTop });

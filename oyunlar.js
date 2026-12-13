@@ -92,7 +92,7 @@ async function playOppAnim() {
       await sleep(60);
       const tv = m.to === 'off' ? 0 : cur.board[m.to]; // rakibin tek taşına gelen hamle kırar
       await flyChecker(m, A.by, A.meIdx);
-      if (tv === (A.by === 0 ? -1 : 1)) Ses.hit(); else Ses.checker();
+      if (tv === (A.by === 0 ? -1 : 1)) Ses.hit(); else Ses.checker(m.to !== 'off' && tv * (A.by === 0 ? 1 : -1) >= 1);
       cur = T.applySequence(cur, A.by, [m]);
     }
     G.view0 = cur; drawGame(); await sleep(250);
@@ -680,7 +680,7 @@ function drawChatBar() {
   document.getElementById('g-chat').onclick = () => Sohbet.openGameChat(g);
   document.getElementById('g-mute').onclick = () => {
     const m = !Sohbet.isTableMuted(); Sohbet.setTableMuted(m);
-    toast(m ? 'Masa mesajları sessizde, sayısı sohbette görünür' : 'Masa mesajları açık'); drawChatBar();
+    toast(m ? 'Sohbet sessiz' : 'Sohbet açık'); drawChatBar();
   };
   document.getElementById('g-nudge')?.addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true;
@@ -953,7 +953,9 @@ function localSnd(n0) {
   try {
     const st = g.state, s0 = { board: st.board, bar: st.bar, off: st.off };
     const a = T.applySequence(s0, p, G.done.slice(0, n0)), b = T.applySequence(s0, p, G.done);
-    if (b.bar[1 - p] > a.bar[1 - p]) Ses.hit(); else Ses.checker();
+    const last = G.done[G.done.length - 1], own = p === 0 ? 1 : -1;
+    if (b.bar[1 - p] > a.bar[1 - p]) Ses.hit();
+    else Ses.checker(!!last && last.to !== 'off' && a.board[last.to] * own >= 1); // kendi taşının üstüne
   } catch (_) { Ses.checker(); }
 }
 // Oyun durumu değişince sesler (kim oynarsa oynasın): kart atma, el toplama, dağıtma, okey taşı çekme/atma, sıra sende.

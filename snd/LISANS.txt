@@ -1,0 +1,5 @@
+Bu klasördeki ses dosyaları Kenney'in (www.kenney.nl) "Impact Sounds" ve "Casino Audio"
+paketlerinden alınmıştır. Lisans: Creative Commons Zero (CC0) — kamu malı, serbest kullanım.
+http://creativecommons.org/publicdomain/zero/1.0/
+tas*: impactWood_light · ust*: chipLay · kir*: impactWood_medium · zar*: diceThrow
+(Tek kanala çevrildi, baştaki sessizlik kırpıldı, ses düzeyi eşitlendi.)
