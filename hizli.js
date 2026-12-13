@@ -46,7 +46,7 @@ const GAMES = {
   kostebek: ['🔨', 'Köstebek vur', 'Arkadaşların yüzüne dokun'], yelken: ['⛵', 'Uçan yelken', 'Dokun, yüksel'], kosu: ['🏃', 'Zıpla kaç', 'Dokun, zıpla'],
   kule: ['🏗️', 'Kule', 'Tam üstüne bırak'], parasut: ['🪂', 'Paraşüt', 'Tekneye indir'],
 };
-const FULL = new Set(['yilan', 'parasut']);
+const FULL = new Set(['yilan', 'parasut', 'tugla']);
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
 
 const allowed = () => S.ctx.status === 'active';
@@ -381,7 +381,10 @@ function snake(cv, cx, W, H, In, guard) {
 // ---- Tuğla kırma: hareket saniyeye göre hesaplanır (60 ve 120 Hz ekranda aynı hız), top küçük adımlarla ilerler.
 // Her 6 tuğlada bir kapsül düşer: yeşil (+) raketi %25 büyütür, kırmızı (−) %25 küçültür (kırmızı biraz daha sık); etki 12 sn sürer.
 // Top zamanla hızlanır: her 10 saniyede %5,5, en fazla başlangıcın 1,6 katı. Topun içinde oynayanın fotoğrafı var.
-function brick(cv, cx, W, H, In, guard) {
+function brick(cv, cx, W0, H0, In, guard) {
+  // Tam ekran: alan Yılan'la aynı yerde ve boyda; altındaki boş yerde de sürükleme çalışır
+  const L = Q.norm ? fullLayout(cv, Q.norm.W, Q.norm.H) : null;
+  const W = L ? L.fw : W0, H = L ? L.fh : H0, OX = L ? L.ox : 0, OY = L ? L.oy : 0;
   const pw0 = Math.round(W * .1584), ph = 9, py = H - 26, r = 9, cols = 7, rowsN = 5, gap = 5, bw = (W - 20 - gap * (cols - 1)) / cols, bh = 14;
   const COL = ['#FFD27A', '#F2A65A', '#E8855F', '#7BE08A', '#9CC3EA'];
   const sp0 = Math.max(322, H * .768), spMax = sp0 * 1.6, FX_MS = 12000;
@@ -396,8 +399,7 @@ function brick(cv, cx, W, H, In, guard) {
   const setSpeed = (n) => { sp = Math.min(spMax, n); const k = Math.hypot(vx, vy) || 1; vx = vx / k * sp; vy = vy / k * sp; };
   const clampPx = () => { px = Math.max(pw / 2, Math.min(W - pw / 2, px)); };
   const rr = (x, y, w, h, q) => { cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, w, h, q); else cx.rect(x, y, w, h); cx.fill(); };
-  const draw = () => {
-    cx.clearRect(0, 0, W, H);
+  const drawIn = () => {
     for (const b of bricks) { if (!b.a) continue; cx.fillStyle = b.c; rr(b.x, b.y, bw, bh, 4); }
     for (const c of caps) { // kapsül: yeşil + (büyütür) / kırmızı − (küçültür)
       cx.fillStyle = c.k > 0 ? '#2FBF71' : '#E5484D'; rr(c.x - 13, c.y - 7, 26, 14, 7);
@@ -407,6 +409,17 @@ function brick(cv, cx, W, H, In, guard) {
     if (fxLeft > 0) { cx.fillStyle = fxKind > 0 ? '#2FBF71' : '#E5484D'; rr(px - pw / 2, py + ph + 3, pw * (fxLeft / FX_MS), 2.5, 1.2); } // etkinin kalan süresi
     face(cx, ballSp, bx, by, r * 2);
     if (held) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.font = '600 13px system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillText('Başlamak için dokun', W / 2, H * .6); }
+  };
+  const draw = () => {
+    cx.clearRect(0, 0, W0, H0);
+    if (L) {
+      cx.fillStyle = 'rgba(255,255,255,.04)'; cx.fillRect(OX, OY, W, H);
+      cx.strokeStyle = 'rgba(255,255,255,.16)'; cx.lineWidth = 1; cx.strokeRect(OX + .5, OY + .5, W - 1, H - 1);
+      label(cx, '↔  Raketi buradan da sürükleyebilirsin', W0 / 2, OY + H + (H0 - OY - H) / 2, 13, .32);
+    }
+    cx.save(); cx.translate(OX, OY); cx.beginPath(); cx.rect(0, 0, W, H); cx.clip();
+    drawIn();
+    cx.restore();
   };
   const sub = (dt) => {
     bx += vx * dt; by += vy * dt;
