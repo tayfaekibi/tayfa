@@ -10,6 +10,7 @@ import { ART } from './cizim.js';
 import * as Ozet from './ozet.js';
 import * as Radio from './radio.js';
 import * as Hava from './hava.js';
+import * as KV from './kvkk.js';
 import * as Hatirlat from './hatirlat.js';
 import * as Kelime from './bilgi.js'; // kelime kutusu askıda (kelime.js duruyor); yerinde günün bilgisi
 import { ensureDevice } from './e2e.js';
@@ -212,11 +213,13 @@ function titleTip(badge) {
 }
 const meFace = () => (faceUrl(me()) ? `<img class="me-ph" src="${faceUrl(me())}" alt="" draggable="false">` : esc(initialOf(S.ctx.display_name)));
 
+// Kişi fotoğrafı yalnız rıza verenlerde görünür (sunucu zaten başkalarına göndermez; uygulama sahibinin ekranında da gizlenir)
+const faceHidden = (id) => !!(id && id !== me() && S.kvList && S.kvList.some((r) => r.user_id === id && r.yuz !== true));
 function avatar(name, id = '', cls = '') {
   let h = 0; for (const ch of String(id || name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const [bg, fg] = AV_COLORS[h % AV_COLORS.length];
   const ini = String(name || '?').trim().charAt(0).toLocaleUpperCase('tr-TR');
-  const bot = isBot(id), f = bot ? '' : faceUrl(id);
+  const bot = isBot(id), f = bot || faceHidden(id) ? '' : faceUrl(id);
   return `<span class="av ${cls} ${bot ? 'is-bot' : ''}${f ? ' ph' : ''}" style="background:${bot ? '#DCE6EF' : bg};color:${bot ? '#1D4E7A' : fg}" title="${esc(name)}">${f ? `<img src="${f}" alt="" draggable="false">` : esc(ini)}${bot ? '<i class="av-bot">🤖</i>' : ''}</span>`;
 }
 
@@ -512,7 +515,9 @@ async function disablePushForThisDevice() {
 
 // ------------------------------------------------------------------ veri
 async function loadContext() {
-  let ctx = (await rpc('my_context')) || {};
+  const [c0, kv] = await Promise.all([rpc('my_context'), rpc('kvkk_mine').catch(() => undefined)]);
+  let ctx = c0 || {};
+  if (kv !== undefined) S.kvkk = kv || { version: null };
   const act = (ctx.groups || []).filter((g) => g.status === 'active');
   if (act.length > 1) {
     let want = activeGid();
@@ -606,6 +611,7 @@ async function loadData() {
   if (isAdmin()) {
     S.invites = (await rpc('list_invites')) || [];
     try { S.pushOn = Object.fromEntries(((await rpc('member_push_status')) || []).map((r) => [r.user_id, r.devices])); } catch (_) { S.pushOn = null; }
+    try { S.kvList = (await rpc('kvkk_list')) || []; } catch (_) { S.kvList = null; }
   }
   saveSnapshot();
   Sohbet.loadUnread().catch(() => {});
@@ -1047,6 +1053,7 @@ function renderNow() {
   lastView = S.view; lastGame = S.gameId;
   if (S.view !== 'main' || S.tab !== 'chat') Sohbet.unmount();
   if (!S.session) return renderAuth();
+  if (kvNeeded()) return renderKvkkGate();
   if (!S.ctx.status) return renderNoGroup();
   if (S.ctx.status === 'pending') return renderPending();
   if (S.view === 'admin' && isAdmin()) return renderAdmin();
@@ -1208,8 +1215,8 @@ function renderAuth() {
       <div class="kvkk">
         <span class="kvkk-title">${svg('shield')}KVKK</span>
         ${check('c1', `<a href="aydinlatma.html" target="_blank">Aydınlatma Metni</a>'ni okudum, bilgilendirildim. <b>(zorunlu)</b>`)}
-        ${check('c2', 'Grupta paylaşılan fotoğraflarda görünmeme ve konumlarının haritada gösterilmesine açık rıza veriyorum.')}
-        ${check('c3', 'Verilerimin yurt dışındaki sunucuda (Frankfurt, Almanya) saklanmasına açık rıza veriyorum.')}
+        <p class="kv-free sm"><a href="acik-riza.html" target="_blank">Açık Rıza Metni</a> · isteğe bağlı. Onaylamasan da uygulamanın tamamını kullanabilirsin; ama ikisinde de bir seçim yapmalısın.</p>
+        ${KV.RIZA.map((r) => rizaChoice(r, null, 'su')).join('')}
       </div>` : ''}
       <p class="err" id="auth-err"></p>
       <button class="btn primary block" style="height:52px" type="submit" id="auth-btn">${mode === 'login' ? 'Giriş yap' : mode === 'setup' ? 'Grubu kur' : 'Kayıt ol'}</button>
@@ -1221,6 +1228,7 @@ function renderAuth() {
   $app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.authMode = b.dataset.mode; renderAuth(); });
   document.getElementById('install-hint')?.addEventListener('click', showInstallSheet);
   document.getElementById('auth-form').onsubmit = (ev) => { ev.preventDefault(); submitAuth(mode); };
+  bindRiza($app, 'su');
   document.getElementById('forgot')?.addEventListener('click', () => showForgotSheet(val('eposta')));
 }
 
@@ -1333,6 +1341,82 @@ function check(id, html) {
   return `<div class="check"><input type="checkbox" id="${id}"><label for="${id}">${html}</label></div>`;
 }
 const val = (id) => (document.getElementById('f-' + id)?.value || '').trim();
+// ---- KVKK: açık rıza seçimi (iki eşit düğme; biri öne çıkarılmaz). cur: true/false/null
+function rizaChoice(r, cur, ns) {
+  const b = (v, t) => `<button type="button" class="kv-opt ${cur === v ? 'on' : ''}" data-rz="${ns}:${r.key}" data-v="${v ? 1 : 0}" aria-pressed="${cur === v}">${t}</button>`;
+  return `<div class="kv-q" data-rzq="${ns}:${r.key}"><b>${esc(r.title)}</b><p>${esc(r.body)}</p><p class="kv-note">${esc(r.no)}</p>
+    <div class="kv-opts">${b(true, 'Onaylıyorum')}${b(false, 'Onaylamıyorum')}</div></div>`;
+}
+function rizaPicked(ns) {
+  const o = {};
+  for (const r of KV.RIZA) { const on = document.querySelector(`[data-rz="${ns}:${r.key}"].on`); o[r.key] = on ? on.dataset.v === '1' : null; }
+  return o;
+}
+function bindRiza(root, ns, onChange) {
+  root.querySelectorAll(`[data-rz^="${ns}:"]`).forEach((b) => b.addEventListener('click', () => {
+    root.querySelectorAll(`[data-rz="${b.dataset.rz}"]`).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    onChange?.();
+  }));
+}
+let kvCtrl = null;
+async function kvController() { if (kvCtrl) return kvCtrl; try { kvCtrl = await rpc('kvkk_controller'); } catch (_) { kvCtrl = null; } return kvCtrl; }
+const kvNeeded = () => S.session && S.kvkk && S.kvkk.version !== KV.KVKK_VERSION;
+// Güncel metin onaylanmadan uygulamaya girilmez: önce aydınlatma metni ("Okudum"), sonra açık rıza (iki konuda seçim)
+function renderKvkkGate() {
+  const step = S.kvStep || 1;
+  if (step === 1) {
+    $app.innerHTML = `<div class="screen kv-gate"><main class="content">
+      <div class="kv-head">${svg('shield')}<div><b>${S.kvkk?.version ? 'Aydınlatma metni güncellendi' : 'Aydınlatma metni'}</b><small>Adım 1 / 2 · Lütfen oku</small></div></div>
+      <article class="kv-doc" id="kv-doc">${KV.aydinlatmaHtml(kvCtrl)}</article>
+      <button class="btn primary block kv-go" id="kv-read">Okudum, bilgilendirildim</button>
+    </main></div>`;
+    if (!kvCtrl) kvController().then((c) => { if (c && S.kvStep !== 2 && document.getElementById('kv-doc')) document.getElementById('kv-doc').innerHTML = KV.aydinlatmaHtml(c); });
+    document.getElementById('kv-read').onclick = () => { S.kvStep = 2; renderKvkkGate(); window.scrollTo(0, 0); };
+    return;
+  }
+  $app.innerHTML = `<div class="screen kv-gate"><main class="content">
+    <div class="kv-head">${svg('shield')}<div><b>Açık rıza</b><small>Adım 2 / 2 · İki konuda da seçim yap</small></div></div>
+    <p class="kv-free">Bu rızalar isteğe bağlıdır. Onaylamasan da uygulamanın tamamını kullanmaya devam edebilirsin.</p>
+    <p class="small">Aşağıdaki iki konu yalnızca senin açık rızanla yapılır. Kararını istediğin zaman <b>Profil → Gizlilik</b>'ten değiştirebilirsin. <a href="acik-riza.html" target="_blank">Açık Rıza Metni'nin tamamı</a></p>
+    ${KV.RIZA.map((r) => rizaChoice(r, null, 'gt')).join('')}
+    <p class="err" id="kv-err"></p>
+    <button class="btn primary block kv-go" id="kv-ok" disabled>Devam</button>
+    <button class="btn block" id="kv-back">‹ Aydınlatma metnine dön</button>
+  </main></div>`;
+  const ok = document.getElementById('kv-ok');
+  bindRiza($app, 'gt', () => { const c = rizaPicked('gt'); ok.disabled = c.foto == null || c.yuz == null; });
+  document.getElementById('kv-back').onclick = () => { S.kvStep = 1; renderKvkkGate(); };
+  ok.onclick = async () => {
+    const c = rizaPicked('gt'); if (c.foto == null || c.yuz == null) return;
+    ok.disabled = true; ok.textContent = 'Kaydediliyor…';
+    try { S.kvkk = await rpc('kvkk_record', { p_foto: c.foto, p_yuz: c.yuz }); S.kvStep = 1; avClear(); render(); refreshFaces(true); }
+    catch (e) { document.getElementById('kv-err').textContent = errText(e); ok.disabled = false; ok.textContent = 'Devam'; }
+  };
+}
+// Profil → Gizlilik: metinleri oku, rıza kararını değiştir
+function showPrivacySheet() {
+  const k = S.kvkk || {};
+  openSheet(`${sheetHead('Gizlilik')}
+    <p class="small">Onay tarihin: ${k.at ? esc(new Date(k.at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })) : '—'} · Sürüm ${esc(k.version || '—')}</p>
+    <p class="kv-free sm">Rızalar isteğe bağlıdır; vermesen de uygulamanın tamamını kullanırsın. İstediğin zaman değiştirebilirsin.</p>
+    ${KV.RIZA.map((r) => rizaChoice(r, k[r.key] ?? null, 'pv')).join('')}
+    <p class="err" id="pv-err"></p>
+    <button class="btn primary block" id="pv-save" disabled>Kararımı kaydet</button>
+    <button class="btn block" id="pv-ayd">${svg('shield')}Aydınlatma metni</button>
+    <a class="btn block" href="acik-riza.html" target="_blank" style="text-decoration:none">Açık rıza metni</a>`, (sh) => {
+    const save = document.getElementById('pv-save');
+    bindRiza(sh, 'pv', () => { const c = rizaPicked('pv'); save.disabled = c.foto == null || c.yuz == null || (c.foto === k.foto && c.yuz === k.yuz); });
+    save.onclick = async () => {
+      const c = rizaPicked('pv'); save.disabled = true;
+      try { S.kvkk = await rpc('kvkk_record', { p_foto: c.foto, p_yuz: c.yuz }); closeSheet(); toast('Kararın kaydedildi'); avClear(); refreshFaces(true); render(); }
+      catch (e) { document.getElementById('pv-err').textContent = errText(e); save.disabled = false; }
+    };
+    document.getElementById('pv-ayd').onclick = async () => {
+      const c = await kvController();
+      openSheet(`${sheetHead('Aydınlatma metni')}<article class="kv-doc">${KV.aydinlatmaHtml(c)}</article><button class="btn block" data-close>Kapat</button>`);
+    };
+  });
+}
 
 async function submitAuth(mode) {
   const err = document.getElementById('auth-err');
@@ -1353,11 +1437,14 @@ async function submitAuth(mode) {
     const name = val('ad');
     if (!name) throw new Error('TAYFA: Adını yaz.');
     if (!document.getElementById('c1').checked) throw new Error('TAYFA: Aydınlatma metnini onaylaman gerekiyor.');
+    const ch = rizaPicked('su');
+    if (ch.foto == null || ch.yuz == null) throw new Error('TAYFA: Açık rıza metnindeki iki konuda da "Onaylıyorum" ya da "Onaylamıyorum" seç.');
     const meta = {
       display_name: name,
       aydinlatma: true,
-      riza_foto: document.getElementById('c2').checked,
-      riza_yurtdisi: document.getElementById('c3').checked,
+      kvkk: KV.KVKK_VERSION,
+      riza_foto: ch.foto,
+      riza_yuz: ch.yuz,
     };
     if (mode === 'setup') {
       meta.group_name = val('grup') || 'Tayfa';
@@ -1888,6 +1975,13 @@ function renderAdmin() {
         <button class="btn small" data-pwc="${m.user_id}">Şifre kodu</button>
         ${m.user_id !== me() ? `<button class="btn small danger" data-rm="${m.user_id}">Çıkar</button>` : ''}</div>`).join('')}
     </section>
+    ${S.kvList ? `<section class="card"><h2>KVKK onayları</h2>
+      <p class="small">Herkesin aydınlatma metnini okuyup okumadığı ve açık rıza kararları. Kişi kararını değiştirirse burada görünür.</p>
+      ${S.kvList.map((r) => { const v2 = r.version === KV.KVKK_VERSION, yn = (x) => (x === true ? '<span class="kv-y">✓ Onayladı</span>' : x === false ? '<span class="kv-n">✗ Onaylamadı</span>' : '<span class="kv-w">—</span>');
+        return `<div class="list-row kv-row">${avatar(r.name, r.user_id)}<div class="grow"><div class="name">${esc(r.name)}${r.status === 'pending' ? ' · <small>onay bekliyor</small>' : ''}</div>
+          ${v2 ? `<div class="small">Aydınlatma: <span class="kv-y">✓ Okudu</span> · ${esc(new Date(r.at).toLocaleDateString('tr-TR'))}${r.changes > 1 ? ` · ${r.changes - 1} kez değiştirdi` : ''}</div>
+          <div class="small">Fotoğraf/konum: ${yn(r.foto)} · Kişi fotoğrafı: ${yn(r.yuz)}</div>` : '<div class="small"><span class="kv-w">⏳ Güncel metni henüz görmedi</span> (uygulamayı açınca ekran çıkar)</div>'}</div></div>`; }).join('')}
+    </section>` : ''}
     ${S.ctx.owner ? `<section class="card"><h2>Kişi fotoğrafları</h2>
       <p class="small">Baş harf yerine görünen yüz fotoğrafı. Albümden bir fotoğraf açıp her kişinin yüzünü sen seçersin.</p>
       <div class="yz-strip">${act.map((m) => avatar(m.display_name, m.user_id, 'lg')).join('')}</div>
@@ -2077,7 +2171,7 @@ function showProfileSheet() {
     <div class="list-row">${avatar(S.ctx.display_name, me(), 'lg')}<div class="grow"><div class="name">${esc(S.ctx.display_name)}</div>
       <div class="small">${esc(S.session.user.email)} · ${isAdmin() ? 'Yönetici' : 'Üye'} · ${esc(S.ctx.group_name)}</div></div></div>
     ${groupsBox()}
-    <a class="btn block" href="aydinlatma.html" target="_blank" style="text-decoration:none">${svg('shield')}Aydınlatma metni</a>
+    <button class="btn block" id="p-priv">${svg('shield')}Gizlilik · aydınlatma ve açık rıza</button>
     <button class="btn block" id="p-rem">⏰ Hatırlatıcılarım${Hatirlat.count() ? ` · ${Hatirlat.count()}` : ''}</button>
     <button class="btn block" id="p-notify">${svg('bell')}Bildirim ayarı</button>
     <button class="btn block" id="p-pw">${svg('lock')}Şifremi değiştir</button>
@@ -2088,6 +2182,7 @@ function showProfileSheet() {
     <p class="small" style="text-align:center">Tayfa · Sürüm ${APP_VERSION}</p>`, () => {
     diagLine().then((t) => { const el = document.getElementById('p-diag'); if (el) el.innerHTML = t; });
     document.getElementById('p-notify').onclick = () => { closeSheet(); showNotifySheet(); };
+    document.getElementById('p-priv').onclick = () => { closeSheet(); showPrivacySheet(); };
     document.getElementById('p-rem').onclick = () => { closeSheet(); setTimeout(() => Hatirlat.openList(), 220); };
     document.getElementById('p-pw').onclick = () => { closeSheet(); setTimeout(showChangePasswordSheet, 250); };
     document.getElementById('p-out').onclick = () => { closeSheet(); logout(); };

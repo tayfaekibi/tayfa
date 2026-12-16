@@ -3081,3 +3081,26 @@ body.kb-open .snap-prev { max-height: 26vh; }
 .qg-rec.none { display: block; font-size: 11.5px; opacity: .55; line-height: 1.2; }
 .qg-ph { display: grid; grid-template-columns: 32px minmax(0, 1fr) 112px; column-gap: 10px; padding: 2px 10px 0; }
 .qg-ph span:last-child { grid-column: 3; font-size: 8.5px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; color: #FFD27A; }
+/* 3.61: KVKK v2 — aydınlatma ve açık rıza ekranı */
+.kv-gate .content { padding-top: calc(var(--safe-top) + 14px); padding-bottom: calc(var(--safe-bottom) + 20px); gap: 12px; display: flex; flex-direction: column; }
+.kv-head { display: flex; gap: 10px; align-items: center; }
+.kv-head svg { width: 28px; height: 28px; flex: none; color: var(--accent); }
+.kv-head b { display: block; font-size: 19px; } .kv-head small { font-size: 12.5px; opacity: .7; }
+.kv-doc { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 4px 16px 14px; font-size: 14px; line-height: 1.55; color: var(--ink); }
+.kv-doc h1 { font-size: 18px; margin: 12px 0 2px; } .kv-doc h2 { font-size: 15px; margin: 16px 0 4px; }
+.kv-doc ul, .kv-doc ol { padding-left: 18px; margin: 4px 0; } .kv-doc li { margin: 3px 0; } .kv-doc p { margin: 5px 0; }
+.kv-doc .kv-ver, .kv-doc .kv-note { font-size: 12.5px; opacity: .75; }
+.sheet .kv-doc { max-height: 62vh; overflow-y: auto; }
+.kv-free { margin: 0; padding: 11px 13px; border-radius: 14px; background: rgba(46,160,110,.13); color: var(--ink); font-weight: 800; font-size: 15px; line-height: 1.35; }
+.kv-free.sm { font-size: 12.5px; font-weight: 600; padding: 8px 10px; }
+.kv-q { border: 1px solid var(--line); border-radius: 16px; padding: 12px 13px; background: var(--card, #fff); }
+.kv-q b { font-size: 14.5px; } .kv-q p { margin: 5px 0; font-size: 13px; line-height: 1.45; color: var(--ink); } .kv-q .kv-note { font-size: 12px; opacity: .72; }
+.kv-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.kv-opt { height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.kv-opt.on { border-color: #1D4E7A; background: #1D4E7A; color: #fff; }
+.kv-go:disabled { opacity: .45; }
+.kv-y { color: #1E8E5A; font-weight: 700; } .kv-n { color: #C2413B; font-weight: 700; } .kv-w { color: #B7791F; font-weight: 700; }
+.kv-row .small { line-height: 1.5; }
+.kv-warn { margin: 0 0 10px; padding: 9px 11px; border-radius: 12px; background: rgba(224,96,63,.12); font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+.auth .kv-q { padding: 10px 11px; } .auth .kv-q p { font-size: 12px; }
+.kvkk .check { width: auto; height: auto; border: 0; border-radius: 0; display: flex; gap: 10px; align-items: flex-start; justify-content: flex-start; background: none; font-size: 13px; line-height: 1.45; }

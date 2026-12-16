@@ -756,7 +756,10 @@ export function showComments(type, id, title, onChange) {
 }
 
 function uploadChooser() {
-  openSheet(`${sheetHead('Fotoğraf yükle')}
+  // KVKK: fotoğraflarda görünmeye rıza vermeyenler yükleyene hatırlatılır
+  const noFoto = (S.kvList || []).filter((r) => r.status === 'active' && r.user_id !== S.session?.user?.id && r.foto !== true);
+  const kvWarn = noFoto.length ? `<p class="kv-warn">⚠️ Şu kişiler fotoğraflarda görünmeye rıza vermedi${noFoto.some((r) => r.foto == null) ? ' ya da henüz karar vermedi' : ''}: <b>${noFoto.map((r) => esc(r.name.split(' ')[0])).join(', ')}</b>. Onların göründüğü fotoğrafları yükleme.</p>` : '';
+  openSheet(`${sheetHead('Fotoğraf yükle')}${kvWarn}
     <button class="choice" id="up-quick"><b>${svg('img')}Hızlı yükle</b><span>Albüm sormadan yükle. Her fotoğraf çekildiği yerde haritada görünür; sonra istediğin albüme taşıyabilirsin.</span></button>
     <button class="choice" id="up-album"><b>${svg('grid')}Yeni albüm</b><span>Bir gezi ya da buluşma için albüm aç, fotoğrafları içine yükle.</span></button>`, () => {
     document.getElementById('up-quick').onclick = async () => {
