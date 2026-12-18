@@ -1,8 +1,22 @@
 // Günün sorusu: tarih/coğrafya, günde 1 soru, 30 saniye, bir kere
 import { S, esc, svg, avatar, toast, errText, rpc, nameOf, me, render, activeMembers, titlesStale } from './app.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const SECS = 30;
-const Q = { data: null, day: null, busy: false, rows: null, rowsDay: null };
+const Q = { data: null, day: null, busy: false, rows: null, rowsDay: null, unwatch: null };
+// Soru açıkken uygulamadan çıkılırsa (başka uygulama, ana ekran) soru yanar: çıkış anında sunucuya bildirilir.
+// Telefon uygulamayı hemen dondurabildiği için istek "keepalive" ile gider; ayrıca iz telefonda tutulur ve
+// geri dönünce (ya da uygulama yeniden açılınca) cevap "uygulamadan çıktı" olarak gönderilir.
+const LEFT_KEY = (day) => `tayfa-qz-left-${day}`;
+const leftMark = (day) => { try { return localStorage.getItem(LEFT_KEY(day)) === '1'; } catch (_) { return false; } };
+function leftBeacon() {
+  try {
+    const tok = S.session?.access_token; if (!tok) return;
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/quiz_answer`, { method: 'POST', keepalive: true,
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_choice: null, p_left: true }) }).catch(() => {});
+  } catch (_) { /* */ }
+}
 const todayTR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
 
 export async function loadQuiz(force) {
@@ -46,7 +60,7 @@ export async function openQuiz() {
   ov.id = 'quiz'; ov.className = 'quiz-ov';
   ov.innerHTML = '<div class="quiz-box"></div>';
   const box = ov.firstElementChild;
-  const close = () => { clearInterval(Q.timer); ov.remove(); document.body.classList.remove('quiz-open'); render(); };
+  const close = () => { clearInterval(Q.timer); Q.unwatch?.(); ov.remove(); document.body.classList.remove('quiz-open'); render(); };
   ov.addEventListener('click', (e) => { if (e.target === ov) e.stopPropagation(); });
   let acted = false; // Başla'ya basıldıysa arkadan gelen eski bilgi ekranı geri almasın
   const show = (d) => {
@@ -56,7 +70,7 @@ export async function openQuiz() {
     // Başlamadan önce uyar: açınca süre başlar
     box.innerHTML = `${head(d, close)}
       <div class="qz-start"><div class="qz-big">${svg('bulb')}</div>
-      <b>${esc(d.cat)} sorusu</b><p>Başla'ya basınca soru açılır ve <b>${SECS} saniye</b> içinde cevaplaman gerekir. Tek hakkın var.</p>
+      <b>${esc(d.cat)} sorusu</b><p>Başla'ya basınca soru açılır ve <b>${SECS} saniye</b> içinde cevaplaman gerekir. Tek hakkın var.</p><p class="qz-warn">⚠️ Soru açıkken uygulamadan çıkarsan (başka uygulamaya ya da ana ekrana geçersen) soru <b>yanlış sayılır</b> ve herkes görür.</p>
       <button class="btn primary block" id="qz-go">Başla</button></div>`;
     bindHead(ov, close);
     box.querySelector('#qz-go').onclick = async (e) => {
@@ -107,13 +121,14 @@ function drawQuestion(ov, d, close) {
     bar.classList.toggle('low', ms < 10000);
     if (ms <= 0) { clearInterval(Q.timer); send(null); }
   };
-  const send = async (i) => {
+  const send = async (i, left = false) => {
     if (Q.busy) return; Q.busy = true;
-    clearInterval(Q.timer);
+    clearInterval(Q.timer); Q.unwatch?.();
     ov.querySelectorAll('.qz-opt').forEach((b) => { b.disabled = true; if (+b.dataset.i === i) b.classList.add('picked'); });
     try {
-      const r = await rpc('quiz_answer', { p_choice: i });
-      Object.assign(d, { answered: true, choice: r.choice, correct: r.correct, ans: r.ans, info: r.info });
+      const r = await rpc('quiz_answer', { p_choice: i, p_left: left });
+      Object.assign(d, { answered: true, choice: r.choice, correct: r.correct, ans: r.ans, info: r.info, left: !!r.left });
+      try { localStorage.removeItem(LEFT_KEY(d.day)); } catch (_) { /* */ }
       Q.data = d;
       titlesStale(); // ayın entelektüeli değişmiş olabilir: ana sayfaya dönünce yeniden sorulur
       navigator.vibrate?.(r.correct ? 30 : [40, 60, 40]);
@@ -122,6 +137,17 @@ function drawQuestion(ov, d, close) {
     Q.busy = false;
   };
   ov.querySelectorAll('.qz-opt').forEach((b) => b.onclick = () => send(+b.dataset.i));
+  // Daha önce bu soruda uygulamadan çıkılmışsa (uygulama kapatılıp açıldıysa da) soru hemen yanar
+  if (leftMark(d.day)) { send(null, true); return; }
+  const onHide = () => {
+    if (!document.hidden || Q.busy || !ov.isConnected) return;
+    try { localStorage.setItem(LEFT_KEY(d.day), '1'); } catch (_) { /* */ }
+    leftBeacon(); clearInterval(Q.timer);
+  };
+  const onShow = () => { if (!document.hidden && leftMark(d.day) && !Q.busy && ov.isConnected) send(null, true); };
+  document.addEventListener('visibilitychange', onHide); document.addEventListener('visibilitychange', onShow);
+  window.addEventListener('pagehide', onHide);
+  Q.unwatch = () => { document.removeEventListener('visibilitychange', onHide); document.removeEventListener('visibilitychange', onShow); window.removeEventListener('pagehide', onHide); Q.unwatch = null; };
   tick(); Q.timer = setInterval(tick, 200);
 }
 
@@ -137,11 +163,11 @@ function whoHtml(rows) {
   const ok = list.filter((r) => r.correct).length, ans = list.filter((r) => r.answered).length;
   return `<p class="qz-sum">${ans} kişi cevapladı · ${ok} doğru</p>
     ${list.map((r) => `<div class="qz-p">${avatar(nameOf(r.user_id), r.user_id)}<b>${esc(nameOf(r.user_id).split(' ')[0])}${r.user_id === me() ? ' (sen)' : ''}</b>
-      <span class="${r.answered ? (r.correct ? 'ok' : 'bad') : 'wait'}">${r.answered ? (r.correct ? `✓ Doğru` : `✗ ${pick(r)}`) : 'Henüz cevaplamadı'}</span></div>`).join('')}`;
+      <span class="${r.answered ? (r.correct ? 'ok' : 'bad') : 'wait'}">${r.answered ? (r.correct ? `✓ Doğru` : r.left_app ? '⚠️ Uygulamadan çıktı' : `✗ ${pick(r)}`) : 'Henüz cevaplamadı'}</span></div>`).join('')}`;
 }
 
 async function drawResult(ov, d, close, fresh) {
-  const verdict = d.correct ? '<b class="qz-v ok">Doğru! 🎉</b>' : d.choice == null ? '<b class="qz-v bad">Süre doldu ⏱️</b>' : '<b class="qz-v bad">Yanlış 😕</b>';
+  const verdict = d.correct ? '<b class="qz-v ok">Doğru! 🎉</b>' : d.left ? '<b class="qz-v bad">Uygulamadan çıktın ⚠️</b><p>Soru açıkken başka yere geçildiği için yanlış sayıldı.</p>' : d.choice == null ? '<b class="qz-v bad">Süre doldu ⏱️</b>' : '<b class="qz-v bad">Yanlış 😕</b>';
   ov.querySelector('.quiz-box').innerHTML = `${head(d, close)}
     <span class="qz-cat">${esc(d.cat)}</span>
     <h2 class="qz-q">${esc(d.q)}</h2>

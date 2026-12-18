@@ -3104,3 +3104,4 @@ body.kb-open .snap-prev { max-height: 26vh; }
 .kv-warn { margin: 0 0 10px; padding: 9px 11px; border-radius: 12px; background: rgba(224,96,63,.12); font-size: 12.5px; line-height: 1.45; color: var(--ink); }
 .auth .kv-q { padding: 10px 11px; } .auth .kv-q p { font-size: 12px; }
 .kvkk .check { width: auto; height: auto; border: 0; border-radius: 0; display: flex; gap: 10px; align-items: flex-start; justify-content: flex-start; background: none; font-size: 13px; line-height: 1.45; }
+.qz-warn { margin: 8px 0 12px; padding: 9px 11px; border-radius: 12px; background: rgba(224,96,63,.13); font-size: 12.5px; line-height: 1.45; }
