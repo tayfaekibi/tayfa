@@ -70,7 +70,7 @@ export async function openQuiz() {
     // Başlamadan önce uyar: açınca süre başlar
     box.innerHTML = `${head(d, close)}
       <div class="qz-start"><div class="qz-big">${svg('bulb')}</div>
-      <b>${esc(d.cat)} sorusu</b><p>Başla'ya basınca soru açılır ve <b>${SECS} saniye</b> içinde cevaplaman gerekir. Tek hakkın var.</p><p class="qz-warn">⚠️ Soru açıkken uygulamadan çıkarsan (başka uygulamaya ya da ana ekrana geçersen) soru <b>yanlış sayılır</b> ve herkes görür.</p>
+      <b>${esc(d.cat)} sorusu</b><p>Başla'ya basınca soru açılır ve <b>${SECS} saniye</b> içinde cevaplaman gerekir. Tek hakkın var.</p>
       <button class="btn primary block" id="qz-go">Başla</button></div>`;
     bindHead(ov, close);
     box.querySelector('#qz-go').onclick = async (e) => {
