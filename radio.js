@@ -207,7 +207,7 @@ export function paintTags() {
     if (!seat) continue;
     const b = document.createElement('button');
     b.className = 'rd-tag' + (R.station?.id === st.id && R.playing ? ' same' : '');
-    b.innerHTML = `<span>📻</span>${esc(st.name)}`;
+    b.innerHTML = `<span>📻</span><em>${esc(st.name)}</em>`;
     b.setAttribute('aria-label', `${nameOf(uid).split(' ')[0]} ${st.name} dinliyor, sen de dinle`);
     b.onclick = (e) => {
       e.stopPropagation();
@@ -215,6 +215,8 @@ export function paintTags() {
       R.closed = false; play(st);
       toast(`${st.name} açılıyor 📻`);
     };
-    seat.appendChild(b);
+    // okey masasında adın altına (yanına değil): perlerin üstüne taşmasın
+    (seat.matches('.ol-seat.left, .ol-seat.right') ? seat.querySelector('.ol-nm') || seat : seat).appendChild(b);
   }
+  if (document.querySelector('.ol-board')) dispatchEvent(new Event('tayfa-refit'));
 }

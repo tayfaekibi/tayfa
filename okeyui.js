@@ -10,15 +10,21 @@ import * as Sohbet from './sohbet.js';
 
 const OU = { hand: [], gameId: null, slots: null, key: null, sel: new Set(), busy: false, fxShown: null, entered: null, want: null };
 const ROW = 15, SLOTS = ROW * 2;
+const PCOL = ['#7CC7FF', '#FFC15E', '#FF9CC4', '#B9A4FF']; // 101 masasında oyuncu renkleri (koltuk sırasıyla)
 const posOf = (seat, mine) => ['bot', 'right', 'top', 'left'][(seat - mine + 4) % 4];
 
 export async function loadRack(game) {
   if (!game.players.includes(me())) { OU.hand = []; return; }
   const seat = game.players.indexOf(me());
   const { data } = await sb.from('king_hands').select('cards').eq('game_id', game.id).eq('seat', seat).maybeSingle();
-  OU.hand = data?.cards || [];
+  const cards = data?.cards || [], n = game.state?.counts?.[seat];
+  // El kaydı masadan bir an geride olabilir: taş sayısı tutmuyorsa elimizdeki (doğru sayıdaki) ıstakayı koru
+  if (OU.gameId === game.id && cards.length !== n && OU.hand.length === n) return;
+  OU.hand = cards;
   OU.gameId = game.id;
 }
+
+export function setHand(game, cards) { OU.hand = cards; OU.gameId = game.id; }
 
 // ------------------------------------------------------------------ ıstaka düzeni (bu cihazda saklanır)
 const rackKey = (g) => `tayfa-istaka-${g.id}-${g.state.hand}`;
@@ -85,7 +91,10 @@ function fitBoard(box) {
   const ls = [...b.querySelectorAll('.ob-l')];
   const fits = () => ls.every((l) => l.scrollHeight <= l.clientHeight + 1 && l.scrollWidth <= l.clientWidth + 1);
   let px = 27;
-  for (; px > 11; px--) { b.style.setProperty('--mt', `${px}px`); if (fits()) break; }
+  b.classList.remove('xt');
+  const shrink = (min) => { for (; px >= min; px--) { b.style.setProperty('--mt', `${px}px`); if (fits()) return true; } return false; };
+  // Küçük ekranda çok kalabalık masa: önce boşluklar ve adlar daralır, yine sığmazsa taşlar biraz daha küçülür
+  if (!shrink(13)) { b.classList.add('xt'); px = 15; if (!shrink(9)) px = 9; }
   b.classList.toggle('tight', px < 17);
 }
 
@@ -112,6 +121,7 @@ const tileHtml = (t, okey, cls = '', attr = '') => {
 // ------------------------------------------------------------------ masa (yatay, tek ekran)
 export function draw(game, box, call, hooks = {}) {
   // Taş sürüklenirken masa yeniden çizilirse sürüklenen taş kopar ve donar: güncellemeyi bırakışa kadar beklet
+  OU.live = game;
   if (OU.dragging) { OU.pending = [game, box, call, hooks]; return; }
   OU.pending = null;
   const st = game.state;
@@ -132,7 +142,7 @@ export function draw(game, box, call, hooks = {}) {
   }
   if (playing) syncRack(game);
   const myTurn = playing && game.status === 'active' && st.turn === mine;
-  const canDraw = myTurn && st.phase === 'draw';
+  const canDraw = myTurn && st.phase === 'draw' && !OU.busy;
   const canAct = myTurn && st.phase === 'discard' && !OU.busy;
   const prev = (mine + 3) % 4;
   const sideTop = st.discards[prev].slice(-1)[0];
@@ -143,22 +153,25 @@ export function draw(game, box, call, hooks = {}) {
     const turn = game.status === 'active' && st.turn === i;
     const pos = posOf(i, mine);
     const dis = st.discards[i].slice(-1)[0];
-    return `<div class="ol-seat ${pos} ${turn ? 'turn' : ''}" data-vu="${u}" data-seat="${i}">
+    return `<div class="ol-seat ${pos} ${turn ? 'turn' : ''} ${is101 && st.opened?.[i] ? 'opened' : ''}" style="--pc:${PCOL[i]}" data-vu="${u}" data-seat="${i}">
       <span class="ol-avw">${avatar(nameOf(u), u)}<em>${st.counts[i]}</em></span><i class="k-vb" aria-hidden="true">${svg('headset')}</i>
       <span class="ol-nm"><b>${f(u)}</b><small>${st.score[i]} ${is101 ? 'ceza' : 'puan'}${is101 && st.opened?.[i] ? ` · ${st.opened[i] === 'pair' ? 'çift açtı' : 'açtı'}` : ''}</small></span>
       ${dis && pos !== 'left' ? `<span class="ol-dis">${tileHtml(dis, st.okey, 'xs')}</span>` : ''}</div>`;
   };
   // 101: ortada geniş per masası — solda seriler, sağda çiftler (üstünde kim kaç çift açtı)
-  // Perler sahibine göre sıralı; ad yalnız o kişinin ilk perinde yazar (yer kazanmak için)
-  const mh = (m, j, arr) => `<span class="ol-meld ${m.kind === 'pair' ? 'pair' : ''}" data-meld="${m.k}">${j === 0 || arr[j - 1].by !== m.by ? `<small>${f(game.players[m.by])}</small>` : ''}${m.tiles.map((t) => tileHtml(t, st.okey, 'xs')).join('')}</span>`;
+  // Perler sahibine göre kümelenir: her küme oyuncunun renginde, başında adı yazar
+  const who = (i) => (playing && i === mine ? 'Sen' : f(game.players[i]));
+  const mh = (m) => `<span class="ol-meld ${m.kind === 'pair' ? 'pair' : ''}" data-meld="${m.k}">${m.tiles.map((t) => tileHtml(t, st.okey, 'xs')).join('')}</span>`;
   const allM = (st.melds || []).map((m, k) => ({ ...m, k }));
   const byOwner = (a, b) => a.by - b.by || a.k - b.k;
   const runsM = allM.filter((m) => m.kind !== 'pair').sort(byOwner), pairsM = allM.filter((m) => m.kind === 'pair').sort(byOwner);
+  const own = (ms) => [0, 1, 2, 3].map((i) => [i, ms.filter((m) => m.by === i)]).filter(([, l]) => l.length)
+    .map(([i, l]) => `<div class="ob-own" style="--pc:${PCOL[i]}"><small>${who(i)}</small>${l.map(mh).join('')}</div>`).join('');
   const pairCnt = [0, 1, 2, 3].map((i) => [i, pairsM.filter((m) => m.by === i).length]).filter(([, n]) => n);
   const tc = (ms) => ms.reduce((n, m) => n + m.tiles.length + 1, 0);
   const melds = is101 ? `<div class="ol-board">
-      <div class="ob-half" style="flex-grow:${Math.max(6, tc(runsM))}"><div class="ob-h"><b>SERİLER</b><span class="ob-t">${st.hand}. el / ${st.hands}</span></div><div class="ob-l">${runsM.map(mh).join('') || '<em>Açılan seri yok</em>'}</div></div>
-      <div class="ob-half pr" style="flex-grow:${Math.max(6, tc(pairsM))}"><div class="ob-h"><b>ÇİFTLER</b>${pairCnt.map(([i, n]) => `<span class="ob-c">${f(game.players[i])} <b>${n}</b></span>`).join('')}</div><div class="ob-l">${pairsM.map(mh).join('') || '<em>Açılan çift yok</em>'}</div></div>
+      <div class="ob-half" style="flex-grow:${Math.max(6, tc(runsM))}"><div class="ob-h"><b>SERİLER</b><span class="ob-t">${st.hand}. el / ${st.hands}</span></div><div class="ob-l">${own(runsM) || '<em>Açılan seri yok</em>'}</div></div>
+      <div class="ob-half pr" style="flex-grow:${Math.max(6, tc(pairsM))}"><div class="ob-h"><b>ÇİFTLER</b>${pairCnt.map(([i, n]) => `<span class="ob-c">${who(i)} <b>${n}</b></span>`).join('')}</div><div class="ob-l">${own(pairsM) || '<em>Açılan çift yok</em>'}</div></div>
     </div>` : '';
   // Biri elini açınca üstte kısa duyuru: "Poyraz 5 çift açtı" / "Kaptan 104 ile açtı"
   if (is101) {
@@ -207,7 +220,7 @@ export function draw(game, box, call, hooks = {}) {
     ${[0, 1, 2, 3].filter((i) => i !== mine || !playing).map(seat).join('')}
     <div class="ol-spot" data-bubble-spot></div>
     <div class="ol-mid">
-      <button class="ol-deck ${canDraw ? 'can' : ''} ${canAct && !is101 ? 'fin' : ''}" id="ok-deck" aria-label="Deste"><span></span><span></span><span></span><em>${st.deckCount}</em></button>
+      <button class="ol-deck ${canDraw ? 'can' : ''} ${canAct && !is101 ? 'fin' : ''}" id="ok-deck" aria-label="Deste"><span></span><span></span><span></span><em>${st.deckCount - (OU.hold != null && st.phase === 'draw' && myTurn ? 1 : 0)}</em></button>
       <span class="ol-lab">${tileHtml(st.gosterge, null)}<small>GÖSTERGE</small></span>
       <span class="ol-lab">${tileHtml(st.okey, st.okey)}<small>OKEY</small></span>
     </div>
@@ -223,23 +236,51 @@ export function draw(game, box, call, hooks = {}) {
     ${end}
     ${playing && game.status === 'active' ? `<div class="ol-bottom">
       <button class="ol-sb" id="ok-runs">${svg('cards')}Seri diz</button>
-      <div class="ol-rack ${OU.busy ? 'busy' : ''}" id="ok-rack">${OU.slots.map((t, i) => tileHtml(t, st.okey, `${OU.sel.has(i) ? 'sel' : ''} ${t && t === OU.fresh ? 'fresh' : ''}`, `data-slot="${i}"`)).join('')}</div>
+      <div class="ol-rack ${OU.busy ? 'busy' : ''}" id="ok-rack">${OU.slots.map((t, i) => !t && OU.hold === i ? `<span class="ot back" data-slot="${i}" aria-label="Taş geliyor"></span>` : tileHtml(t, st.okey, `${OU.sel.has(i) ? 'sel' : ''} ${t && t === OU.fresh ? 'fresh' : ''}`, `data-slot="${i}"`)).join('')}</div>
       <div class="ol-col">${is101 ? `<button class="ol-sb mini ${canAct ? 'hot' : ''}" id="ok-open">${st.opened?.[mine] ? 'Per koy' : 'Elimi aç'}</button>` : ''}<button class="ol-sb" id="ok-pairs">${svg('cards')}Çift diz</button></div>
     </div>` : ''}
   </div>`;
   OU.fresh = null;
   fitBoard(box);
   if (!OU.fitBound) { OU.fitBound = true; addEventListener('resize', () => { const b = document.querySelector('.ol-screen'); if (b) fitBoard(b.parentElement); }); }
-  const redraw = () => draw(game, box, call, hooks);
+  const redraw = () => draw(OU.live?.id === game.id ? OU.live : game, box, call, hooks);
 
   // ---- olaylar
-  const run = async (action, extra) => {
+  // Hamle ekranda hemen uygulanır (kurallar sunucuyla aynı dosyadan), cevap arkadan gelir; sunucu reddederse masa eski hâline döner
+  const run = async (action, extra, slot = null) => {
     if (OU.busy) return false;
-    OU.busy = true;
-    const ok = await call(action, extra);
-    OU.busy = false;
+    OU.busy = true; OU.busyKind = action;
+    const cur = OU.live?.id === game.id ? OU.live : game;
+    if (slot != null) OU.want = slot;
+    if (action === 'draw' && extra.from === 'deck') {
+      const free = OU.want != null && !OU.slots[OU.want] ? OU.want : OU.slots.lastIndexOf(null);
+      OU.hold = OU.want = free; Ses.tileDraw();
+    } else {
+      try {
+        const s2 = JSON.parse(JSON.stringify(cur.state)), hs = [[], [], [], []], deck = Array(s2.deckCount).fill('x');
+        hs[mine] = [...OU.hand];
+        if (action === 'draw') { O.applyDraw(s2, mine, hs, deck, 'side'); Ses.tileDraw(); }
+        else if (action === 'discard') { O.applyDiscard(s2, mine, hs, deck, extra.tile, extra.groups || null); Ses.tile(); }
+        else if (action === 'open') O.applyOpen(s2, mine, hs, extra.melds);
+        else if (action === 'add') O.applyAdd(s2, mine, hs, extra.meld, extra.tiles, extra.where);
+        OU.hand = hs[mine]; OU.sel = new Set();
+        hooks.apply?.({ ...cur, state: s2, turn: cur.players[s2.turn] });
+      } catch (_) { /* kural hatası: açıklamasını sunucu verir */ }
+    }
+    let ok = false;
+    try { ok = await call(action, extra); } finally { OU.busy = false; OU.hold = null; OU.want = null; }
     if (ok) OU.sel = new Set();
+    const q = OU.queued; OU.queued = null;
+    hooks.paint?.();
+    // Taş gelirken atılmak istenen taş varsa şimdi at
+    if (ok && action === 'draw' && q && OU.hand.includes(q)) OU.discard?.(q);
     return ok;
+  };
+  OU.discard = (t) => {
+    const g = OU.live?.id === game.id ? OU.live : game;
+    if (g.status !== 'active' || g.state.turn !== mine || !t) return;
+    if (OU.busy) { if (OU.busyKind === 'draw') OU.queued = t; return; }
+    if (g.state.phase === 'discard') run('discard', { tile: t }, OU.slots.indexOf(t));
   };
   const sel = () => [...OU.sel].sort((a, b) => a - b);
   const groupsWithout = (slot) => {
@@ -254,7 +295,8 @@ export function draw(game, box, call, hooks = {}) {
   };
   const tileName = (t) => (t === st.okey ? 'okey' : t === 'F' ? 'sahte okey' : `${O.COLOR_NAME[t[0]].toLocaleLowerCase('tr-TR')} ${O.numOf(t)}`);
   const act = {
-    discard: (slot) => { const t = OU.slots[slot]; if (canAct && t) run('discard', { tile: t }); },
+    discard: (slot) => { if (playing) OU.discard(OU.slots[slot]); },
+    deck: (slot) => { if (canDraw) run('draw', { from: 'deck' }, slot); },
     finish: (slot) => {
       const t = OU.slots[slot]; if (!canAct || !t || is101) return;
       if (!confirm(`${tileName(t)} taşını desteye koyup bitirmek istiyor musun?`)) return;
@@ -264,10 +306,10 @@ export function draw(game, box, call, hooks = {}) {
       if (!canAct || !is101 || st.opened?.[mine] !== 'set') return;
       run('add', { meld: +k, tiles: slots.map((i) => OU.slots[i]), where: 'end' });
     },
-    side: (slot) => { if (!canDraw || !sideTop) return; if (is101 && !st.opened?.[mine] && !confirm('Yandan aldığın taşı bu el açarken kullanmazsan 101 ceza yazılır. Alınsın mı?')) return; OU.want = slot; run('draw', { from: 'side' }); },
+    side: (slot) => { if (!canDraw || !sideTop) return; if (is101 && !st.opened?.[mine] && !confirm('Yandan aldığın taşı bu el açarken kullanmazsan 101 ceza yazılır. Alınsın mı?')) return; run('draw', { from: 'side' }, slot); },
   };
   document.getElementById('ok-deck')?.addEventListener('click', () => {
-    if (canDraw) { run('draw', { from: 'deck' }); return; }
+    if (canDraw) { act.deck(null); return; }
     const s1 = sel(); if (s1.length === 1 && canAct && !is101) act.finish(s1[0]);
   });
   document.getElementById('ok-drop')?.addEventListener('click', () => { const s1 = sel(); if (s1.length === 1) act.discard(s1[0]); else if (canAct) toast('Atmak istediğin taşı buraya sürükle'); });
@@ -290,6 +332,7 @@ export function draw(game, box, call, hooks = {}) {
     redraw();
   });
   bindDrag(game, box, act, redraw, { canDraw, sideTop });
+  if (!OU.refit) { OU.refit = true; addEventListener('tayfa-refit', () => { const b = document.querySelector('.ol-screen'); if (b) fitBoard(b.parentElement); }); }
   hooks.bind?.();
   handFx(game);
   if (OU.entered !== game.id) {
@@ -334,11 +377,23 @@ function bindDrag(game, box, act, redraw, ctx) {
     const m = el.closest('[data-meld]'); if (m) return { kind: 'meld', k: m.dataset.meld, el: m };
     return null;
   };
+  // Desteden / yandan çekilen taş: ıstakaya değmesi yeter. Boş yere bırakılırsa oraya, dolu yere bırakılırsa en yakın boşluğa oturur
+  const drawSlot = (x, y) => {
+    const rk = scr.querySelector('#ok-rack'), g = d?.ghost?.getBoundingClientRect(); if (!rk || !g || !hit(g, rk.getBoundingClientRect())) return null;
+    let best = null, bd = Infinity;
+    rk.querySelectorAll('[data-slot]').forEach((s) => {
+      if (OU.slots[+s.dataset.slot]) return;
+      const r = s.getBoundingClientRect(), q = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+      if (q < bd) { bd = q; best = s; }
+    });
+    return best ? { kind: 'slot', i: +best.dataset.slot, el: best } : null;
+  };
   scr.addEventListener('pointerdown', (e) => {
     const slot = e.target.closest('[data-slot]');
     const side = e.target.closest('[data-side]');
     if (slot && OU.slots[+slot.dataset.slot]) d = { src: 'slot', i: +slot.dataset.slot, el: slot };
     else if (side && ctx.canDraw) d = { src: 'side', el: side };
+    else if (ctx.canDraw && e.target.closest('#ok-deck')) d = { src: 'deck', el: e.target.closest('#ok-deck') };
     else return;
     Object.assign(d, { x: e.clientX, y: e.clientY, moved: false });
     try { scr.setPointerCapture(e.pointerId); } catch (_) { /* */ }
@@ -351,32 +406,35 @@ function bindDrag(game, box, act, redraw, ctx) {
     if (!d.moved) {
       d.moved = true; OU.dragging = true;
       const r = d.el.getBoundingClientRect();
-      d.ghost = d.el.cloneNode(true); d.ghost.classList.add('ghost', 'ok-ghost'); d.ghost.classList.remove('sel');
-      Object.assign(d.ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: 90, pointerEvents: 'none', margin: 0 });
+      if (d.src === 'deck') { d.ghost = document.createElement('span'); d.ghost.className = 'ot back'; } else d.ghost = d.el.cloneNode(true);
+      d.ghost.classList.add('ghost', 'ok-ghost'); d.ghost.classList.remove('sel');
+      const gw = d.src === 'deck' ? 44 : r.width; // deste düğmesi taştan geniş olabilir
+      Object.assign(d.ghost.style, { position: 'fixed', left: `${r.left + (r.width - gw) / 2}px`, top: `${r.top}px`, width: `${gw}px`, height: `${r.height}px`, zIndex: 90, pointerEvents: 'none', margin: 0 });
       document.body.appendChild(d.ghost);
-      d.el.style.opacity = '.25';
+      if (d.src !== 'deck') d.el.style.opacity = '.25';
     }
     d.ghost.style.transform = `translate(${dx}px, ${dy - 10}px) rotate(${Math.max(-12, Math.min(12, dx / 20))}deg) scale(1.12)`;
     scr.querySelectorAll('.over').forEach((x) => x.classList.remove('over'));
-    const t = targetAt(e.clientX, e.clientY);
+    const t = d.src === 'slot' ? targetAt(e.clientX, e.clientY) : drawSlot(e.clientX, e.clientY);
     if (t && !(t.kind === 'slot' && d.src === 'slot' && t.i === d.i)) t.el.classList.add('over');
   });
   const finish = (e) => {
     if (!d) return;
-    const tEnd = d.moved ? targetAt(e.clientX, e.clientY) : null; // hayalet taş silinmeden önce
+    const tEnd = !d.moved ? null : d.src === 'slot' ? targetAt(e.clientX, e.clientY) : drawSlot(e.clientX, e.clientY); // hayalet taş silinmeden önce
     const g = d; d = null;
     g.ghost?.remove(); dragEnd();
     scr.querySelectorAll('.over').forEach((x) => x.classList.remove('over'));
     if (!g.moved) {
       if (g.src === 'side') { act.side(null); return; }
+      if (g.src === 'deck') { act.deck(null); return; }
       // dokunma: seç / bırak
       const multi = game.state.variant === '101';
       if (OU.sel.has(g.i)) OU.sel.delete(g.i); else { if (!multi) OU.sel = new Set(); OU.sel.add(g.i); }
       redraw(); return;
     }
     const t = tEnd;
-    if (g.src === 'side') {
-      if (t?.kind === 'slot' && !OU.slots[t.i]) act.side(t.i); else if (t?.kind === 'slot' || t) act.side(null); else redraw();
+    if (g.src !== 'slot') {
+      if (t) act[g.src](t.i); else redraw();
       return;
     }
     if (!t) { redraw(); return; }
@@ -405,7 +463,7 @@ function bindDrag(game, box, act, redraw, ctx) {
 // Sürükleme bitti: bekletilen masa güncellemesi varsa şimdi çiz (bırakılan hamle önce uygulanır)
 function dragEnd() {
   OU.dragging = false;
-  if (OU.pending) { const p = OU.pending; OU.pending = null; setTimeout(() => { if (!OU.dragging) draw(...p); }, 0); }
+  if (OU.pending) { const p = OU.pending; OU.pending = null; setTimeout(() => { if (!OU.dragging) draw(OU.live?.id === p[0].id ? OU.live : p[0], ...p.slice(1)); }, 0); }
 }
 // Güvenlik: ekranda asılı kalmış taş kopyası olursa parmak kalkınca temizle, soluk kalan taşı düzelt
 window.addEventListener('pointerup', () => setTimeout(() => {

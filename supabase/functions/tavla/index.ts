@@ -69,7 +69,7 @@ async function step(db: any, g: any, uid: string, action: string, body: any): Pr
       const other = g.players.find((x: string) => x !== uid)!;
       notes.push({ to: [other], title: "Tavla · yeni el", body: how === "pes"
         ? `${nameOf(lu)} eli bıraktı, ${nameOf(wu)} ${points === 2 ? "mars (2 puan)" : "1 puan"} aldı. Skor ${sc}`
-        : `${nameOf(wu)} eli aldı${points === 2 ? " (mars!)" : ""}. Skor ${sc}, sıra sende` });
+        : `${nameOf(wu)} eli aldı${points === 2 ? " (mars!)" : ""}${how === "kesin" ? ", sonuç kesindi" : ""}. Skor ${sc}${other === lu ? ", sıra sende" : ""}` });
     }
   };
 
@@ -155,8 +155,12 @@ async function step(db: any, g: any, uid: string, action: string, body: any): Pr
       if (res) {
         finishHand(p, res.points, "oyun");
       } else {
-        st.turn = 1 - p;
-        notes.push({ to: [opp], title: "Tavla · sıra sende", body: `${nameOf(uid)} oynadı` });
+        const sure = T.certainResult(st, 1 - p);
+        if (sure) finishHand(sure.winner, sure.points, "kesin");
+        else {
+          st.turn = 1 - p;
+          notes.push({ to: [opp], title: "Tavla · sıra sende", body: `${nameOf(uid)} oynadı` });
+        }
       }
     } else return R.fail("Bilinmeyen işlem");
   }

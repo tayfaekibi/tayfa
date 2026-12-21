@@ -476,6 +476,7 @@ export async function renderGame() {
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${S.gameId}` }, async ({ new: g }) => {
       if (g.kind !== 'tavla') {
+        if (isTile(g.kind) && G.game && older(g, G.game)) return; // geç gelen eski güncelleme
         const newHand = G.game?.state?.hand !== g.state?.hand || G.game?.state?.phase === 'deal';
         G.game = g;
         if (newHand || isTile(g.kind)) await loadHandFor(g);
@@ -584,6 +585,7 @@ async function reloadGame() {
   drawGame();
 }
 
+const older = (a, b) => new Date(a.updated_at).getTime() < new Date(b.updated_at).getTime();
 async function call(action, extra = {}) {
   // Önceki istek takılı kaldıysa (iPhone arka plana alınınca olabiliyor) 15 sn sonra kilidi aç
   if (G.busy && Date.now() - (G.busyAt || 0) < 15000) return false;
@@ -600,6 +602,13 @@ async function call(action, extra = {}) {
     if (data?.hata) throw new Error(data.hata);
     if (data?.pick) await loadPick();
     G.busy = false;
+    // Okey: yeni masa cevabın içinde gelir, ayrıca yüklemeye gerek yok (bu arada daha yenisi geldiyse o kalır)
+    if (data?.game && isTile(G.game?.kind) && data.game.id === G.game.id) {
+      if (!older(data.game, G.game)) { G.game = { ...G.game, ...data.game }; if (Array.isArray(data.hand)) OKU.setHand(G.game, data.hand); }
+      if (G.snd?.sig.h === G.game.state.hand) G.snd = null;
+      loadMyTurns().then(updateTabDots).catch(() => {});
+      return true;
+    }
     // Masayı arkadan tazele, oyuncuyu bekletme
     reloadGame().catch(() => {});
     loadMyTurns().then(updateTabDots).catch(() => {});
@@ -632,7 +641,7 @@ function gameMenu() {
   }
   const playing = g.players.includes(me()) && g.status === 'active';
   openSheet(`${sheetHead('Tavla')}
-    <p class="sub" style="line-height:1.5">Zarlar sunucuda atılır, hamleler kurallara göre kontrol edilir. Mars 2 sayı. Evde vurkaç yok: kendi evinde rakibi vuran taş o tur yerinden kalkamaz, evin dışında serbest. Eli kaybeden yeni ele başlar.</p>
+    <p class="sub" style="line-height:1.5">Zarlar sunucuda atılır, hamleler kurallara göre kontrol edilir. Mars 2 sayı. Evde vurkaç yok: kendi evinde rakibi vuran taş o tur yerinden kalkamaz, evin dışında serbest. Eli kaybeden yeni ele başlar. Taş toplarken öndeki hep 2-1, rakibi hep 6-6 atsa bile sonuç değişmeyecekse el kendiliğinden biter.</p>
     ${playing ? `<button class="btn block" id="g-hand-resign">Bu eli bırak (pes)</button>
       <button class="btn block danger" id="g-resign">Maçı tamamen bırak</button>` : ''}
     <button class="btn block" data-close>Kapat</button>`, () => {
@@ -718,6 +727,7 @@ function kickBot(g) {
   if (!g || g.status !== 'active' || !g.players.includes(me())) return;
   const st = g.state;
   const who = g.kind === 'tavla' ? g.players[st.turn] : g.kind === 'king' ? g.players[st.phase === 'choose' ? st.chooser : st.turn] : g.turn;
+  if (G.busy) return; // hamle yolda
   if (!isBot(who) && !(isTile(g.kind) && st.phase === 'deal')) return;
   const idle = Date.now() - new Date(g.updated_at).getTime();
   if (idle < 4000 || Date.now() - (G.kickAt || 0) < 12000) return;
@@ -744,7 +754,7 @@ function drawGame0() {
   if (isTile(g.kind)) {
     const tt = document.getElementById('g-title'); const st = g.state;
     if (tt) tt.innerHTML = `<h1>${GNAME[g.kind]}</h1><p class="small">${st.hand}. el${st.variant === '101' ? ` / ${st.hands}` : ` · ${st.start} puanla`}</p>`;
-    OKU.draw(g, box, call, { bind: () => {
+    OKU.draw(g, box, call, { apply: (n) => { G.game = n; }, paint: () => { if (S.view === 'game' && G.game?.id === g.id) drawGame(); }, bind: () => {
       document.getElementById('ok-back')?.addEventListener('click', () => goMain('game'));
       document.getElementById('ok-back2')?.addEventListener('click', () => goMain('game'));
       document.getElementById('ok-menu')?.addEventListener('click', gameMenu);
@@ -801,7 +811,8 @@ function drawGame0() {
   const complete = rolled && legal && G.done.length === legal.maxLen;
   // Toplama: bir taşın tek seçeneği toplamaksa dokunmak yeter; kalan bütün hamleler toplamaysa tek düğmeyle hepsi
   const onlyOff = (k) => { const t = next.filter((m) => String(m.from) === k); return t.length > 0 && t.every((m) => m.to === 'off'); };
-  const allOff = rolled && next.length > 0 && next.every((m) => m.to === 'off');
+  // Zarların tamamıyla taş toplanabiliyorsa (başka hamle de olsa) "Hepsini topla" çıkar
+  const offPlan = rolled && legal ? T.offPlan(legal, G.done) : null;
 
   const vi = (i) => (view === 0 ? i : 23 - i);   // ekrandaki konum → gerçek nokta
   const point = (pos, top) => {
@@ -859,7 +870,7 @@ function drawGame0() {
   else if (!rolled && st.autoPass && st.autoPass.by !== p) status = `<div class="g-status">${esc(ek(nameOf(opp), 'in'))} kırık taşı giremedi, sıra yine sende</div>
       <button class="btn primary block big" id="g-roll" ${G.busy || G.animating ? 'disabled' : ''}>${svg('dice')}Zar at</button>`;
   else if (!rolled) status = `<button class="btn primary block big" id="g-roll" ${G.busy || G.animating ? 'disabled' : ''}>${svg('dice')}Zar at</button>`;
-  else status = `${allOff && !complete ? `<button class="btn block off-all" id="g-offall" ${G.busy ? 'disabled' : ''}>Hepsini topla</button>` : ''}<div class="g-actions">
+  else status = `${offPlan && !complete ? `<button class="btn block off-all" id="g-offall" ${G.busy ? 'disabled' : ''}>Hepsini topla (${offPlan.length} taş)</button>` : ''}<div class="g-actions">
       <div class="dice">${(() => { const u = usedDice.slice(); return st.dice.map((d) => { const i = u.indexOf(d); if (i >= 0) { u.splice(i, 1); return die(d, true); } return die(d, false); }).join(''); })()}</div>
       <button class="btn small" id="g-undo" ${G.done.length ? '' : 'disabled'}>Geri al</button>
       <button class="btn small primary" id="g-send" ${complete && !G.busy ? '' : 'disabled'}>${complete ? 'Hamleyi gönder' : `${legal.maxLen - G.done.length} hamle kaldı`}</button>
@@ -922,12 +933,8 @@ function drawGame0() {
   document.getElementById('g-again')?.addEventListener('click', rematch);
   if (!rolled || G.view0) return;
   document.getElementById('g-offall')?.addEventListener('click', () => {
-    const done = G.done.slice();
-    for (;;) {
-      const nx = T.nextSteps(legal, done);
-      if (!nx.length || !nx.every((m) => m.to === 'off')) break;
-      done.push(nx.slice().sort((x, y) => y.die - x.die)[0]);
-    }
+    if (!offPlan) return;
+    const done = G.done.concat(offPlan);
     const n0 = G.done.length;
     G.done = done; G.sel = null; drawGame(); localSnd(n0);
   });
@@ -965,7 +972,8 @@ function soundDiff(g) {
   let sig = {};
   if (isCard(g.kind)) sig = { h: st.hand, t: (st.trick || []).length, d: st.tricksDone || 0 };
   else if (isTile(g.kind)) sig = { h: st.hand, n: (st.discards || []).reduce((a, x) => a + (x?.length || 0), 0), ph: st.phase, tu: st.turn };
-  const prev = G.snd; G.snd = { id: g.id, sig, mine, at: g.updated_at };
+  const prev = G.snd; if (isTile(g.kind) && G.busy && prev?.id === g.id && prev.sig.h === sig.h) { G.snd = { id: g.id, sig, mine, at: g.updated_at }; return; } // kendi hamlemin sesi dokununca çaldı
+  G.snd = { id: g.id, sig, mine, at: g.updated_at };
   if (!prev || prev.id !== g.id || prev.at === g.updated_at) return;
   const a = prev.sig;
   if (isCard(g.kind)) {
@@ -1126,7 +1134,7 @@ function showWinOv(g, p, lh) {
   const loser = nameOf(g.players[1 - lh.winner]).split(' ')[0];
   const list = lh.match ? MATCH_TAUNTS : HAND_TAUNTS;
   const title = lh.match ? (won ? 'Maçı kazandın! 🏆' : `${esc(wName)} maçı kazandı`) : (won ? 'Eli aldın! 🎉' : `El ${esc(ek(wName, 'in'))}`);
-  const sub = lh.how === 'pes' ? (lh.points === 2 ? 'Pes · mars kabul' : 'Rakip eli bıraktı') : lh.points === 2 ? 'Mars! 2 puan' : '1 puan';
+  const sub = lh.how === 'kesin' ? `Kesin kazandı · zarlar ne gelirse gelsin sonuç değişmiyordu${lh.points === 2 ? ' · mars, 2 puan' : ''}` : lh.how === 'pes' ? (lh.points === 2 ? 'Pes · mars kabul' : 'Rakip eli bıraktı') : lh.points === 2 ? 'Mars! 2 puan' : '1 puan';
   const ov = document.createElement('div');
   ov.className = `win-ov ${won ? 'won' : 'lost'} ${lh.match ? 'match' : ''}`; ov.id = 'win-ov'; ov.dataset.key = `${g.id}|${lh.hand}|${lh.match ? 'm' : 'h'}`;
   ov.innerHTML = `<div class="win-card">

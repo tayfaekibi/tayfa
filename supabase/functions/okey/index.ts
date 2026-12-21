@@ -34,13 +34,18 @@ const R = { fail: (msg: string, status = 400) => ({ ok: false, hata: msg, status
 const label = (t: string) => (t === "F" ? "sahte okey" : `${O.COLOR_NAME[t[0] as "R"].toLocaleLowerCase("tr-TR")} ${t.slice(1)}`);
 
 async function loadHands(db: any, g: any) {
-  const { data: hs } = await db.from("king_hands").select("seat, cards").eq("game_id", g.id);
-  const { data: dk } = await db.from("okey_deck").select("tiles").eq("game_id", g.id).maybeSingle();
+  const [{ data: hs }, { data: dk }] = await Promise.all([
+    db.from("king_hands").select("seat, cards").eq("game_id", g.id),
+    db.from("okey_deck").select("tiles").eq("game_id", g.id).maybeSingle(),
+  ]);
   return { hands: [0, 1, 2, 3].map((k) => [...((hs ?? []).find((h: any) => h.seat === k)?.cards ?? [])]), deck: [...(dk?.tiles ?? [])] };
 }
 
 async function step(db: any, g: any, uid: string, action: string, body: any, role = "member"): Promise<any> {
-  const { data: mem } = await db.from("members").select("user_id, display_name").eq("group_id", g.group_id).in("user_id", g.players);
+  const [{ data: mem }, loaded] = await Promise.all([
+    db.from("members").select("user_id, display_name").eq("group_id", g.group_id).in("user_id", g.players),
+    loadHands(db, g),
+  ]);
   const nameOf = (id: string) => (AI.BOT_NAMES as any)[id] ?? mem?.find((m: any) => m.user_id === id)?.display_name ?? "Oyuncu";
   const first = (id: string) => nameOf(id).split(" ")[0];
   if (g.status !== "active") return R.fail("Oyun bitti");
@@ -49,7 +54,7 @@ async function step(db: any, g: any, uid: string, action: string, body: any, rol
   const seat = g.players.indexOf(uid);
   const notes: { to: string[]; title: string; body: string }[] = [];
   let system: string | null = null;
-  let { hands, deck } = await loadHands(db, g);
+  let { hands, deck } = loaded;
   let dealt = false;
   const touched = new Set<number>();
 
@@ -102,18 +107,20 @@ async function step(db: any, g: any, uid: string, action: string, body: any, rol
   if (!upd?.length) return R.fail("Oyun bu arada değişti, yeniden dene", 409);
   g.updated_at = now;
 
-  if (dealt) {
-    for (let i = 0; i < 4; i++) await db.from("king_hands").upsert({ game_id: g.id, seat: i, user_id: g.players[i], cards: hands[i] });
-  } else for (const i of touched) await db.from("king_hands").update({ cards: hands[i] }).eq("game_id", g.id).eq("seat", i);
-  if (dealt || action === "draw" || action === "discard") await db.from("okey_deck").upsert({ game_id: g.id, tiles: deck });
+  // Kalan yazmalar birbirini beklemez (taş atınca deste değişmez, yazılmaz)
+  const w: any[] = [];
+  if (dealt) for (let i = 0; i < 4; i++) w.push(db.from("king_hands").upsert({ game_id: g.id, seat: i, user_id: g.players[i], cards: hands[i] }));
+  else for (const i of touched) w.push(db.from("king_hands").update({ cards: hands[i] }).eq("game_id", g.id).eq("seat", i));
+  if (dealt || action === "draw") w.push(db.from("okey_deck").upsert({ game_id: g.id, tiles: deck }));
   for (const n of notes) {
     n.to = n.to.filter((x: string) => !AI.isBot(x) && x !== uid);
     if (!n.to.length) continue;
-    await db.from("notify_queue").insert({ user_ids: n.to, title: n.title, body: n.body, url: `./#oyun/${g.id}`, tag: `okey-${g.id}` });
+    w.push(db.from("notify_queue").insert({ user_ids: n.to, title: n.title, body: n.body, url: `./#oyun/${g.id}`, tag: `okey-${g.id}` }));
   }
+  for (const r of await Promise.all(w)) if (r?.error) console.error("okey yazma", r.error.message);
   // Maç sonuçları artık genel sohbete yazılmaz
   void system;
-  return { ok: true };
+  return { ok: true, hand: seat >= 0 ? hands[seat] : null };
 }
 
 // Botlar: her adım ayrı kaydedilir. Hesap süresi sınırlı: uzun sürerse durur, uygulama yeniden dürter.
@@ -149,12 +156,13 @@ Deno.serve(async (req) => {
   try {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-    const { data: u, error: ue } = await db.auth.getUser(token);
-    if (ue || !u?.user) return fail("Giriş gerekli", 401);
-    const uid = u.user.id;
     const body = await req.json().catch(() => ({}));
     const { action, game_id } = body as { action: string; game_id: string };
-    const { data: g, error: ge } = await db.from("games").select("*").eq("id", game_id).single();
+    const [{ data: u, error: ue }, { data: g, error: ge }] = await Promise.all([
+      db.auth.getUser(token), db.from("games").select("*").eq("id", game_id).single(),
+    ]);
+    if (ue || !u?.user) return fail("Giriş gerekli", 401);
+    const uid = u.user.id;
     if (ge || !g) return fail("Oyun bulunamadı", 404);
     if (g.kind !== "okey" && g.kind !== "okey101") return fail("Bu oyun Okey değil");
     if (g.status !== "active") return fail("Oyun bitti");
@@ -166,14 +174,17 @@ Deno.serve(async (req) => {
       const { data: g2 } = await db.from("games").select("*").eq("id", game_id).single();
       Object.assign(g, g2);
     }
+    let out: any = {};
     if (action !== "bot" && action !== "deal") {
       const r = await step(db, g, uid, action, body, me.role);
       if (!r.ok) return fail(r.hata, r.status);
+      // Yeni masa ve yalnız oyuncunun kendi eli: uygulama ayrıca yüklemek zorunda kalmaz
+      if (r.hand) out = { game: { id: g.id, state: structuredClone(g.state), status: g.status, winner: g.winner ?? null, turn: g.status === "active" ? g.players[g.state.turn] : null, updated_at: g.updated_at }, hand: r.hand };
     }
     const bg = botLoop(db, g.id).catch((e) => console.error(e));
     // @ts-ignore: Supabase Edge Runtime
     if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) EdgeRuntime.waitUntil(bg); else await bg;
-    return json({ ok: true });
+    return json({ ok: true, ...out });
   } catch (e) {
     return fail(String(e), 500);
   }
