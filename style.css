@@ -3152,3 +3152,26 @@ body.kb-open .snap-prev { max-height: 26vh; }
   .v101 .ol-mid .ol-lab .ot { transform: scale(.72); margin-top: -14px; }
   .v101 .ol-board { right: calc(22px + 140px + 110px + env(safe-area-inset-right)); }
 }
+/* 3.63: per masası JS ile yan oyuncuların arasına oturur; taşlar --mt ile küçülür, kaydırma yok */
+.v101 .ol-board { --mt: 20px; }
+.v101 .ol-board .ob-half { flex-basis: 0; min-width: 92px; }
+.v101 .ol-board .ob-l { overflow: hidden; gap: 3px 4px; }
+.v101 .ol-board .ob-l .ot.xs { width: var(--mt); height: calc(var(--mt) * 1.4); border-radius: calc(var(--mt) * .2); }
+.v101 .ol-board .ob-l .ot.xs b { font-size: calc(var(--mt) * .6); margin-top: calc(var(--mt) * .18); }
+.v101 .ol-board .ob-l .ot.xs i { width: calc(var(--mt) * .24); height: calc(var(--mt) * .24); margin-top: calc(var(--mt) * .08); }
+.v101 .ol-board .ol-meld small { max-height: calc(var(--mt) * 1.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(7.5px, calc(var(--mt) * .38)); }
+.v101 .ol-board.tight .ob-l { gap: 2px 3px; } .v101 .ol-board.tight .ol-meld { padding: 1px 3px 1px 1px; }
+.v101 .ol-seat .ol-nm b { display: block; max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v101 .ol-seat.left .ol-nm, .v101 .ol-seat.right .ol-nm { max-width: 96px; }
+.v101 .ol-seat.left .ol-nm small, .v101 .ol-seat.right .ol-nm small { white-space: normal; line-height: 1.2; }
+.ol-sum { flex-shrink: 0; font-style: normal; white-space: nowrap; background: rgba(0,0,0,.32); color: #E7F4EC; border-radius: 12px; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+.ol-sum b { color: #FFD27A; font-size: 13px; }
+/* Dar/basık yatay ekranlarda (Android, iPhone SE) yan oyuncular dikey: masa için yer açılır */
+@media (max-width: 820px) {
+  .v101 .ol-seat.left, .v101 .ol-seat.right { flex-direction: column; gap: 3px; text-align: center; top: calc(52px + env(safe-area-inset-top)); max-width: 96px; }
+  .v101 .ol-seat.left .ol-nm, .v101 .ol-seat.right .ol-nm { align-items: center; max-width: 96px; }
+  .v101 .ol-seat .ol-nm b { max-width: 92px; } .v101 .ol-seat .ol-nm small { font-size: 9.5px; }
+  .v101 .ol-seat.right .ol-dis { display: none; }
+  .v101 .ol-seat .rd-tag { margin: 0 auto; max-width: 92px; }
+  .v101 .ol-sum { padding: 3px 7px; font-size: 10px; } .v101 .ol-sum b { font-size: 12px; }
+}

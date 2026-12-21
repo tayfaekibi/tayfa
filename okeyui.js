@@ -70,6 +70,25 @@ function arrangePairs(g) {
   toast(`${p.pairs.length} çift dizildi`);
 }
 // Istakadaki gruplar (boşluk ve satır sonu ayırır)
+// 101 per masası: yan oyuncuların arasına oturur, taşlar kaydırma gerekmeyecek kadar küçülür
+function fitBoard(box) {
+  const b = box.querySelector('.ol-board'), scr = box.querySelector('.ol-screen');
+  if (!b || !scr) return;
+  const sr = scr.getBoundingClientRect();
+  const L = box.querySelector('.ol-seat.left'), R = box.querySelector('.ol-seat.right'), M = box.querySelector('.ol-mid');
+  if (M && R) M.style.right = `${Math.round(sr.right - R.getBoundingClientRect().left + 4)}px`; // deste sütunu sağ oyuncuya yaslanır
+  const lx = (L ? L.getBoundingClientRect().right : sr.left + 8) - sr.left + 8;
+  let rx = sr.right - 8;
+  if (M) rx = Math.min(rx, M.getBoundingClientRect().left - 6);
+  if (R) rx = Math.min(rx, R.getBoundingClientRect().left - 6);
+  b.style.left = `${Math.round(lx)}px`; b.style.right = `${Math.round(sr.right - rx)}px`;
+  const ls = [...b.querySelectorAll('.ob-l')];
+  const fits = () => ls.every((l) => l.scrollHeight <= l.clientHeight + 1 && l.scrollWidth <= l.clientWidth + 1);
+  let px = 27;
+  for (; px > 11; px--) { b.style.setProperty('--mt', `${px}px`); if (fits()) break; }
+  b.classList.toggle('tight', px < 17);
+}
+
 function rackGroups() {
   const out = []; let cur = [];
   for (let i = 0; i < SLOTS; i++) {
@@ -130,13 +149,16 @@ export function draw(game, box, call, hooks = {}) {
       ${dis && pos !== 'left' ? `<span class="ol-dis">${tileHtml(dis, st.okey, 'xs')}</span>` : ''}</div>`;
   };
   // 101: ortada geniş per masası — solda seriler, sağda çiftler (üstünde kim kaç çift açtı)
-  const mh = (m) => `<span class="ol-meld ${m.kind === 'pair' ? 'pair' : ''}" data-meld="${m.k}"><small>${f(game.players[m.by])}</small>${m.tiles.map((t) => tileHtml(t, st.okey, 'xs')).join('')}</span>`;
+  // Perler sahibine göre sıralı; ad yalnız o kişinin ilk perinde yazar (yer kazanmak için)
+  const mh = (m, j, arr) => `<span class="ol-meld ${m.kind === 'pair' ? 'pair' : ''}" data-meld="${m.k}">${j === 0 || arr[j - 1].by !== m.by ? `<small>${f(game.players[m.by])}</small>` : ''}${m.tiles.map((t) => tileHtml(t, st.okey, 'xs')).join('')}</span>`;
   const allM = (st.melds || []).map((m, k) => ({ ...m, k }));
-  const runsM = allM.filter((m) => m.kind !== 'pair'), pairsM = allM.filter((m) => m.kind === 'pair');
+  const byOwner = (a, b) => a.by - b.by || a.k - b.k;
+  const runsM = allM.filter((m) => m.kind !== 'pair').sort(byOwner), pairsM = allM.filter((m) => m.kind === 'pair').sort(byOwner);
   const pairCnt = [0, 1, 2, 3].map((i) => [i, pairsM.filter((m) => m.by === i).length]).filter(([, n]) => n);
+  const tc = (ms) => ms.reduce((n, m) => n + m.tiles.length + 1, 0);
   const melds = is101 ? `<div class="ol-board">
-      <div class="ob-half"><div class="ob-h"><b>SERİLER</b><span class="ob-t">${st.hand}. el / ${st.hands}</span></div><div class="ob-l">${runsM.map(mh).join('') || '<em>Açılan seri yok</em>'}</div></div>
-      <div class="ob-half pr"><div class="ob-h"><b>ÇİFTLER</b>${pairCnt.map(([i, n]) => `<span class="ob-c">${f(game.players[i])} <b>${n}</b></span>`).join('')}</div><div class="ob-l">${pairsM.map(mh).join('') || '<em>Açılan çift yok</em>'}</div></div>
+      <div class="ob-half" style="flex-grow:${Math.max(6, tc(runsM))}"><div class="ob-h"><b>SERİLER</b><span class="ob-t">${st.hand}. el / ${st.hands}</span></div><div class="ob-l">${runsM.map(mh).join('') || '<em>Açılan seri yok</em>'}</div></div>
+      <div class="ob-half pr" style="flex-grow:${Math.max(6, tc(pairsM))}"><div class="ob-h"><b>ÇİFTLER</b>${pairCnt.map(([i, n]) => `<span class="ob-c">${f(game.players[i])} <b>${n}</b></span>`).join('')}</div><div class="ob-l">${pairsM.map(mh).join('') || '<em>Açılan çift yok</em>'}</div></div>
     </div>` : '';
   // Biri elini açınca üstte kısa duyuru: "Poyraz 5 çift açtı" / "Kaptan 104 ile açtı"
   if (is101) {
@@ -158,13 +180,17 @@ export function draw(game, box, call, hooks = {}) {
     const sets = gs.filter((g) => g.length >= 3 && O.meldInfo(g, st.okey).ok);
     const v = sets.reduce((n, g) => n + O.meldInfo(g, st.okey).value, 0);
     if (st.opened?.[mine]) return st.opened[mine] === 'pair' ? `${pairs} çift hazır` : `${sets.length} per hazır`;
-    return `Istakada <b>${v}</b>/101${pairs >= 3 ? ` · ${pairs} çift` : ''}`;
+    return v >= 101 || pairs >= 5 ? '<b>açabilirsin</b>' : '';
   };
+  // Elde toplam: herkes yalnız kendi ıstakasını görür (okey sayılmaz, sahte okey okeyin sayısı)
+  const handSum = () => OU.slots.reduce((n, t) => n + (!t || t === st.okey ? 0 : t === 'F' ? O.numOf(st.okey) : O.numOf(t)), 0);
+  const perSum = () => rackGroups().filter((g) => g.length >= 3 && O.meldInfo(g, st.okey).ok).reduce((n, g) => n + O.meldInfo(g, st.okey).value, 0);
+  const sumHtml = () => `<em class="ol-sum">Elde <b>${handSum()}</b>${is101 && !st.opened?.[mine] ? ` · Per <b>${perSum()}</b>` : ''}</em>`;
   let hint = '';
   if (playing && game.status === 'active' && myTurn) {
     const hp = '<span class="hp">Sıra sende · </span>'; // dar ekranda yer açmak için gizlenir
     hint = canDraw ? `${hp}<b>desteden çek ya da yandakini al</b>`
-      : is101 ? `${hp}<b>taşı at</b> · ${rackSum()}` : `${hp}<b>bir taş at</b>`;
+      : is101 ? `${hp}<b>taşı at</b>${(() => { const r = rackSum(); return r ? ` · ${r}` : ''; })()}` : `${hp}<b>bir taş at</b>`;
   }
   const { unread } = Sohbet.gameChatSummary();
   const muted = Sohbet.isTableMuted();
@@ -190,7 +216,7 @@ export function draw(game, box, call, hooks = {}) {
       <button class="ol-cb sm ${muted ? 'off' : ''}" id="ok-mute" aria-label="${muted ? 'Masa mesajlarının sesini aç' : 'Masa mesajlarını sessize al'}">${svg(muted ? 'bellOff' : 'bell')}</button></div>
     ${playing ? `<div class="ol-strip">
       <div class="ol-side ${canDraw && sideTop ? 'can' : ''}" id="ok-side" aria-label="Solundaki oyuncunun attığı taş">${sideTop ? tileHtml(sideTop, st.okey, '', 'data-side="1"') : tileHtml(null)}</div>
-      <div class="ol-me">${avatar(nameOf(me()), me())}<span>Sen · <b>${st.score[mine]}</b>${is101 && st.opened?.[mine] ? ' · açtın' : ''}</span></div>
+      <div class="ol-me">${avatar(nameOf(me()), me())}<span>Sen · <b>${st.score[mine]}</b>${is101 && st.opened?.[mine] ? ' · açtın' : ''}</span>${game.status === 'active' ? sumHtml() : ''}</div>
       <div class="ol-hint-w">${hint ? `<div class="ol-hint">${hint}</div>` : ''}</div>
       <button class="ol-drop ${canAct ? 'can' : ''}" id="ok-drop" aria-label="Taş at: taşı buraya sürükle">${myTop ? tileHtml(myTop, st.okey) : tileHtml(null)}</button>
     </div>` : ''}
@@ -202,6 +228,8 @@ export function draw(game, box, call, hooks = {}) {
     </div>` : ''}
   </div>`;
   OU.fresh = null;
+  fitBoard(box);
+  if (!OU.fitBound) { OU.fitBound = true; addEventListener('resize', () => { const b = document.querySelector('.ol-screen'); if (b) fitBoard(b.parentElement); }); }
   const redraw = () => draw(game, box, call, hooks);
 
   // ---- olaylar

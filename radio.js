@@ -11,6 +11,19 @@ const PIN = ['trt fm', 'trt türkü', 'trt nağme', 'trt radyo 1', 'trt radyo 3'
   'metro fm', 'best fm', 'radyo fenomen', 'fenomen', 'number1', 'number one', 'virgin radio', 'radyo viva', 'show radyo', 'slow türk', 'pal fm', 'pal nostalji',
   'radyo seymen', 'alem fm', 'radyo d', 'radyo 7', 'açık radyo', 'radyo eksen'];
 
+// Rehberdeki adresi bozuk/süreli olabilen istasyonlar için resmi yayın adresleri; sırayla denenir, en son rehberdeki adres
+const FIXED = [
+  { key: 'kral fm', name: 'Kral FM', urls: ['https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8', 'https://ssldyg.radyotvonline.com/smil/smil:kralfm.smil/playlist.m3u8'] },
+  { key: 'kral pop', name: 'Kral Pop', urls: ['https://ssldyg.radyotvonline.com/smil/smil:kralpop.smil/playlist.m3u', 'https://dygedge2.radyotvonline.net/kralpop/playlist.m3u8'] },
+];
+const fixedOf = (name) => { const n = norm(name); return FIXED.find((f) => n === f.key || n === `${f.key} radyo` || n === `${f.key} radio`); };
+const urlsFor = (st) => [...new Set([...(fixedOf(st.name)?.urls || []), st.url].filter(Boolean))];
+const withFixed = (list) => {
+  const out = [...list];
+  FIXED.forEach((f) => { if (!out.some((x) => fixedOf(x.name) === f)) out.push({ id: `fix-${f.key}`, name: f.name, url: f.urls[0], tags: 'pop', votes: 0 }); });
+  return out.sort((a, b) => pinIdx(a.name) - pinIdx(b.name) || b.votes - a.votes);
+};
+
 export const state = () => ({ station: R.station, playing: R.playing, loading: R.loading });
 export function onChange(fn) { R.subs.add(fn); return () => R.subs.delete(fn); }
 const emit = () => { R.subs.forEach((f) => { try { f(); } catch (_) { /* */ } }); paintAll(); shareTrack(); };
@@ -36,7 +49,7 @@ export async function stations() {
   if (R.list) return R.list;
   try {
     const c = JSON.parse(localStorage.getItem(CACHE) || 'null');
-    if (c && Date.now() - c.at < 24 * 3600e3 && c.list?.length) { R.list = c.list; return R.list; }
+    if (c && Date.now() - c.at < 24 * 3600e3 && c.list?.length) { R.list = withFixed(c.list); return R.list; }
   } catch (_) { /* */ }
   const raw = await fetchList();
   const seen = new Set();
@@ -49,7 +62,7 @@ export async function stations() {
     list.push({ id: s.stationuuid, name: name.slice(0, 60), url, tags: String(s.tags || '').split(',').slice(0, 2).join(', '), votes: s.clickcount || 0 });
   }
   list.sort((a, b) => pinIdx(a.name) - pinIdx(b.name) || b.votes - a.votes);
-  R.list = list.slice(0, 160);
+  R.list = withFixed(list.slice(0, 160));
   try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), list: R.list })); } catch (_) { /* */ }
   return R.list;
 }
@@ -62,7 +75,8 @@ function ensureAudio() {
   a.addEventListener('pause', () => { R.playing = false; R.loading = false; emit(); });
   a.addEventListener('waiting', () => { R.loading = true; emit(); });
   a.addEventListener('error', () => {
-    if (!R.station) return;
+    if (!R.station || !a.getAttribute('src')) return;
+    if (R.alt?.length) { a.src = R.alt.shift(); a.play().catch(() => { /* error olayı sıradakine geçer */ }); return; } // sıradaki yayın adresi
     R.playing = false; R.loading = false; emit();
     toast(`${R.station.name} şu an çalmıyor, başka bir istasyon dene`, 3500);
   });
@@ -82,9 +96,11 @@ export function play(st) {
   const a = ensureAudio();
   R.station = st;
   try { localStorage.setItem(LAST, JSON.stringify(st)); } catch (_) { /* */ }
-  a.src = st.url;
+  const urls = urlsFor(st);
+  R.alt = urls.slice(1);
+  a.src = urls[0];
   R.loading = true; emit();
-  a.play().catch(() => { R.loading = false; emit(); toast('Radyo açılamadı, tekrar dene'); });
+  a.play().catch((e) => { if (e?.name === 'NotAllowedError' || !R.alt?.length) { R.loading = false; emit(); toast('Radyo açılamadı, tekrar dene'); } });
   mediaSession();
 }
 export function resume() { if (!R.station) return openPicker(); if (!R.audio || !R.audio.src) return play(R.station); R.loading = true; emit(); R.audio.play().catch(() => play(R.station)); }
