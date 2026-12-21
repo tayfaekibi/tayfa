@@ -129,7 +129,29 @@ export function draw(game, box, call, hooks = {}) {
       <span class="ol-nm"><b>${f(u)}</b><small>${st.score[i]} ${is101 ? 'ceza' : 'puan'}${is101 && st.opened?.[i] ? ` · ${st.opened[i] === 'pair' ? 'çift açtı' : 'açtı'}` : ''}</small></span>
       ${dis && pos !== 'left' ? `<span class="ol-dis">${tileHtml(dis, st.okey, 'xs')}</span>` : ''}</div>`;
   };
-  const melds = is101 && (st.melds || []).length ? `<div class="ol-melds">${st.melds.map((m, k) => `<span class="ol-meld ${m.kind === 'pair' ? 'pair' : ''}" data-meld="${k}"><small>${f(game.players[m.by])}</small>${m.tiles.map((t) => tileHtml(t, st.okey, 'xs')).join('')}</span>`).join('')}</div>` : '';
+  // 101: ortada geniş per masası — solda seriler, sağda çiftler (üstünde kim kaç çift açtı)
+  const mh = (m) => `<span class="ol-meld ${m.kind === 'pair' ? 'pair' : ''}" data-meld="${m.k}"><small>${f(game.players[m.by])}</small>${m.tiles.map((t) => tileHtml(t, st.okey, 'xs')).join('')}</span>`;
+  const allM = (st.melds || []).map((m, k) => ({ ...m, k }));
+  const runsM = allM.filter((m) => m.kind !== 'pair'), pairsM = allM.filter((m) => m.kind === 'pair');
+  const pairCnt = [0, 1, 2, 3].map((i) => [i, pairsM.filter((m) => m.by === i).length]).filter(([, n]) => n);
+  const melds = is101 ? `<div class="ol-board">
+      <div class="ob-half"><div class="ob-h"><b>SERİLER</b><span class="ob-t">${st.hand}. el / ${st.hands}</span></div><div class="ob-l">${runsM.map(mh).join('') || '<em>Açılan seri yok</em>'}</div></div>
+      <div class="ob-half pr"><div class="ob-h"><b>ÇİFTLER</b>${pairCnt.map(([i, n]) => `<span class="ob-c">${f(game.players[i])} <b>${n}</b></span>`).join('')}</div><div class="ob-l">${pairsM.map(mh).join('') || '<em>Açılan çift yok</em>'}</div></div>
+    </div>` : '';
+  // Biri elini açınca üstte kısa duyuru: "Poyraz 5 çift açtı" / "Kaptan 104 ile açtı"
+  if (is101) {
+    const key = `${game.id}:${st.hand}`, prevO = OU.openSeen?.key === key ? OU.openSeen.o : null;
+    const now = [0, 1, 2, 3].map((i) => st.opened?.[i] || null);
+    if (prevO) now.forEach((o, i) => {
+      if (o && !prevO[i] && i !== mine) {
+        const mine2 = allM.filter((m) => m.by === i);
+        const txt = o === 'pair' ? `${f(game.players[i])}, ${mine2.length} çift açtı` : `${f(game.players[i])}, ${mine2.reduce((n, m) => n + (O.meldInfo(m.tiles, st.okey).value || 0), 0)} ile açtı`;
+        OU.news = { txt, until: Date.now() + 4500 };
+      }
+    });
+    OU.openSeen = { key, o: now };
+  }
+  const news = OU.news && OU.news.until > Date.now() ? `<div class="ol-news">${OU.news.txt}</div>` : '';
   const rackSum = () => {
     const gs = rackGroups();
     const pairs = gs.filter((g) => g.length === 2 && O.pairInfo(g, st.okey).ok).length;
@@ -163,7 +185,7 @@ export function draw(game, box, call, hooks = {}) {
       <span class="ol-lab">${tileHtml(st.gosterge, null)}<small>GÖSTERGE</small></span>
       <span class="ol-lab">${tileHtml(st.okey, st.okey)}<small>OKEY</small></span>
     </div>
-    ${melds}
+    ${melds}${news}
     <div class="ol-chat"><button class="ol-cb" id="ok-chat" aria-label="Masa sohbeti">${svg('chat')}${unread ? `<b>${unread}</b>` : ''}</button>
       <button class="ol-cb sm ${muted ? 'off' : ''}" id="ok-mute" aria-label="${muted ? 'Masa mesajlarının sesini aç' : 'Masa mesajlarını sessize al'}">${svg(muted ? 'bellOff' : 'bell')}</button></div>
     ${playing ? `<div class="ol-strip">
@@ -256,7 +278,26 @@ export function leave() { document.body.classList.remove('okey-mode'); }
 function bindDrag(game, box, act, redraw, ctx) {
   const scr = box.querySelector('.ol-screen'); if (!scr) return;
   let d = null;
+  // Atma alanı, deste ve masadaki perler için taşın herhangi bir noktasının değmesi yeter (parmak ıstakanın
+  // üstündeyken hariç: ıstakada dizerken yanlışlıkla atılmasın). Istakadaki yerler parmağın altına göre bulunur.
+  const hit = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const overlapTarget = (x, y) => {
+    const g = d?.ghost?.getBoundingClientRect(); if (!g) return null;
+    const rack = scr.querySelector('#ok-rack')?.getBoundingClientRect();
+    if (rack && x >= rack.left && x <= rack.right && y >= rack.top && y <= rack.bottom) return null;
+    const drop = scr.querySelector('#ok-drop'), deck = scr.querySelector('#ok-deck');
+    if (drop && hit(g, drop.getBoundingClientRect())) return { kind: 'drop', el: drop };
+    if (deck && hit(g, deck.getBoundingClientRect())) return { kind: 'deck', el: deck };
+    let best = null, area = 0;
+    scr.querySelectorAll('[data-meld]').forEach((m) => {
+      const r = m.getBoundingClientRect(); if (!hit(g, r)) return;
+      const a = (Math.min(g.right, r.right) - Math.max(g.left, r.left)) * (Math.min(g.bottom, r.bottom) - Math.max(g.top, r.top));
+      if (a > area) { area = a; best = { kind: 'meld', k: m.dataset.meld, el: m }; }
+    });
+    return best;
+  };
   const targetAt = (x, y) => {
+    if (d?.src === 'slot') { const o = overlapTarget(x, y); if (o) return o; }
     const el = document.elementFromPoint(x, y);
     if (!el) return null;
     const slot = el.closest('[data-slot]'); if (slot) return { kind: 'slot', i: +slot.dataset.slot, el: slot };
@@ -294,6 +335,7 @@ function bindDrag(game, box, act, redraw, ctx) {
   });
   const finish = (e) => {
     if (!d) return;
+    const tEnd = d.moved ? targetAt(e.clientX, e.clientY) : null; // hayalet taş silinmeden önce
     const g = d; d = null;
     g.ghost?.remove(); dragEnd();
     scr.querySelectorAll('.over').forEach((x) => x.classList.remove('over'));
@@ -304,7 +346,7 @@ function bindDrag(game, box, act, redraw, ctx) {
       if (OU.sel.has(g.i)) OU.sel.delete(g.i); else { if (!multi) OU.sel = new Set(); OU.sel.add(g.i); }
       redraw(); return;
     }
-    const t = targetAt(e.clientX, e.clientY);
+    const t = tEnd;
     if (g.src === 'side') {
       if (t?.kind === 'slot' && !OU.slots[t.i]) act.side(t.i); else if (t?.kind === 'slot' || t) act.side(null); else redraw();
       return;

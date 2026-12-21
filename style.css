@@ -3105,3 +3105,50 @@ body.kb-open .snap-prev { max-height: 26vh; }
 .auth .kv-q { padding: 10px 11px; } .auth .kv-q p { font-size: 12px; }
 .kvkk .check { width: auto; height: auto; border: 0; border-radius: 0; display: flex; gap: 10px; align-items: flex-start; justify-content: flex-start; background: none; font-size: 13px; line-height: 1.45; }
 .qz-warn { margin: 8px 0 12px; padding: 9px 11px; border-radius: 12px; background: rgba(224,96,63,.13); font-size: 12.5px; line-height: 1.45; }
+/* 3.62: 101 masası — ortada geniş per masası (seriler | çiftler), deste ve gösterge sağ sütunda, karşıdaki oyuncu üst sırada */
+.v101 .ol-title { display: none; }
+.v101 .ol-seat.top { top: calc(6px + env(safe-area-inset-top)); }
+.v101 .ol-seat.top .ol-avw .av { width: 32px; height: 32px; }
+.v101 .ol-board { position: absolute; left: calc(21% + 4px); right: calc(21% + 104px); top: calc(50px + env(safe-area-inset-top)); bottom: calc(var(--ok-b) + var(--ok-rh) + 68px); display: flex; gap: 6px; z-index: 3; }
+.ob-half { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 12px; padding: 4px 6px 6px; border: 1px solid rgba(255,255,255,.12);
+  background: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px) 0 0 / 14px 14px, linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px) 0 0 / 14px 14px, rgba(6,36,24,.5); }
+.ob-h { flex: none; height: 17px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; }
+.ob-h > b { font-size: 9px; font-weight: 800; letter-spacing: .7px; color: #BFE0CD; }
+.ob-t { margin-left: auto; font-size: 9.5px; font-weight: 700; color: #E7F4EC; opacity: .75; }
+.ob-c { font-size: 9.5px; font-weight: 700; color: #FFF; background: rgba(0,0,0,.28); border-radius: 7px; padding: 1px 6px; } .ob-c b { color: #FFD27A; }
+.ob-l { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px 5px; overflow-y: auto; scrollbar-width: none; }
+.ob-l::-webkit-scrollbar { display: none; }
+.ob-l em { margin: auto; font-style: normal; font-size: 10.5px; color: rgba(255,255,255,.32); }
+.ob-l .ol-meld { padding: 2px 4px 2px 2px; }
+.v101 .ol-mid { left: auto; right: calc(21% + 4px); top: calc(52px + env(safe-area-inset-top)); transform: none; width: 92px; flex-wrap: wrap; justify-content: center; gap: 4px 6px; align-items: flex-end; }
+.v101 .ol-mid .ol-deck { flex-basis: 100%; display: flex; justify-content: center; }
+.v101 .ol-mid .ol-deck span { left: 24px; right: 24px; }
+.v101 .ol-mid .ol-lab .ot { transform: scale(.82); transform-origin: bottom center; margin-top: -8px; }
+.v101 .ol-mid .ol-lab small { font-size: 8px; }
+.ol-news { position: absolute; left: 50%; top: calc(54px + env(safe-area-inset-top)); z-index: 7; padding: 6px 14px; border-radius: 14px; white-space: nowrap; pointer-events: none;
+  background: linear-gradient(90deg, #13324B, #1E4D6E); color: #FFF; font-size: 13px; font-weight: 800; box-shadow: 0 6px 18px rgba(0,0,0,.35); border: 1px solid rgba(255,210,122,.5); animation: olNews 4.5s ease forwards; }
+@keyframes olNews { 0% { opacity: 0; transform: translate(-50%, -8px); } 8%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
+/* Atma alanı daha büyük ve belirgin (taşın bir köşesi değse de atılır) */
+.ol-screen .ol-strip .ol-drop { width: 86px; height: 62px; border-radius: 12px; }
+.ol-screen .ol-strip .ol-drop.can { outline: 2px dashed rgba(255,210,122,.55); outline-offset: -2px; }
+.ol-screen .ol-strip .ol-drop.over { outline: 2px solid #FFD27A; }
+/* 3.62 düzeltme: masa daha geniş, seriler yarısı daha büyük; sağ oyuncunun attığı taş alta kaymasın */
+.v101 .ol-board { left: 18%; right: calc(23% + 98px); }
+.v101 .ob-half { flex: 1; } .v101 .ob-half:first-child { flex: 1.35; }
+.v101 .ol-mid { right: 23%; }
+.v101 .ol-seat.left, .v101 .ol-seat.right { flex-wrap: nowrap; max-width: none; }
+.v101 .ol-seat .ol-nm small { white-space: nowrap; }
+@media (max-width: 760px) {
+  .v101 .ol-seat.top { left: 58%; }
+  .v101 .ol-board { left: calc(22px + 132px + env(safe-area-inset-left)); right: calc(22px + 176px + 96px + env(safe-area-inset-right)); }
+  .v101 .ol-mid { right: calc(22px + 176px + env(safe-area-inset-right)); width: 88px; }
+  .v101 .ol-seat .ol-nm { max-width: 84px; } .v101 .ol-seat .ol-nm small { white-space: normal; line-height: 1.2; }
+  .v101 .ob-l .ot.xs { width: 17px; height: 24px; } .v101 .ob-l .ot.xs b { font-size: 10.5px; margin-top: 3px; } .v101 .ob-l .ot.xs i { width: 4px; height: 4px; }
+  .v101 .ob-half:first-child { flex: 1.25; }
+}
+@media (max-width: 760px) {
+  .v101 .ol-seat.right .ol-dis { display: none; }
+  .v101 .ol-mid { right: calc(22px + 140px + env(safe-area-inset-right)); width: 104px; gap: 2px 4px; }
+  .v101 .ol-mid .ol-lab .ot { transform: scale(.72); margin-top: -14px; }
+  .v101 .ol-board { right: calc(22px + 140px + 110px + env(safe-area-inset-right)); }
+}
