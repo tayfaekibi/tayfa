@@ -2,7 +2,8 @@
 // seçilince kelime kutusunun altından alt menünün üstüne kadar olan aralıkta hemen başlar.
 // Oyun sırasında o aralıktaki kartlar ve düğme gizlenir, bildirim açılmaz. Grup rekoru sunucuda tutulur (044).
 // Bütün etkin üyelerde görünür.
-import { S, esc, avatar, toast, rpc, me, nameOf, activeMembers, faceUrl } from './app.js';
+import { S, esc, avatar, toast, rpc, me, nameOf, activeMembers, faceUrl, faceHidden } from './app.js';
+import * as Kafa from './kafatopu.js';
 
 // Düğmede beş oyunun küçük hareketli çizimleri var; biri görünür. Uygulama her açıldığında rastgele biri seçilir (bu telefonda
 // bir önceki açılıştakinden farklı), açık kaldıkça 10 saniyede bir sıradakine yumuşakça geçer.
@@ -31,6 +32,10 @@ const ICONS = [
   `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><g class="qg-pc"><path d="M5 11a10 7 0 0 1 20 0z" fill="#E0603F"/><path d="M11.7 11a3.3 7 0 0 1 6.6 0z" fill="#FFFFFF"/>
   <path d="M5.5 11l8 8M24.5 11l-8 8M15 11v7" stroke="rgba(255,255,255,.8)" stroke-width=".8"/><circle cx="15" cy="20.5" r="2.8" fill="#F2C3A0"/></g>
   <path d="M3 26.5q3-2.2 6 0t6 0 6 0 6 0" fill="none" stroke="#9CC3EA" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  // kafa topu: koca kafalı adam topu kafasıyla sektirir
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><rect x="11.4" y="20" width="7.2" height="5.4" rx="2" fill="#E8704A"/><path d="M13 25v3M17 25v3" stroke="#FFF" stroke-width="1.8" stroke-linecap="round"/>
+  <g class="qg-kh"><circle cx="15" cy="15.4" r="5.8" fill="#F2C3A0"/><circle cx="13" cy="14.8" r=".9" fill="#2A1C14"/><circle cx="17" cy="14.8" r=".9" fill="#2A1C14"/><path d="M13 17.7q2 1.4 4 0" stroke="#2A1C14" stroke-width=".9" fill="none" stroke-linecap="round"/></g>
+  <circle class="qg-kb" cx="15" cy="6.4" r="3" fill="#FFF" stroke="#16283A" stroke-width=".8"/></svg>`,
 ];
 const IKON_KEY = 'tayfa-qg-ikon';
 let ikon = (() => { let last = -1; try { last = +(localStorage.getItem(IKON_KEY) ?? -1); } catch (_) { /* */ }
@@ -45,6 +50,7 @@ const GAMES = {
   yilan: ['🐍', 'Yılan', 'Yön tuşlarıyla oyna'], tugla: ['🧱', 'Tuğla kırma', 'Raketi sürükle'],
   kostebek: ['🔨', 'Köstebek vur', 'Arkadaşların yüzüne dokun'], yelken: ['⛵', 'Uçan yelken', 'Dokun, yüksel'], kosu: ['🏃', 'Zıpla kaç', 'Dokun, zıpla'],
   kule: ['🏗️', 'Kule', 'Tam üstüne bırak'], parasut: ['🪂', 'Paraşüt', 'Tekneye indir'],
+  kafa: ['⚽', 'Kafa topu', 'Üst üste galibiyet'],
 };
 const FULL = new Set(['yilan', 'parasut', 'tugla']);
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
@@ -52,7 +58,9 @@ const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score
 const allowed = () => S.ctx.status === 'active';
 const onHome = () => S.view === 'main' && S.tab === 'home';
 const rotated = () => /\brot-[lr]\b/.test(document.documentElement.className);
-export const isPlaying = () => !!Q.mode;
+export const isPlaying = () => !!Q.mode || Kafa.isOpen();
+export const recordOf = (g) => Q.rec?.[g]?.score || 0;
+export function setRecords(r) { if (r) { Q.rec = r; Q.recAt = Date.now(); } }
 
 // ---- düğme ve seçim penceresi
 export function mountFab() {
@@ -96,6 +104,7 @@ function togglePicker() {
 // ---- oyun alanı
 function start(mode) {
   closePicker();
+  if (mode === 'kafa') { Kafa.menu(); return; }
   if (rotated()) { toast('Oynamak için telefonu dik tut'); return; }
   const card = document.getElementById('word-card') || document.querySelector('.home-top');
   const bar = document.querySelector('#app .tabbar');
@@ -182,7 +191,7 @@ function sprite(uid, px) {
   x.fillStyle = SP_COL[h % SP_COL.length]; x.beginPath(); x.arc(px / 2, px / 2, px / 2, 0, 7); x.fill();
   x.fillStyle = '#FFF'; x.font = `700 ${Math.round(px * .5)}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(String(nameOf(uid) || '?').trim().charAt(0).toLocaleUpperCase('tr-TR'), px / 2, px / 2 + px * .04);
-  const u = faceUrl(uid);
+  const u = faceHidden(uid) ? '' : faceUrl(uid);
   if (u) { const im = new Image(); im.onload = () => { try { x.clearRect(0, 0, px, px); x.save(); x.beginPath(); x.arc(px / 2, px / 2, px / 2, 0, 7); x.clip(); x.drawImage(im, 0, 0, px, px); x.restore(); } catch (_) { /* */ } }; im.src = u; }
   return c;
 }

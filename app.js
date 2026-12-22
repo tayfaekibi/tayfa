@@ -16,6 +16,7 @@ import * as Kelime from './bilgi.js'; // kelime kutusu askıda (kelime.js duruyo
 import { ensureDevice } from './e2e.js';
 import * as Yuz from './yuz.js';
 import * as Hizli from './hizli.js';
+import * as Kafa from './kafatopu.js';
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
 // Sunucu üyeliği doğrular; tek grubu olan kişide bu kayıt hiç tutulmaz.
@@ -286,7 +287,7 @@ let pendingReload = false;
 const safeToReload = () => {
   const a = document.activeElement;
   const typing = a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && a.value;
-  return !typing && !document.getElementById('sb') && !document.getElementById('quiz') && S.view !== 'game';
+  return !typing && !document.getElementById('sb') && !document.getElementById('quiz') && S.view !== 'game' && !Hizli.isPlaying();
 };
 // Küçük açılır kutu (örn. tepkiye kim bastı): dokununca açılır, başka yere dokununca kapanır
 export function whoPop(anchor, html) {
@@ -782,6 +783,7 @@ function subscribeRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'game_calls' }, () => loadSocial().catch(() => {}))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'event_status' }, refresh)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'kafa_duels' }, ({ new: d }) => { try { Kafa.onDuel(d); } catch (_) { /* */ } })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${S.ctx.group_id}` }, ({ new: m }) => {
       if (!m || m.game_id || m.kind === 'system' || m.sender === me()) return;
       if (S.view === 'main' && S.tab === 'chat' && document.visibilityState === 'visible') return; // sohbet açık: okunuyor
@@ -852,11 +854,12 @@ const noMotion = () => { try { return ROT.on || window.matchMedia('(prefers-redu
 const ROT = { on: false, apiOk: false, t: 0 };
 function applyOrient() {
   let free = false;
-  try { free = S.view === 'game' && Oyunlar.rotateOk(); } catch (_) { /* */ }
+  try { free = Kafa.isOpen() || (S.view === 'game' && Oyunlar.rotateOk()); } catch (_) { /* */ }
   try {
     const so = window.screen && screen.orientation;
     if (so && typeof so.lock === 'function') {
-      if (free) { if (ROT.apiOk && so.unlock) so.unlock(); }
+      if (free && Kafa.isOpen()) so.lock('landscape').then(() => { ROT.apiOk = true; }, () => { try { so.unlock(); } catch (_) { /* */ } });
+      else if (free) { if (ROT.apiOk && so.unlock) so.unlock(); }
       else so.lock('portrait').then(() => { ROT.apiOk = true; if (ROT.on) applyOrient(); }, () => { ROT.apiOk = false; });
     }
   } catch (_) { /* */ }
@@ -878,6 +881,7 @@ function applyOrient() {
 // Tam ekran sayfaların (Oyunlar, Anılar haritası) yüksekliği uygulamanın kendi ölçüsüyle verilir: iPhone'da ana ekrandan
 // açılan uygulamada telefon yandan dike dönünce ekran yüksekliği ölçüsü (100dvh) yan haldeki kısa değerde takılı kalabiliyor.
 function setAppH() {
+  if (Kafa.isOpen()) return; // Kafa topu yan ekranda oynanır; altındaki ana sayfanın boyu değişmez
   const hh = ROT.on ? window.innerWidth : window.innerHeight;
   if (hh > 200) document.documentElement.style.setProperty('--app-h', `${hh}px`);
 }
@@ -1068,6 +1072,12 @@ function renderNow() {
 export function route(hash) {
   if (!S.session || S.ctx.status !== 'active') return false;
   const [k, id] = String(hash || '').replace(/^#/, '').split('/');
+  if (k === 'kafa' && id) { // kafa topu daveti: bulunulan ekranın üstünde açılır
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    Kafa.openInvite(id);
+    return true;
+  }
+  if (Kafa.isOpen()) Kafa.close();
   if (k === 'yonetim' && isAdmin()) { S.view = 'admin'; }
   else if (k === 'album' && id) { S.view = 'album'; S.albumId = id; }
   else if (k === 'oyun' && id) { S.view = 'game'; S.gameId = id; }
@@ -2452,7 +2462,7 @@ try { navigator.serviceWorker?.startMessages?.(); } catch (_) { /* */ }
 
 export {
   S, esc, svg, ICON, avatar, toast, errText, rpc, fmt, openSheet, closeSheet, sheetHead, field, val,
-  isAdmin, me, nameOf, activeMembers, faceUrl, setFace, titlesStale, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup, pushState, enablePush,
+  isAdmin, me, nameOf, activeMembers, faceUrl, faceHidden, applyOrient, isOnline, setFace, titlesStale, render, header, bindHeader, svgInline, copyText, loadData, goBack, ek, gsuf, multiGroup, pushState, enablePush,
 };
 
 registerSW();

@@ -119,6 +119,14 @@ export const win = () => run((t) => {
   tone(t + 0.42, { f: 1046.5, dur: 0.7, type: 'triangle', vol: 0.18 });
 });
 
+// Kafa topu: ayak, kafa, sekme, direk, düdük, gol sevinci (v: 0–1 vuruş gücü)
+export const ktKick = () => run((t) => { tone(t, { f: 190, f2: 70, dur: 0.12, vol: 0.6 }); noise(t, { dur: 0.04, f: 1500, q: 0.8, vol: 0.4 }); });
+export const ktHead = (v = 1) => run((t) => { tone(t, { f: 330, f2: 210, dur: 0.07, type: 'triangle', vol: 0.4 * v }); noise(t, { dur: 0.025, f: 1100, q: 1, vol: 0.25 * v }); });
+export const ktBounce = (v = 1) => run((t) => { tone(t, { f: 150, f2: 90, dur: 0.08, vol: 0.35 * v }); });
+export const ktPost = () => run((t) => { tone(t, { f: 1240, dur: 0.35, vol: 0.2 }); tone(t, { f: 1873, dur: 0.25, vol: 0.1 }); noise(t, { dur: 0.02, f: 3000, q: 2, vol: 0.3 }); });
+export const ktWhistle = (n = 1) => run((t) => { for (let i = 0; i < n; i++) { const x = t + i * 0.26; for (let q = 0; q < (i === n - 1 ? 9 : 4); q++) tone(x + q * 0.035, { f: q % 2 ? 2350 : 2480, dur: 0.05, type: 'square', vol: 0.05 }); } });
+export const ktGoal = () => run((t) => { noise(t, { dur: 1.3, f: 700, f2: 1100, q: 0.5, vol: 0.5, att: 0.12 }); [523.25, 659.25, 783.99].forEach((f, i) => tone(t + 0.05 + i * 0.09, { f, dur: 0.3, type: 'triangle', vol: 0.18 })); });
+
 // ---- Açma / kapama düğmesi (bütün oyunlarda tek ayar)
 const IC_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const IC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>';
