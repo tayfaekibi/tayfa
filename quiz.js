@@ -114,7 +114,17 @@ function drawQuestion(ov, d, close) {
     <div class="qz-opts">${d.opts.map((o, i) => `<button class="qz-opt" data-i="${i}"><i>${'ABCD'[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>`;
   bindHead(ov, close);
   const bar = ov.querySelector('#qz-bar'), left = ov.querySelector('#qz-left');
+  // Android'de "daire içine alarak ara" gibi üstte açılan pencereler uygulamayı arka plana atmaz, yalnız odağı alır:
+  // soru açıkken odak giderse soru o anda yanar. (iPhone'da yok; orada çıkış zaten aşağıdaki visibilitychange ile yakalanır)
+  const android = /android/i.test(navigator.userAgent);
+  let focused = document.hasFocus();
+  const onBlur = () => {
+    if (!android || Q.busy || !ov.isConnected) return;
+    try { localStorage.setItem(LEFT_KEY(d.day), '1'); } catch (_) { /* */ }
+    leftBeacon(); send(null, true);
+  };
   const tick = () => {
+    if (document.hasFocus()) focused = true; else if (focused && android) { onBlur(); return; } // olay hiç gelmezse diye
     const ms = Math.max(0, end - Date.now());
     bar.style.transform = `scaleX(${ms / (SECS * 1000)})`;
     left.textContent = Math.ceil(ms / 1000);
@@ -146,8 +156,8 @@ function drawQuestion(ov, d, close) {
   };
   const onShow = () => { if (!document.hidden && leftMark(d.day) && !Q.busy && ov.isConnected) send(null, true); };
   document.addEventListener('visibilitychange', onHide); document.addEventListener('visibilitychange', onShow);
-  window.addEventListener('pagehide', onHide);
-  Q.unwatch = () => { document.removeEventListener('visibilitychange', onHide); document.removeEventListener('visibilitychange', onShow); window.removeEventListener('pagehide', onHide); Q.unwatch = null; };
+  window.addEventListener('pagehide', onHide); window.addEventListener('blur', onBlur);
+  Q.unwatch = () => { document.removeEventListener('visibilitychange', onHide); document.removeEventListener('visibilitychange', onShow); window.removeEventListener('pagehide', onHide); window.removeEventListener('blur', onBlur); Q.unwatch = null; };
   tick(); Q.timer = setInterval(tick, 200);
 }
 
@@ -167,7 +177,7 @@ function whoHtml(rows) {
 }
 
 async function drawResult(ov, d, close, fresh) {
-  const verdict = d.correct ? '<b class="qz-v ok">Doğru! 🎉</b>' : d.left ? '<b class="qz-v bad">Uygulamadan çıktın ⚠️</b><p>Soru açıkken başka yere geçildiği için yanlış sayıldı.</p>' : d.choice == null ? '<b class="qz-v bad">Süre doldu ⏱️</b>' : '<b class="qz-v bad">Yanlış 😕</b>';
+  const verdict = d.correct ? '<b class="qz-v ok">Doğru! 🎉</b>' : d.left ? '<b class="qz-v bad">Uygulamadan çıktın ⚠️</b><p>Soru açıkken başka bir ekran açıldığı için yanlış sayıldı.</p>' : d.choice == null ? '<b class="qz-v bad">Süre doldu ⏱️</b>' : '<b class="qz-v bad">Yanlış 😕</b>';
   ov.querySelector('.quiz-box').innerHTML = `${head(d, close)}
     <span class="qz-cat">${esc(d.cat)}</span>
     <h2 class="qz-q">${esc(d.q)}</h2>
