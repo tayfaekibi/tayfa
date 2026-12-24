@@ -202,14 +202,24 @@ function loadTitles(force) {
 const titlesStale = () => { ttAt = 0; };
 const titleBadges = (uid) => { const t = S.titles || {}; return (t.game && t.game === uid ? `<i class="tt tt-g" data-tt="game" role="img" aria-label="${TT.game[1]}">${TT.game[0]}</i>` : '') + (t.quiz && t.quiz === uid ? `<i class="tt tt-b" data-tt="quiz" role="img" aria-label="${TT.quiz[1]}">${TT.quiz[0]}</i>` : '') + (t.sly?.[uid] ? `<i class="tt tt-s" data-tt="sly" data-n="${+t.sly[uid]}" role="img" aria-label="${TT.sly[1]}">${TT.sly[0]}</i>` : ''); };
 // İşarete dokununca üstünde küçük balon: "Haftanın entelektüeli" / "Haftanın oyuncusu"
+// Balon yuvarlağın içine değil sayfaya konur; yeri ölçülüp ekranın içinde (kenarlardan en az 12 px) tutulur, uzunsa iki satır olur
 function titleTip(badge) {
   document.querySelectorAll('.tt-tip').forEach((x) => x.remove());
   const host = badge.parentElement; if (!host) return;
-  const tip = document.createElement('span'); tip.className = 'tt-tip'; tip.textContent = (TT[badge.dataset.tt]?.[1] || '') + (badge.dataset.n ? ` · ${badge.dataset.n} kez çıktı` : '');
-  host.appendChild(tip);
-  try { // ekran kenarına taşmasın
-    if (!ROT.on) { const r = tip.getBoundingClientRect(), over = Math.max(0, 8 - r.left) - Math.max(0, r.right - (innerWidth - 8)); if (over) tip.style.marginLeft = `${over}px`; }
-  } catch (_) { /* */ }
+  const h = document.documentElement, b = document.body;
+  // iPhone'da innerWidth bazen gerçek genişlikten büyük gelir: en küçüğü esas alınır
+  const W = ROT.on ? b.offsetWidth : Math.min(window.innerWidth, h.clientWidth || 9999, window.visualViewport?.width || 9999), H = ROT.on ? b.offsetHeight : window.innerHeight;
+  let r = host.getBoundingClientRect();
+  if (h.classList.contains('rot-l')) r = { left: W - r.bottom, right: W - r.top, top: r.left, bottom: r.right }; // sayfa döndürülmüşse onun kendi ölçüsüne çevir
+  else if (h.classList.contains('rot-r')) r = { left: r.top, right: r.bottom, top: H - r.right, bottom: H - r.left };
+  const tip = document.createElement('div'); tip.className = 'tt-tip'; tip.setAttribute('role', 'status');
+  tip.textContent = (TT[badge.dataset.tt]?.[1] || '') + (badge.dataset.n ? ` · ${badge.dataset.n} kez çıktı` : '');
+  const side = host.classList.contains('me-btn'); // profil düğmesi ekranın sağ üstünde: balon soluna açılır
+  tip.style.maxWidth = `${Math.min(280, side ? r.left - 22 : W - 24)}px`;
+  b.appendChild(tip);
+  const w = tip.offsetWidth, t = tip.offsetHeight, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const x = side ? r.left - 10 - w : (r.left + r.right) / 2 - w / 2, up = r.top - 12 - t, y = side ? (r.top + r.bottom) / 2 - t / 2 : up >= 12 ? up : r.bottom + 12;
+  tip.style.left = `${Math.round(clamp(x, 12, W - w - 12))}px`; tip.style.top = `${Math.round(clamp(y, 6, H - t - 12))}px`;
   navigator.vibrate?.(8);
   setTimeout(() => tip.classList.add('out'), 1900); setTimeout(() => tip.remove(), 2200);
 }

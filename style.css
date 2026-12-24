@@ -2845,17 +2845,14 @@ body.quiz-open #app, body.quiz-open #app * { animation-play-state: paused !impor
 .h3-prow .h3-ppl .av.ttd.away { opacity: 1; } /* unvanlı kişi çevrimdışıyken de soluk durmaz (işaret solmasın) */
 .me-btn .tt { top: -6px; } .me-btn .tt-b { right: -6px; } .me-btn .tt-g { left: -6px; }
 .me-btn:has(.tt-b) .me-dot { top: auto; bottom: -2px; } /* öbür grup noktası beyinle çakışmasın */
-.tt-tip { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); z-index: 6; background: rgba(14,24,36,.94); color: #FFF; font-size: 12px; font-weight: 700; letter-spacing: 0;
-  line-height: 1; padding: 7px 10px; border-radius: 9px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.35); pointer-events: none; animation: ttIn .16s ease-out; transition: opacity .25s; }
+.tt-tip { position: fixed; left: 0; top: 0; z-index: 60; width: max-content; box-sizing: border-box; background: rgba(14,24,36,.94); color: #FFF; font-size: 13px; font-weight: 700; letter-spacing: 0; text-align: center;
+  line-height: 1.3; padding: 7px 11px; border-radius: 10px; white-space: normal; text-wrap: balance; box-shadow: 0 4px 12px rgba(0,0,0,.35); pointer-events: none; animation: ttIn .16s ease-out; transition: opacity .25s; }
 .tt-tip.out { opacity: 0; }
-@keyframes ttIn { from { opacity: 0; transform: translateX(-50%) translateY(4px); } }
+@keyframes ttIn { from { opacity: 0; transform: translateY(4px); } }
 /* ifadeler: yuvarlak zemin ve çerçeve yok; emoji biraz büyük, hafif gölgeli */
 .b-wrap > .rx, .sky-scope .b-wrap > .rx { background: none; box-shadow: none; padding: 0; right: 8px; bottom: -11px; gap: 3px; }
 .b-wrap > .rx span, .b-wrap > .rx span.on, .sky-scope .b-wrap > .rx span { font-size: 16.5px; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.45)); }
 .tt { color: #000; } /* fotoğraflı yuvarlakta yazı rengi saydam; emoji onunla birlikte kaybolmasın */
-/* profil kutusu ekranın en üstünde: balon üstte değil, kutunun solunda açılır */
-.me-btn .tt-tip { left: auto; right: calc(100% + 10px); bottom: auto; top: 50%; transform: translateY(-50%); animation: ttInL .16s ease-out; font-weight: 700; }
-@keyframes ttInL { from { opacity: 0; transform: translateY(-50%) translateX(4px); } }
 
 /* ---- 3.49: hızlı oyun (Yılan / Tuğla kırma) — şimdilik yalnız uygulamanın sahibinde ---- */
 .qg-fab { position: fixed; right: 16px; bottom: calc(var(--safe-bottom) * .75 + 88px); z-index: 12; width: 52px; height: 52px; border-radius: 50%; border: none; padding: 0;
