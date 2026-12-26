@@ -19,12 +19,40 @@ function leftBeacon() {
 }
 const todayTR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
 
-export async function loadQuiz(force) {
-  try {
-    const d = await rpc('quiz_today');
-    Q.data = d; Q.day = d?.day || null;
-    if (force !== false && S.view === 'main' && S.tab === 'home' && !document.getElementById('sb') && !document.getElementById('quiz')) render();
-  } catch (_) { /* soru yoksa kart görünmez */ }
+// Beyin ikonu açılışta beklemesin: günün durumu (cevaplandı mı, doğru mu) telefonda saklanır, ana sayfayla birlikte çizilir
+const stKey = () => `tayfa-qz-st-${S.ctx?.group_id || ''}-${me() || ''}`;
+const stOf = (d) => (d.answered ? (d.correct ? 'ok' : 'bad') : 'new');
+function setData(d) {
+  Q.data = d; Q.day = d?.day || null; Q.at = todayTR();
+  try { if (d) localStorage.setItem(stKey(), JSON.stringify({ day: Q.at, s: stOf(d) })); else localStorage.removeItem(stKey()); } catch (_) { /* */ }
+}
+// 'new' | 'ok' | 'bad'; 'wait': bugünün durumu henüz bilinmiyor; '': bugün soru yok
+function chipState() {
+  const day = todayTR();
+  if (Q.at === day) return Q.data ? stOf(Q.data) : '';
+  try { const c = JSON.parse(localStorage.getItem(stKey()) || 'null'); if (c && c.day === day && ['new', 'ok', 'bad'].includes(c.s)) return c.s; } catch (_) { /* */ }
+  return 'wait';
+}
+// Bütün sayfayı değil yalnız ikonu tazeler
+function paintChip() {
+  const box = document.querySelector('.h3-meta'); if (!box) return;
+  const old = document.getElementById('quiz-chip'), html = chipHtml();
+  if (old && old.dataset.s === chipState()) return;
+  old?.remove(); if (html) { box.insertAdjacentHTML('beforeend', html); bindQuizCard(box); }
+}
+let qReq = null, qTry = 0, qT = 0;
+export function loadQuiz() {
+  if (qReq) return qReq;
+  clearTimeout(qT);
+  const key = stKey();
+  qReq = Promise.race([rpc('quiz_today'), new Promise((_, no) => setTimeout(() => no(new Error('zaman')), 12000))]).then((d) => {
+    qTry = 0;
+    if (key !== stKey()) return;
+    // Yoldayken soru cevaplandıysa eski cevap onu ezmesin
+    if (!(Q.data?.answered && d && !d.answered && Q.data.day === d.day)) setData(d);
+    paintChip();
+  }).catch(() => { if (qTry < 4) qT = setTimeout(loadQuiz, [1500, 3000, 6000, 12000][qTry++]); else qTry = 0; }).finally(() => { qReq = null; });
+  return qReq;
 }
 
 export function quizCard() {
@@ -41,11 +69,11 @@ export function quizCard() {
 
 // Ana sayfada kişi satırının sağındaki yuvarlak düğme. Durum çerçevede: bekliyorsa beyaz halka atar, doğruysa yeşil, yanlışsa kırmızı
 export function chipHtml() {
-  const d = Q.data;
-  if (!d) return '';
-  const done = d.answered;
-  return `<button class="qz-chip ${done ? (d.correct ? 'ok' : 'bad') : 'new'}" id="quiz-chip" aria-label="Günün sorusu${done ? (d.correct ? ', doğru cevapladın' : ', yanlış cevapladın') : ', cevap bekliyor'}">
-    <span>🧠</span><b>Soru</b>${done ? `<i class="qz-mark">${d.correct ? '✓' : '✗'}</i>` : '<i class="qz-dot"></i>'}</button>`;
+  const st = chipState();
+  if (!st) return '';
+  const lab = { ok: ', doğru cevapladın', bad: ', yanlış cevapladın', new: ', cevap bekliyor', wait: '' }[st];
+  return `<button class="qz-chip ${st}" id="quiz-chip" data-s="${st}" aria-label="Günün sorusu${lab}">
+    <span>🧠</span><b>Soru</b>${st === 'ok' || st === 'bad' ? `<i class="qz-mark">${st === 'ok' ? '✓' : '✗'}</i>` : st === 'new' ? '<i class="qz-dot"></i>' : ''}</button>`;
 }
 
 export function bindQuizCard(root) {
@@ -75,7 +103,7 @@ export async function openQuiz() {
     bindHead(ov, close);
     box.querySelector('#qz-go').onclick = async (e) => {
       e.target.disabled = true; acted = true;
-      try { d.opened_at = await rpc('quiz_open'); d.now = new Date().toISOString(); Q.data = d; drawQuestion(ov, d, close); }
+      try { d.opened_at = await rpc('quiz_open'); d.now = new Date().toISOString(); setData(d); drawQuestion(ov, d, close); }
       catch (er) { toast(errText(er)); e.target.disabled = false; acted = false; }
     };
   };
@@ -90,9 +118,9 @@ export async function openQuiz() {
   const before = sig(cached);
   try {
     const d = await rpc('quiz_today');
-    if (!ov.isConnected) { if (!acted) { Q.data = d; Q.day = d?.day || null; } return; }
+    if (!ov.isConnected) { if (!acted) { setData(d); } return; }
     if (acted) return;
-    Q.data = d; Q.day = d?.day || null;
+    setData(d);
     if (!instant || sig(d) !== before) show(d);
   } catch (e) { if (!instant && ov.isConnected) { toast(errText(e)); close(); } }
 }
@@ -139,7 +167,7 @@ function drawQuestion(ov, d, close) {
       const r = await rpc('quiz_answer', { p_choice: i, p_left: left });
       Object.assign(d, { answered: true, choice: r.choice, correct: r.correct, ans: r.ans, info: r.info, left: !!r.left });
       try { localStorage.removeItem(LEFT_KEY(d.day)); } catch (_) { /* */ }
-      Q.data = d;
+      setData(d);
       titlesStale(); // ayın entelektüeli değişmiş olabilir: ana sayfaya dönünce yeniden sorulur
       navigator.vibrate?.(r.correct ? 30 : [40, 60, 40]);
       drawResult(ov, d, close, true);

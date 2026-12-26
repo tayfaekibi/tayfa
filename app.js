@@ -591,6 +591,7 @@ function drawMeDot() {
 }
 async function loadData() {
   if (S.ctx.status !== 'active') return;
+  Quiz.loadQuiz(); // ötekileri beklemez
   const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
   const [ev, mem] = await Promise.all([
     sb.from('events').select('*').eq('group_id', S.ctx.group_id).gte('starts_at', since).order('starts_at'),
@@ -632,7 +633,6 @@ async function loadData() {
   loadGroupBadges().catch(() => {});
   Hatirlat.load().catch(() => {});
   loadOnThisDay().catch(() => {});
-  Quiz.loadQuiz().catch(() => {});
   loadSocial().catch(() => {});
   Hava.load().then(() => paintWeather()).catch(() => {});
 }
