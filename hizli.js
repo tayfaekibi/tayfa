@@ -4,6 +4,7 @@
 // Bütün etkin üyelerde görünür.
 import { S, esc, avatar, toast, rpc, me, nameOf, activeMembers, faceUrl, faceHidden } from './app.js';
 import * as Kafa from './kafatopu.js';
+import * as Poligon from './poligon.js';
 
 // Düğmede beş oyunun küçük hareketli çizimleri var; biri görünür. Uygulama her açıldığında rastgele biri seçilir (bu telefonda
 // bir önceki açılıştakinden farklı), açık kaldıkça 10 saniyede bir sıradakine yumuşakça geçer.
@@ -36,6 +37,9 @@ const ICONS = [
   `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><rect x="11.4" y="20" width="7.2" height="5.4" rx="2" fill="#E8704A"/><path d="M13 25v3M17 25v3" stroke="#FFF" stroke-width="1.8" stroke-linecap="round"/>
   <g class="qg-kh"><circle cx="15" cy="15.4" r="5.8" fill="#F2C3A0"/><circle cx="13" cy="14.8" r=".9" fill="#2A1C14"/><circle cx="17" cy="14.8" r=".9" fill="#2A1C14"/><path d="M13 17.7q2 1.4 4 0" stroke="#2A1C14" stroke-width=".9" fill="none" stroke-linecap="round"/></g>
   <circle class="qg-kb" cx="15" cy="6.4" r="3" fill="#FFF" stroke="#16283A" stroke-width=".8"/></svg>`,
+  // poligon: gezinen nişan ve hedef tahtası
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="10.5" fill="#FFF"/><circle cx="15" cy="15" r="7.6" fill="#E0503A"/><circle cx="15" cy="15" r="4.8" fill="#FFF"/><circle cx="15" cy="15" r="2.2" fill="#E0503A"/>
+  <g class="qg-cr" fill="none" stroke="#FFD27A" stroke-width="1.7" stroke-linecap="round"><circle cx="15" cy="15" r="4.6"/><path d="M15 7.6v4M15 18.4v4M7.6 15h4M18.4 15h4"/></g></svg>`,
 ];
 const IKON_KEY = 'tayfa-qg-ikon';
 let ikon = (() => { let last = -1; try { last = +(localStorage.getItem(IKON_KEY) ?? -1); } catch (_) { /* */ }
@@ -50,7 +54,7 @@ const GAMES = {
   yilan: ['🐍', 'Yılan', 'Yön tuşlarıyla oyna'], tugla: ['🧱', 'Tuğla kırma', 'Raketi sürükle'],
   kostebek: ['🔨', 'Köstebek vur', 'Arkadaşların yüzüne dokun'], yelken: ['⛵', 'Uçan yelken', 'Dokun, yüksel'], kosu: ['🏃', 'Zıpla kaç', 'Dokun, zıpla'],
   kule: ['🏗️', 'Kule', 'Tam üstüne bırak'], parasut: ['🪂', 'Paraşüt', 'Tekneye indir'],
-  kafa: ['⚽', 'Kafa topu', 'Üst üste galibiyet'],
+  kafa: ['⚽', 'Kafa topu', 'Üst üste galibiyet'], poligon: ['🎯', 'Poligon', 'Nişan al, vur'],
 };
 const FULL = new Set(['yilan', 'parasut', 'tugla']);
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
@@ -58,8 +62,10 @@ const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score
 const allowed = () => S.ctx.status === 'active';
 const onHome = () => S.view === 'main' && S.tab === 'home';
 const rotated = () => /\brot-[lr]\b/.test(document.documentElement.className);
-export const isPlaying = () => !!Q.mode || Kafa.isOpen();
+export const isPlaying = () => !!Q.mode || Kafa.isOpen() || Poligon.isOpen();
 export const recordOf = (g) => Q.rec?.[g]?.score || 0;
+export const recordUser = (g) => Q.rec?.[g]?.user_id || null;
+export const recValue = (k) => +(Q.rec?.[k] || 0);
 export function setRecords(r) { if (r) { Q.rec = r; Q.recAt = Date.now(); } }
 
 // ---- düğme ve seçim penceresi
@@ -105,6 +111,7 @@ function togglePicker() {
 function start(mode) {
   closePicker();
   if (mode === 'kafa') { Kafa.menu(); return; }
+  if (mode === 'poligon') { Poligon.open(); return; }
   if (rotated()) { toast('Oynamak için telefonu dik tut'); return; }
   const card = document.getElementById('word-card') || document.querySelector('.home-top');
   const bar = document.querySelector('#app .tabbar');

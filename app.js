@@ -17,6 +17,8 @@ import { ensureDevice } from './e2e.js';
 import * as Yuz from './yuz.js';
 import * as Hizli from './hizli.js';
 import * as Kafa from './kafatopu.js';
+import * as Poligon from './poligon.js';
+const wide = () => Kafa.isOpen() || Poligon.isOpen(); // yan ekranda, sayfanın üstünde açılan oyunlar
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
 // Sunucu üyeliği doğrular; tek grubu olan kişide bu kayıt hiç tutulmaz.
@@ -865,11 +867,11 @@ const noMotion = () => { try { return ROT.on || window.matchMedia('(prefers-redu
 const ROT = { on: false, apiOk: false, t: 0 };
 function applyOrient() {
   let free = false;
-  try { free = Kafa.isOpen() || (S.view === 'game' && Oyunlar.rotateOk()); } catch (_) { /* */ }
+  try { free = wide() || (S.view === 'game' && Oyunlar.rotateOk()); } catch (_) { /* */ }
   try {
     const so = window.screen && screen.orientation;
     if (so && typeof so.lock === 'function') {
-      if (free && Kafa.isOpen()) so.lock('landscape').then(() => { ROT.apiOk = true; }, () => { try { so.unlock(); } catch (_) { /* */ } });
+      if (free && wide()) so.lock('landscape').then(() => { ROT.apiOk = true; }, () => { try { so.unlock(); } catch (_) { /* */ } });
       else if (free) { if (ROT.apiOk && so.unlock) so.unlock(); }
       else so.lock('portrait').then(() => { ROT.apiOk = true; if (ROT.on) applyOrient(); }, () => { ROT.apiOk = false; });
     }
@@ -892,7 +894,7 @@ function applyOrient() {
 // Tam ekran sayfaların (Oyunlar, Anılar haritası) yüksekliği uygulamanın kendi ölçüsüyle verilir: iPhone'da ana ekrandan
 // açılan uygulamada telefon yandan dike dönünce ekran yüksekliği ölçüsü (100dvh) yan haldeki kısa değerde takılı kalabiliyor.
 function setAppH() {
-  if (Kafa.isOpen()) return; // Kafa topu yan ekranda oynanır; altındaki ana sayfanın boyu değişmez
+  if (wide()) return; // Kafa topu, Poligon yan ekranda oynanır; altındaki ana sayfanın boyu değişmez
   const hh = ROT.on ? window.innerWidth : window.innerHeight;
   if (hh > 200) document.documentElement.style.setProperty('--app-h', `${hh}px`);
 }
@@ -1089,6 +1091,7 @@ export function route(hash) {
     return true;
   }
   if (Kafa.isOpen()) Kafa.close();
+  if (Poligon.isOpen()) Poligon.close();
   if (k === 'yonetim' && isAdmin()) { S.view = 'admin'; }
   else if (k === 'album' && id) { S.view = 'album'; S.albumId = id; }
   else if (k === 'oyun' && id) { S.view = 'game'; S.gameId = id; }

@@ -127,6 +127,26 @@ export const ktPost = () => run((t) => { tone(t, { f: 1240, dur: 0.35, vol: 0.2 
 export const ktWhistle = (n = 1) => run((t) => { for (let i = 0; i < n; i++) { const x = t + i * 0.26; for (let q = 0; q < (i === n - 1 ? 9 : 4); q++) tone(x + q * 0.035, { f: q % 2 ? 2350 : 2480, dur: 0.05, type: 'square', vol: 0.05 }); } });
 export const ktGoal = () => run((t) => { noise(t, { dur: 1.3, f: 700, f2: 1100, q: 0.5, vol: 0.5, att: 0.12 }); [523.25, 659.25, 783.99].forEach((f, i) => tone(t + 0.05 + i * 0.09, { f, dur: 0.3, type: 'triangle', vol: 0.18 })); });
 
+// Poligon: silahlar (0 tüfek, 1 çifte, 2 makineli, 3 roket) ve hedefler
+export const pgShot = (g) => run((t) => {
+  if (g === 0) { noise(t, { dur: 0.09, f: 1900, f2: 500, q: 0.6, vol: 0.7 }); tone(t, { f: 210, f2: 60, dur: 0.12, vol: 0.55 }); }
+  else if (g === 1) { noise(t, { dur: 0.2, f: 1300, f2: 260, q: 0.5, vol: 0.95 }); tone(t, { f: 150, f2: 42, dur: 0.22, vol: 0.75 }); noise(t + 0.24, { dur: 0.03, f: 2600, q: 3, vol: 0.22 }); noise(t + 0.33, { dur: 0.03, f: 2000, q: 3, vol: 0.25 }); }
+  else if (g === 2) { noise(t, { dur: 0.05, f: 2200, f2: 800, q: 0.7, vol: 0.45 }); tone(t, { f: 240, f2: 90, dur: 0.06, vol: 0.35 }); }
+  else { noise(t, { dur: 0.3, f: 500, f2: 2200, q: 0.8, vol: 0.5, att: 0.02 }); tone(t, { f: 120, f2: 60, dur: 0.15, vol: 0.5 }); }
+});
+export const pgCan = () => run((t) => { const k = 0.9 + R() * 0.3; tone(t, { f: 1150 * k, f2: 980 * k, dur: 0.16, type: 'triangle', vol: 0.26 }); tone(t, { f: 2710 * k, dur: 0.1, vol: 0.12 }); noise(t, { dur: 0.03, f: 3400, q: 1.5, vol: 0.35 }); tone(t + 0.17, { f: 860 * k, dur: 0.07, type: 'triangle', vol: 0.1 }); });
+export const pgGlass = () => run((t) => { noise(t, { dur: 0.12, f: 5200, q: 0.7, vol: 0.5 }); for (let i = 0; i < 6; i++) tone(t + i * 0.022 + R() * 0.03, { f: 2300 + R() * 3200, dur: 0.09 + R() * 0.12, vol: 0.09 }); });
+export const pgPop = () => run((t) => { noise(t, { dur: 0.045, f: 1500, q: 0.5, vol: 0.85 }); tone(t, { f: 520, f2: 130, dur: 0.06, vol: 0.4 }); });
+export const pgDuck = () => run((t) => { for (const [d, f] of [[0, 620], [0.11, 540]]) { tone(t + d, { f, f2: f * 0.72, dur: 0.085, type: 'sawtooth', vol: 0.13, att: 0.012 }); noise(t + d, { dur: 0.07, f: 1250, q: 4, vol: 0.22, att: 0.01 }); } });
+export const pgDing = (b) => run((t) => { tone(t, { f: 1568, dur: 0.35, vol: 0.2 }); if (b) tone(t + 0.07, { f: 2093, dur: 0.5, vol: 0.22 }); noise(t, { dur: 0.03, f: 1400, q: 1, vol: 0.4 }); });
+export const pgStar = () => run((t) => [1047, 1319, 1568, 2093].forEach((f, i) => tone(t + i * 0.055, { f, dur: 0.22, type: 'triangle', vol: 0.2 })));
+export const pgUp = (m) => run((t) => [523, 659, 784].forEach((f, i) => tone(t + i * 0.05, { f: f * (1 + (m - 2) * 0.12), dur: 0.18, type: 'square', vol: 0.06 })));
+export const pgBad = () => run((t) => { tone(t, { f: 220, f2: 150, dur: 0.2, type: 'sawtooth', vol: 0.2 }); tone(t + 0.2, { f: 165, f2: 100, dur: 0.32, type: 'sawtooth', vol: 0.2 }); });
+export const pgBoom = (big) => run((t) => { noise(t, { dur: big ? 0.75 : 0.45, f: 700, f2: 90, q: 0.4, type: 'lowpass', vol: 1 }); tone(t, { f: 110, f2: 32, dur: big ? 0.55 : 0.35, vol: 0.85 }); });
+export const pgBell = (n = 1) => run((t) => { for (let i = 0; i < n; i++) { tone(t + i * 0.2, { f: 1865, dur: 0.5, vol: 0.2 }); tone(t + i * 0.2, { f: 2794, dur: 0.35, vol: 0.09 }); } });
+export const pgTick = () => run((t) => tone(t, { f: 880, dur: 0.06, type: 'triangle', vol: 0.22 }));
+export const pgLoad = () => run((t) => { noise(t, { dur: 0.03, f: 2400, q: 3, vol: 0.35 }); noise(t + 0.1, { dur: 0.04, f: 1700, q: 3, vol: 0.4 }); });
+
 // ---- Açma / kapama düğmesi (bütün oyunlarda tek ayar)
 const IC_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const IC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>';
