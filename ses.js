@@ -147,6 +147,15 @@ export const pgBell = (n = 1) => run((t) => { for (let i = 0; i < n; i++) { tone
 export const pgTick = () => run((t) => tone(t, { f: 880, dur: 0.06, type: 'triangle', vol: 0.22 }));
 export const pgLoad = () => run((t) => { noise(t, { dur: 0.03, f: 2400, q: 3, vol: 0.35 }); noise(t + 0.1, { dur: 0.04, f: 1700, q: 3, vol: 0.4 }); });
 
+// Dediğimi Yap: düğme tıkı, doğru (seri uzadıkça tizleşir), düğmenin gülüşü, küçük tık, telefon, fitil, bip
+export const emBas = () => run((t) => { tone(t, { f: 180, f2: 120, dur: 0.05, type: 'triangle', vol: 0.4 }); noise(t, { dur: 0.018, f: 2100, q: 1.5, vol: 0.3 }); });
+export const emOk = (n = 1) => run((t) => { const f = 523 * Math.pow(2, Math.min(12, n) / 12); tone(t, { f, dur: 0.1, type: 'triangle', vol: 0.26 }); tone(t + 0.07, { f: f * 1.5, dur: 0.18, type: 'triangle', vol: 0.24 }); });
+export const emHa = () => run((t) => { for (let i = 0; i < 4; i++) { tone(t + i * 0.13, { f: 330 - i * 34, f2: 250 - i * 30, dur: 0.1, type: 'sawtooth', vol: 0.12, att: 0.015 }); noise(t + i * 0.13, { dur: 0.08, f: 900, q: 2, vol: 0.12, att: 0.012 }); } });
+export const emTik = () => run((t) => noise(t, { dur: 0.02, f: 2500, q: 4, vol: 0.28 }));
+export const emZil = () => run((t) => { for (let i = 0; i < 9; i++) tone(t + i * 0.05, { f: i % 2 ? 1320 : 1050, dur: 0.055, type: 'square', vol: 0.05 }); });
+export const emFitil = () => run((t) => noise(t, { dur: 0.06, f: 5200, q: 0.8, vol: 0.12 }));
+export const emBip = (long) => run((t) => tone(t, { f: 740, dur: long ? 0.55 : 0.14, type: 'triangle', vol: 0.32 }));
+
 // ---- Açma / kapama düğmesi (bütün oyunlarda tek ayar)
 const IC_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const IC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>';

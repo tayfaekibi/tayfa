@@ -3237,3 +3237,11 @@ body.kt-on #app, body.kt-on #app * { animation-play-state: paused !important; } 
 .pg .kt-box .pg-gun { min-height: 0; padding: 7px 6px 6px; border-radius: 13px; background: rgba(255,255,255,.08); display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 88px; } .pg .pg-gun svg { width: 58px; height: 24px; } .pg .pg-gun b { font-size: 13px; } .pg .pg-gun small { font-size: 10.5px; font-weight: 600; opacity: .8; }
 .pg .pg-gun.on { background: rgba(217,88,47,.42); box-shadow: inset 0 0 0 2px #F08A5D; } .pg .kt-box .pg-gun:disabled { opacity: .5; }
 .qg-fab .qg-cr { animation: qgCr 2.6s ease-in-out infinite; } @keyframes qgCr { 0%, 100% { transform: translate(-3.5px, 2px); } 30% { transform: translate(3px, -3px); } 60%, 75% { transform: translate(0, 0); } }
+/* ---- Dediğimi Yap (3.68) */
+.em { position: fixed; inset: 0; z-index: 400; overflow: hidden; background: #12263A; color: #FFF; box-sizing: border-box; padding: var(--safe-top, env(safe-area-inset-top)) 0 env(safe-area-inset-bottom); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.em canvas { position: absolute; left: 0; top: 0; display: block; }
+.em-top { position: relative; z-index: 6; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px 12px; min-height: 40px; pointer-events: none; } .em-top button { pointer-events: auto; }
+.em-l { font-size: 17px; letter-spacing: 1px; white-space: nowrap; } .em-s { text-align: center; } .em-s b { display: block; font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; } .em-s small { font-size: 12px; font-weight: 600; opacity: .8; white-space: nowrap; }
+.em-b { display: flex; gap: 8px; justify-content: flex-end; } .em .kt-box { margin: 0 20px; } .em .kt-box .p { background: #D9582F; } .em .kt-box .s { background: rgba(255,255,255,.16); }
+.qg-fab .qg-er { transform: rotate(-90deg); transform-origin: 15px 15px; animation: qgEr 3.2s linear infinite; } @keyframes qgEr { from { clip-path: inset(0 100% 0 0); } 80%, to { clip-path: inset(0 0 0 0); } }
+.qg-fab .qg-eb { transform-origin: 15px 15px; animation: qgEb 1.6s ease-in-out infinite; } @keyframes qgEb { 0%, 70%, 100% { transform: scale(1); } 82% { transform: scale(.9); } }

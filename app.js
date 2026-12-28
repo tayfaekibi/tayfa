@@ -18,6 +18,7 @@ import * as Yuz from './yuz.js';
 import * as Hizli from './hizli.js';
 import * as Kafa from './kafatopu.js';
 import * as Poligon from './poligon.js';
+import * as Emir from './emir.js';
 const wide = () => Kafa.isOpen() || Poligon.isOpen(); // yan ekranda, sayfanın üstünde açılan oyunlar
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
@@ -1092,6 +1093,7 @@ export function route(hash) {
   }
   if (Kafa.isOpen()) Kafa.close();
   if (Poligon.isOpen()) Poligon.close();
+  if (Emir.isOpen()) Emir.close();
   if (k === 'yonetim' && isAdmin()) { S.view = 'admin'; }
   else if (k === 'album' && id) { S.view = 'album'; S.albumId = id; }
   else if (k === 'oyun' && id) { S.view = 'game'; S.gameId = id; }
