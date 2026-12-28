@@ -6,6 +6,7 @@ import { S, esc, avatar, toast, rpc, me, nameOf, activeMembers, faceUrl, faceHid
 import * as Kafa from './kafatopu.js';
 import * as Poligon from './poligon.js';
 import * as Emir from './emir.js';
+import * as Sapan from './sapan.js';
 
 // Düğmede beş oyunun küçük hareketli çizimleri var; biri görünür. Uygulama her açıldığında rastgele biri seçilir (bu telefonda
 // bir önceki açılıştakinden farklı), açık kaldıkça 10 saniyede bir sıradakine yumuşakça geçer.
@@ -44,6 +45,9 @@ const ICONS = [
   // dediğimi yap: yüzlü düğme ve etrafında dolan halka
   `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="2.6" stroke-dasharray="3.2 1.5"/><circle class="qg-er" cx="15" cy="15" r="12" fill="none" stroke="#7BE08A" stroke-width="2.6" stroke-dasharray="3.2 1.5"/>
   <g class="qg-eb"><circle cx="15" cy="15" r="8" fill="#F2694B"/><circle cx="12.2" cy="13.8" r="1.5" fill="#FFF"/><circle cx="17.8" cy="13.8" r="1.5" fill="#FFF"/><circle cx="12.4" cy="14" r=".75" fill="#2A1610"/><circle cx="18" cy="14" r=".75" fill="#2A1610"/><path d="M12.2 17.8q2.8 2.2 5.6 0" stroke="#2A1610" stroke-width="1.1" fill="none" stroke-linecap="round"/></g></svg>`,
+  // sapan: lastik gerilir, pul geçitten karşıya fırlar
+  `<svg class="qg-i" viewBox="0 0 30 30" aria-hidden="true"><rect x="5.5" y="2.5" width="19" height="25" rx="3" fill="#E2BE8A" stroke="#6E3D1F" stroke-width="2"/><path d="M6.5 13.5h5M18.500 13.5h5" stroke="#6E3D1F" stroke-width="2.4"/>
+  <path class="qg-sl" d="M6.500 21.500L15 21.500L23.500 21.500" stroke="#C8372A" stroke-width="1.5" fill="none" stroke-linejoin="round"/><circle class="qg-sp" cx="15" cy="18.700" r="2.600" fill="#F08A5D" stroke="#FFF" stroke-width=".7"/></svg>`,
 ];
 const IKON_KEY = 'tayfa-qg-ikon';
 let ikon = (() => { let last = -1; try { last = +(localStorage.getItem(IKON_KEY) ?? -1); } catch (_) { /* */ }
@@ -59,7 +63,7 @@ const GAMES = {
   kostebek: ['🔨', 'Köstebek vur', 'Arkadaşların yüzüne dokun'], yelken: ['⛵', 'Uçan yelken', 'Dokun, yüksel'], kosu: ['🏃', 'Zıpla kaç', 'Dokun, zıpla'],
   kule: ['🏗️', 'Kule', 'Tam üstüne bırak'], parasut: ['🪂', 'Paraşüt', 'Tekneye indir'],
   kafa: ['⚽', 'Kafa topu', 'Üst üste galibiyet'], poligon: ['🎯', 'Poligon', 'Nişan al, vur'],
-  emir: ['🔴', 'Dediğimi Yap', 'Tek düğme, bin emir'],
+  emir: ['🔴', 'Dediğimi Yap', 'Tek düğme, bin emir'], sapan: ['🏹', 'Sapan', 'Lastiği ger, karşıya geçir'],
 };
 const FULL = new Set(['yilan', 'parasut', 'tugla']);
 const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score: 0, beat: 0, paused: false, over: false };
@@ -67,7 +71,7 @@ const Q = { rec: null, recAt: 0, mode: null, el: null, raf: 0, stop: null, score
 const allowed = () => S.ctx.status === 'active';
 const onHome = () => S.view === 'main' && S.tab === 'home';
 const rotated = () => /\brot-[lr]\b/.test(document.documentElement.className);
-export const isPlaying = () => !!Q.mode || Kafa.isOpen() || Poligon.isOpen() || Emir.isOpen();
+export const isPlaying = () => !!Q.mode || Kafa.isOpen() || Poligon.isOpen() || Emir.isOpen() || Sapan.isOpen();
 export const recordOf = (g) => Q.rec?.[g]?.score || 0;
 export const recordUser = (g) => Q.rec?.[g]?.user_id || null;
 export const recValue = (k) => +(Q.rec?.[k] || 0);
@@ -118,6 +122,7 @@ function start(mode) {
   if (mode === 'kafa') { Kafa.menu(); return; }
   if (mode === 'poligon') { Poligon.open(); return; }
   if (mode === 'emir') { Emir.open(); return; }
+  if (mode === 'sapan') { Sapan.menu(); return; }
   if (rotated()) { toast('Oynamak için telefonu dik tut'); return; }
   const card = document.getElementById('word-card') || document.querySelector('.home-top');
   const bar = document.querySelector('#app .tabbar');

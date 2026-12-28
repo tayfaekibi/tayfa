@@ -156,6 +156,15 @@ export const emZil = () => run((t) => { for (let i = 0; i < 9; i++) tone(t + i *
 export const emFitil = () => run((t) => noise(t, { dur: 0.06, f: 5200, q: 0.8, vol: 0.12 }));
 export const emBip = (long) => run((t) => tone(t, { f: 740, dur: long ? 0.55 : 0.14, type: 'triangle', vol: 0.32 }));
 
+// Sapan: kafayı tutma, lastiği germe, fırlatma, kafa kafaya çarpma, duvar, lastiğe değme, geçitten geçme (v: 0–1 hız)
+export const spTut = () => run((t) => noise(t, { dur: 0.03, f: 1500, q: 1.5, vol: 0.2 }));
+export const spGer = () => run((t) => { tone(t, { f: 120, f2: 210, dur: 0.16, type: 'sawtooth', vol: 0.05, att: 0.03 }); noise(t, { dur: 0.14, f: 700, f2: 1300, q: 5, vol: 0.12, att: 0.04 }); });
+export const spFirlat = (v = 1) => run((t) => { tone(t, { f: 240 + 90 * v, f2: 110, dur: 0.22, type: 'triangle', vol: 0.2 + 0.25 * v }); noise(t, { dur: 0.12, f: 1200, f2: 3200, q: 0.8, vol: 0.1 + 0.18 * v, att: 0.01 }); });
+export const spTak = (v = 1) => { if (v < 0.12) return; sample(v > 0.55 ? 'kir' : 'ust', 0.25 + 0.75 * v) || hitSynth(); };
+export const spDuvar = (v = 1) => { if (v < 0.1) return; sample('tas', 0.2 + 0.6 * v) || checkerSynth(); };
+export const spLastik = (v = 1) => run((t) => tone(t, { f: 170, f2: 120, dur: 0.12, type: 'triangle', vol: 0.08 + 0.2 * v }));
+export const spGec = (_, mine = true) => run((t) => { tone(t, { f: mine ? 784 : 392, dur: 0.1, type: 'triangle', vol: 0.18 }); tone(t + 0.07, { f: mine ? 1175 : 311, dur: 0.18, type: 'triangle', vol: 0.16 }); });
+
 // ---- Açma / kapama düğmesi (bütün oyunlarda tek ayar)
 const IC_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const IC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>';

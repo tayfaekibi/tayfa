@@ -3245,3 +3245,12 @@ body.kt-on #app, body.kt-on #app * { animation-play-state: paused !important; } 
 .em-b { display: flex; gap: 8px; justify-content: flex-end; } .em .kt-box { margin: 0 20px; } .em .kt-box .p { background: #D9582F; } .em .kt-box .s { background: rgba(255,255,255,.16); }
 .qg-fab .qg-er { transform: rotate(-90deg); transform-origin: 15px 15px; animation: qgEr 3.2s linear infinite; } @keyframes qgEr { from { clip-path: inset(0 100% 0 0); } 80%, to { clip-path: inset(0 0 0 0); } }
 .qg-fab .qg-eb { transform-origin: 15px 15px; animation: qgEb 1.6s ease-in-out infinite; } @keyframes qgEb { 0%, 70%, 100% { transform: scale(1); } 82% { transform: scale(.9); } }
+/* ---- Sapan (3.69) */
+.sp { background: linear-gradient(#17324A, #0D1D2E); }
+.sp-b { position: absolute; left: 12px; right: 12px; height: 40px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.sp-b .kt-s, .sp-b .kt-s.s0 { flex-direction: row; font-size: 15px; } .sp-b .kt-s .av { width: 34px; height: 34px; font-size: 14px; border-color: #F08A5D; } .sp-b .kt-s.s1 .av { border-color: #4BA3E3; }
+.sp-n { display: grid; grid-auto-flow: column; gap: 4px; padding: 7px 9px; min-width: 26px; min-height: 12px; border-radius: 14px; background: rgba(8,16,26,.5); } .sp-n i { width: 11px; height: 11px; border-radius: 50%; background: #E9D5B0; box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.25); } .sp-n.az i { background: #FFD27A; } .sp-n:empty { visibility: hidden; }
+.sp-r { display: flex; gap: 8px; justify-content: flex-end; } .sp-se { font-size: 14px; font-weight: 700; color: #FFD27A; } .sp .kt-msg { z-index: 3; } .sp .kt-msg span { background: rgba(8,16,26,.8); }
+.sp .kt-box .p { background: #D9582F; }
+.qg-fab .qg-sp { animation: qgSp 2.4s ease-in infinite; } @keyframes qgSp { 0%, 12% { transform: translateY(0); } 45% { transform: translateY(4px); } 60%, 85% { transform: translateY(-12.500px); } 100% { transform: translateY(-12.500px); opacity: 0; } }
+.qg-fab .qg-sl { transform-origin: 15px 21.500px; animation: qgSl 2.4s ease-in infinite; } @keyframes qgSl { 0%, 12%, 52%, 100% { d: path("M6.5 21.5L15 21.5L23.5 21.5"); } 45% { d: path("M6.5 21.5L15 25.5L23.5 21.5"); } }

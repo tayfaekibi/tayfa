@@ -19,6 +19,7 @@ import * as Hizli from './hizli.js';
 import * as Kafa from './kafatopu.js';
 import * as Poligon from './poligon.js';
 import * as Emir from './emir.js';
+import * as Sapan from './sapan.js';
 const wide = () => Kafa.isOpen() || Poligon.isOpen(); // yan ekranda, sayfanın üstünde açılan oyunlar
 
 // Birden fazla grupta olan kişide seçili grup bu telefonda saklanır ve her istekte sunucuya bildirilir.
@@ -798,6 +799,7 @@ function subscribeRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'game_calls' }, () => loadSocial().catch(() => {}))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'event_status' }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'kafa_duels' }, ({ new: d }) => { try { Kafa.onDuel(d); } catch (_) { /* */ } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sapan_duels' }, ({ new: d }) => { try { Sapan.onDuel(d); } catch (_) { /* */ } })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${S.ctx.group_id}` }, ({ new: m }) => {
       if (!m || m.game_id || m.kind === 'system' || m.sender === me()) return;
       if (S.view === 'main' && S.tab === 'chat' && document.visibilityState === 'visible') return; // sohbet açık: okunuyor
@@ -1086,14 +1088,15 @@ function renderNow() {
 export function route(hash) {
   if (!S.session || S.ctx.status !== 'active') return false;
   const [k, id] = String(hash || '').replace(/^#/, '').split('/');
-  if (k === 'kafa' && id) { // kafa topu daveti: bulunulan ekranın üstünde açılır
+  if ((k === 'kafa' || k === 'sapan') && id) { // kafa topu / sapan daveti: bulunulan ekranın üstünde açılır
     if (location.hash) history.replaceState(null, '', location.pathname);
-    Kafa.openInvite(id);
+    (k === 'kafa' ? Kafa : Sapan).openInvite(id);
     return true;
   }
   if (Kafa.isOpen()) Kafa.close();
   if (Poligon.isOpen()) Poligon.close();
   if (Emir.isOpen()) Emir.close();
+  if (Sapan.isOpen()) Sapan.close();
   if (k === 'yonetim' && isAdmin()) { S.view = 'admin'; }
   else if (k === 'album' && id) { S.view = 'album'; S.albumId = id; }
   else if (k === 'oyun' && id) { S.view = 'game'; S.gameId = id; }
