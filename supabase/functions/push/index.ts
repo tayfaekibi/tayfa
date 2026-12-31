@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     const inChat = new Map((pres ?? []).filter((r) => typeof r.place === "string" && r.place.startsWith("sohbet")).map((r) => [r.user_id, r.place as string]));
     const groupOf = (item: { url?: string | null; tag?: string | null }) =>
       item.url?.match(/[?&]g=([0-9a-f-]{36})/i)?.[1] ?? item.tag?.match(/^sohbet-([0-9a-f-]{36})$/i)?.[1] ?? null;
-    const gameOf = (tag: string | null) => tag?.match(/^(?:tavla|king|batak|okey|oyun-sohbet)-(.+)$/)?.[1] ?? null;
+    const gameOf = (tag: string | null) => tag?.match(/^(?:tavla|king|batak|okey|tombala|oyun-sohbet)-(.+)$/)?.[1] ?? null;
     // Sessiz saatler: kişinin seçtiği saatlerde telefona bildirim gitmez (bildirim kutusunda durur)
     const { data: quiet } = await db.from("members").select("user_id, quiet_from, quiet_to").in("user_id", userIds).not("quiet_from", "is", null);
     const hourNow = +new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Istanbul" }).format(new Date());

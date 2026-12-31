@@ -10,6 +10,7 @@ import * as Sohbet from './sohbet.js';
 import * as KU from './kingui.js';
 import * as BK from './supabase/functions/_shared/batak.js';
 import * as OKU from './okeyui.js';
+import * as TBU from './tombalaui.js';
 import * as Radio from './radio.js';
 import * as Ses from './ses.js';
 import * as Voice from './voice.js';
@@ -19,8 +20,8 @@ const isCard = (k) => k === 'king' || k === 'batak';
 const isTile = (k) => k === 'okey' || k === 'okey101';
 const loadHandFor = (g) => (isTile(g.kind) ? OKU.loadRack(g) : isCard(g.kind) ? KU.loadHand(g) : Promise.resolve());
 const FN = { king: 'king', batak: 'batak', okey: 'okey', okey101: 'okey', tavla: 'tavla' };
-const GICON = { tavla: 'tavla', king: 'crown', batak: 'spade', okey: 'tile', okey101: 'tile' };
-const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101' };
+const GICON = { tavla: 'tavla', king: 'crown', batak: 'spade', okey: 'tile', okey101: 'tile', tombala: 'keg' };
+const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101', tombala: 'Tombala' };
 export const gameName = (k) => GNAME[k] || 'Oyun';
 // Yan çevirmeye izin verilen oyunlar: King, Batak, Okey, 101 (başka her yerde uygulama dik kalır)
 export const rotateOk = () => !!(G.game && ['king', 'batak', 'okey', 'okey101'].includes(G.game.kind));
@@ -149,12 +150,12 @@ function drawTab() {
   const live = best;
   // Şampiyon tablosu: her oyun bir satır, 1., 2., 3. yan yana (altın, gümüş, bronz)
   const MONTH = new Intl.DateTimeFormat('tr-TR', { month: 'long', timeZone: 'Europe/Istanbul' }).format(new Date()).toLocaleUpperCase('tr-TR');
-  const GI = { tavla: ['🎲', 'tavla'], king: ['♛', 'king'], batak: ['♠', 'batak'], okey: ['7', 'okey'], okey101: ['101', 'okey101'] };
+  const GI = { tavla: ['🎲', 'tavla'], king: ['♛', 'king'], batak: ['♠', 'batak'], okey: ['7', 'okey'], okey101: ['101', 'okey101'], tombala: ['90', 'tombala'] };
   const place = (e, r) => e ? `<div class="cp m${r}"><span class="cp-av">${avatar(nameOf(e[0]), e[0])}<i>${r}</i></span><span class="cp-t"><b>${first(e[0])}</b><small>${e[1]}</small></span></div>` : '<div class="cp none">—</div>';
   const champRow = (c) => `<div class="cr"><div class="cg"><i class="cg-${GI[c.k][1]}">${GI[c.k][0]}</i>${c.n}</div>
     ${c.top.length ? [0, 1, 2].map((r) => place(c.top[r], r + 1)).join('') : '<div class="cp empty">Henüz maç yok</div>'}</div>`;
   const activeOf = (kinds) => G.games.filter((g) => g.status === 'active' && kinds.includes(g.kind)).length;
-  const gameCols = CARDS.length >= 3 ? 3 : 2;
+  const gameCols = CARDS.length === 4 ? 2 : 3;
   const gameCard = (c) => {
     const n = activeOf(c.kinds);
     return `<button class="gm-card g-${c.id}" data-card="${c.id}">
@@ -221,18 +222,21 @@ function matchRow(g) {
     const sc = st.score || [0, 0];
     const a = mine ? sc[pi] : sc[0], b = mine ? sc[1 - pi] : sc[1];
     meta = `${g.match_to === 1 ? 'Tek el' : `${g.match_to} sayılık`} · <b class="mr-sc">${a}–${b}</b>`;
+  } else if (g.kind === 'tombala') {
+    meta = done ? '' : st.phase === 'lobby' ? 'Kartlar alınıyor' : `${st.hands > 1 ? `${st.hand}. el / ${st.hands} · ` : ''}${st.drawn?.length || 0} taş çıktı`;
+    if (!done && st.phase !== 'lobby') prog = (st.drawn?.length || 0) / 90;
   } else {
     const total = g.kind === 'king' ? 20 : g.kind === 'okey' ? 0 : (st.hands || g.match_to || 0);
     meta = done ? '' : `${st.hand || 1}. el${total ? ` / ${total}` : ''}`;
     if (total && !done) prog = Math.min(1, ((st.hand || 1) - 1) / total);
   }
   if (done) meta = `${whenShort(g.finished_at)}${g.kind === 'tavla' ? ` · <b class="mr-sc">${(mine ? [st.score?.[pi], st.score?.[1 - pi]] : st.score || []).join('–')}</b>` : ''}`;
-  const order = g.kind === 'tavla' && mine ? [g.players[1 - pi], me()] : g.players;
+  const order = g.kind === 'tavla' && mine ? [g.players[1 - pi], me()] : g.kind === 'tombala' ? g.players.slice(0, 6) : g.players;
   const faces = order.map((u) => `<span class="mr-f ${!done && g.turn === u ? 'turn' : ''} ${done && g.winner === u ? 'win' : ''} ${done && g.winner && g.winner !== u ? 'lose' : ''}">${avatar(nameOf(u), u)}${done && g.winner === u ? `<i class="mr-crown">${svg('crown')}</i>` : ''}</span>`).join('');
-  const names = order.filter((u) => u !== me()).map(niceName).join(', ');
+  const names = g.players.filter((u) => u !== me()).map(niceName).join(', ');
   const state = done ? (won ? `<span class="mr-st win">${svg('trophy')}Kazandın</span>` : `<span class="mr-st end">Bitti</span>`)
     : myTurn ? '<span class="mr-st my">Sıra sende</span>'
-      : mine ? '<span class="mr-st wait">Bekle</span>' : '<span class="mr-st live"><i></i>Canlı</span>';
+      : g.kind === 'tombala' ? `<span class="mr-st live"><i></i>${st.phase === 'lobby' && !mine ? 'Katıl' : 'Canlı'}</span>` : mine ? '<span class="mr-st wait">Bekle</span>' : '<span class="mr-st live"><i></i>Canlı</span>';
   return `<button class="mrow ${myTurn ? 'my' : ''} ${done ? 'done' : ''}" data-game="${g.id}">
     <span class="game-ic ${g.kind}">${KIND_IC(g.kind)}</span>
     <span class="mr-mid">
@@ -252,13 +256,16 @@ const SUBGAMES = [
   { k: 'batak', n: 'Batak', ready: true },
   { k: 'okey', n: 'Okey', ready: true },
   { k: 'okey101', n: '101', ready: true },
+  { k: 'tombala', n: 'Tombala', ready: true },
 ];
 const CARDS = [
   { id: 'tavla', n: 'Tavla', sub: '2 kişi', kinds: ['tavla'] },
   { id: 'kart', n: 'King · Batak', sub: '4 kişi · iskambil', kinds: ['king', 'batak'] },
   { id: 'tas', n: 'Okey · 101', sub: '4 kişi · taş', kinds: ['okey', 'okey101'] },
+  { id: 'tombala', n: 'Tombala', sub: '2–12 kişi · çinko', kinds: ['tombala'] },
 ];
 const CARD_ART = {
+  tombala: `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="3" y="9" width="34" height="27" rx="3" fill="#FFF6E4" stroke="#C5392F" stroke-width="1.4"/>${[[0, 0], [2, 0], [3, 0], [1, 1], [2, 1], [0, 2], [3, 2]].map(([a, b]) => `<rect x="${6 + a * 7.3}" y="${12 + b * 7.6}" width="6" height="6" rx="1.2" fill="${b === 1 ? '#F2A33B' : '#EAD9B8'}"/>`).join('')}<circle cx="47" cy="26" r="13" fill="#C98F4E"/><circle cx="47" cy="24" r="12" fill="#EBC48A"/><circle cx="47" cy="24" r="9" fill="none" stroke="#A86B30" stroke-width=".9"/><text x="47" y="28.6" text-anchor="middle" font-size="12" font-weight="800" fill="#7A1F1B">90</text></svg>`,
   tavla: `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="2" y="4" width="60" height="36" rx="5" fill="#C99A62"/><rect x="5" y="7" width="54" height="30" rx="3" fill="#E8CFA6"/>
     <path d="M7 7 l4 13 4-13z M17 7 l4 13 4-13z M39 7 l4 13 4-13z M49 7 l4 13 4-13z" fill="#7A4A26"/><path d="M12 37 l4-13 4 13z M22 37 l4-13 4 13z M44 37 l4-13 4 13z" fill="#FFF7EA"/>
     <rect x="31" y="7" width="2" height="30" fill="#7A4A26"/><circle cx="10.5" cy="11" r="3.2" fill="#fff" stroke="#8a6a4a" stroke-width=".8"/><circle cx="52.5" cy="33" r="3.2" fill="#5A3519"/></svg>`,
@@ -269,7 +276,7 @@ const CARD_ART = {
 };
 // Aynı anda en fazla 2 oyun (botlu maçlar dahil); devam eden turnuva da 1 oyun sayılır (elenene kadar)
 function busyCount(u = me()) {
-  const free = G.games.filter((g) => g.status === 'active' && !g.tournament_id && g.players.includes(u)).length;
+  const free = G.games.filter((g) => g.status === 'active' && g.kind !== 'tombala' && !g.tournament_id && g.players.includes(u)).length;
   const tours = G.tours.filter((t) => t.status === 'active' && t.players.includes(u)).filter((t) => {
     if (t.format === 'lig') return true;
     const tg = G.games.filter((g) => g.tournament_id === t.id && g.players.includes(u));
@@ -286,6 +293,7 @@ function busyBlock() {
 }
 
 function openCard(id) {
+  if (id === 'tombala') return TBU.pick(openGame);
   if (busyBlock()) return;
   if (id === 'tavla') return pickOpponent();
   const subs = id === 'kart'
@@ -476,7 +484,8 @@ export async function renderGame() {
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${S.gameId}` }, async ({ new: g }) => {
       if (g.kind !== 'tavla') {
-        if (isTile(g.kind) && G.game && older(g, G.game)) return; // geç gelen eski güncelleme
+        if ((isTile(g.kind) || g.kind === 'tombala') && G.game && older(g, G.game)) return; // geç gelen eski güncelleme
+        if (g.kind === 'tombala') { applyTombala(g); return; }
         const newHand = G.game?.state?.hand !== g.state?.hand || G.game?.state?.phase === 'deal';
         G.game = g;
         if (newHand || isTile(g.kind)) await loadHandFor(g);
@@ -534,7 +543,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 export function closeGame() {
   closeWinOv(); document.querySelector('.taunt-bubble')?.remove();
   Radio.shareLeave();
-  OKU.leave();
+  OKU.leave(); TBU.leave();
   G.entered = null;
   stopPoll();
   KU.stopVoice();
@@ -585,6 +594,13 @@ async function reloadGame() {
   drawGame();
 }
 
+// Tombala: sunucudan gelen yeni durum (kendi isteğim, canlı bağlantı ya da yoklama)
+function applyTombala(n) {
+  if (S.view !== 'game' || !G.game || n.id !== G.game.id || older(n, G.game)) return;
+  const join = !G.game.players.includes(me()) && n.players.includes(me()); G.game = { ...G.game, ...n };
+  if (join) Sohbet.gameChatLoad(G.game, () => drawChatBar()).then(drawChatBar).catch(() => {});
+  drawGame();
+}
 const older = (a, b) => new Date(a.updated_at).getTime() < new Date(b.updated_at).getTime();
 async function call(action, extra = {}) {
   // Önceki istek takılı kaldıysa (iPhone arka plana alınınca olabiliyor) 15 sn sonra kilidi aç
@@ -622,6 +638,16 @@ async function call(action, extra = {}) {
 
 function gameMenu() {
   const g = G.game; if (!g) return;
+  if (g.kind === 'tombala') {
+    const canClose = g.status === 'active' && (g.created_by === me() || isAdmin());
+    openSheet(`${sheetHead('Tombala')}${TBU.menuHtml(g)}
+      <button class="btn block" id="k-m-score">Puan tablosu</button><button class="btn block" id="k-m-rules">Kurallar</button><button class="btn block" id="tb-m-gen">Genel sohbet</button>
+      ${canClose ? '<button class="btn block danger" id="k-m-close">Masayı kapat</button>' : ''}<button class="btn block" data-close>Kapat</button>`, () => {
+      TBU.menuBind(); document.getElementById('k-m-score').onclick = () => TBU.scoreSheet(G.game); document.getElementById('k-m-rules').onclick = () => TBU.rulesSheet(); document.getElementById('tb-m-gen').onclick = () => { closeSheet(); route('#sohbet'); };
+      document.getElementById('k-m-close')?.addEventListener('click', () => { if (!confirm('Masa herkes için kapanacak ve oyun bitecek. Emin misin?')) return; closeSheet(); TBU.closeTable(); });
+    });
+    return;
+  }
   if (g.kind !== 'tavla') {
     const canClose = g.status === 'active' && (g.created_by === me() || S.ctx.role === 'admin');
     const b = g.kind === 'batak', t = isTile(g.kind);
@@ -724,7 +750,7 @@ function sumTargets(legal, done, sel) {
 
 // Sıra botta ama bir süredir hareket yoksa (örn. masa yeni açıldı, bot başlıyor) sunucuya "bot oynasın" de
 function kickBot(g) {
-  if (!g || g.status !== 'active' || !g.players.includes(me())) return;
+  if (!g || g.kind === 'tombala' || g.status !== 'active' || !g.players.includes(me())) return;
   const st = g.state;
   const who = g.kind === 'tavla' ? g.players[st.turn] : g.kind === 'king' ? g.players[st.phase === 'choose' ? st.chooser : st.turn] : g.turn;
   if (G.busy) return; // hamle yolda
@@ -745,11 +771,17 @@ function drawGame0() {
   if (!box || !g) return;
   // 24 saati dolan maç kazanansız kapandı: ekrandan çık
   if (g.status === 'abandoned') {
-    if (!G.goneShown) { G.goneShown = true; toast('Bu maç 24 saati doldurduğu için kapandı', 3500); setTimeout(() => { G.goneShown = false; goMain('game'); }, 50); }
+    if (!G.goneShown) { G.goneShown = true; toast(g.kind === 'tombala' ? 'Tombala masası kapandı' : 'Bu maç 24 saati doldurduğu için kapandı', 3500); setTimeout(() => { G.goneShown = false; goMain('game'); }, 50); }
     return;
   }
   // Oyuncu masadayken radyo canlı ses satırında; izleyicide üst çubukta
   document.getElementById('g-radio')?.classList.toggle('hidden', g.players.includes(me()) && g.status === 'active');
+  if (g.kind === 'tombala') {
+    TBU.draw(g, box, { apply: applyTombala, home: () => goMain('game'), menu: gameMenu, chat: drawChatBar, confetti: confettiScreen, open: openGame });
+    const fk = g.id + '|fin';
+    if (g.status === 'finished' && !shownFx.has(fk)) { shownFx.add(fk); if (Date.now() - new Date(g.finished_at || 0).getTime() < 30000 && g.winner === me()) setTimeout(confettiScreen, 200); }
+    return;
+  }
   soundDiff(g);
   if (isTile(g.kind)) {
     const tt = document.getElementById('g-title'); const st = g.state;

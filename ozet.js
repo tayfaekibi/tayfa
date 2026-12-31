@@ -30,7 +30,7 @@ const top = (obj) => {
   const e = Object.entries(obj || {}).filter(([u, n]) => !isBot(u) && n > 0).sort((a, b) => b[1] - a[1]);
   return e[0] ? { u: e[0][0], n: e[0][1], second: e[1] } : null;
 };
-const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101' };
+const GNAME = { tavla: 'Tavla', king: 'King', batak: 'Batak', okey: 'Okey', okey101: '101', tombala: 'Tombala' };
 
 export async function openSummary(year) {
   if (!year) return;

@@ -165,6 +165,11 @@ export const spDuvar = (v = 1) => { if (v < 0.1) return; sample('tas', 0.2 + 0.6
 export const spLastik = (v = 1) => run((t) => tone(t, { f: 170, f2: 120, dur: 0.12, type: 'triangle', vol: 0.08 + 0.2 * v }));
 export const spGec = (_, mine = true) => run((t) => { tone(t, { f: mine ? 784 : 392, dur: 0.1, type: 'triangle', vol: 0.18 }); tone(t + 0.07, { f: mine ? 1175 : 311, dur: 0.18, type: 'triangle', vol: 0.16 }); });
 
+// Tombala: keseden taş çıkması (şıkırtı + tok ahşap), pul koyma, kazanan borusu
+export const tbTas = () => run((t) => { for (let i = 0; i < 6; i++) noise(t + i * 0.045 + R() * 0.02, { dur: 0.03, f: 1500 + R() * 900, q: 3, vol: 0.22 }); tone(t + 0.34, { f: 420, f2: 250, dur: 0.09, type: 'triangle', vol: 0.5 }); noise(t + 0.34, { dur: 0.04, f: 1700, q: 1.2, vol: 0.5 }); });
+export const tbPul = () => run((t) => { noise(t, { dur: 0.025, f: 2600, q: 2.5, vol: 0.35 }); tone(t, { f: 620, f2: 480, dur: 0.05, type: 'triangle', vol: 0.18 }); });
+export const tbFanfar = () => run((t) => [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.12, { f, dur: i === 3 ? 0.55 : 0.14, type: 'triangle', vol: 0.24 })));
+
 // ---- Açma / kapama düğmesi (bütün oyunlarda tek ayar)
 const IC_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const IC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>';
